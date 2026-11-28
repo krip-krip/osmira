@@ -14,6 +14,7 @@ from osmiracam_agent.control.inputs.linux_evdev import (
     classify,
     code_name,
     normalise,
+    source_id,
 )
 
 pytestmark = pytest.mark.anyio
@@ -40,6 +41,7 @@ class FakeDevice:
     path: str = "/dev/input/event20"
     name: str = "Sony Interactive Entertainment Wireless Controller"
     phys: str = "usb-0000:01:00.0-1.3/input3"
+    uniq: str = ""
     info: Ids = field(default_factory=Ids)
     keys: list[int] = field(default_factory=lambda: list(DS4_BUTTONS))
     axes: dict[int, Range] = field(
@@ -315,3 +317,25 @@ async def test_fake_input_module():
     task.cancel()
 
     assert received == [DeviceLost("x")]
+
+
+def test_source_id_prefers_the_unique_number(tmp_path):
+    # A DualShock 4 has no phys but gives its Bluetooth address, also over USB.
+    pad = FakeDevice(phys="", uniq="90:fb:a6:b8:c3:00")
+    assert source_id(pad, str(tmp_path)) == "evdev:054c:09cc:90:fb:a6:b8:c3:00"
+
+
+def test_source_id_falls_back_to_the_usb_port_then_the_path(tmp_path):
+    event = tmp_path / "event4"
+    event.touch()
+    by_path = tmp_path / "by-path"
+    by_path.mkdir()
+    (by_path / "platform-pci-0000:01:00.0-usb-0:1.4:1.0-joystick").symlink_to(tmp_path / "js0")
+    (by_path / "platform-pci-0000:01:00.0-usb-0:1.4:1.0-event-joystick").symlink_to(event)
+
+    assert source_id(FakeDevice(phys="usb-1.3/input3"), str(by_path)).endswith(":usb-1.3/input3")
+    no_phys = FakeDevice(path=str(event), phys="")
+    assert source_id(no_phys, str(by_path)).endswith(
+        ":platform-pci-0000:01:00.0-usb-0:1.4:1.0-event-joystick"
+    )
+    assert source_id(no_phys, str(tmp_path / "missing")).endswith(f":{event}")

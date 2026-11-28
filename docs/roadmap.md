@@ -74,8 +74,11 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - [x] Essai de la DS4 sur panelTest (`osmiracam-ptz monitor`) : codes du
   modèle confirmés, zone morte nécessaire 0,15, débranchement détecté ;
   latence Pi → UE150 22–37 ms (`mesures/2026-11-28-ds4-pi.md`).
-- [ ] Agent : mappage par profil (zone morte, courbe, inversion, vitesse max,
-  appui long = mémoriser le preset), profil DS4 par défaut, `osmiracam-ptz drive`.
+- [x] Agent : mappage par profil (zone morte, courbe, inversion, vitesse max,
+  appui long = mémoriser le preset), profil DS4 par défaut, `osmiracam-ptz drive`
+  (mémorisation désactivée par défaut, `--allow-store`) ; identifiant de
+  manette par son numéro unique.
+- [ ] Banc : `drive` sur panelTest avec la DS4 et l'UE150.
 - [ ] Agent : retour manette (barre lumineuse bleu/orange, puis rouge/vert avec
   le tally ; vibration sur preset et erreur).
 - [ ] Core : bibliothèque de profils et éditeur graphique de la DS4, profil et

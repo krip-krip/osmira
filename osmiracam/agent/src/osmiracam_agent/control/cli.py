@@ -6,6 +6,11 @@
     uv run osmiracam-ptz catalog
     uv run osmiracam-ptz inputs      # gamepads seen by this computer
     uv run osmiracam-ptz monitor     # their events, live (Ctrl+C to quit)
+    uv run osmiracam-ptz --host 192.168.105.51 drive   # drive with a gamepad
+
+drive: built-in profile (or --profile file.json); a long press on a preset
+button does NOT store the preset unless --allow-store is given (it would
+overwrite the preset on the camera).
 
 Safety: a move lasts --duration seconds, then a stop is always sent (Ctrl+C
 included). -v logs every command with its duration (command latency).
@@ -19,10 +24,13 @@ import json
 import logging
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
-from osmiracam_agent.control import controllers, drivers, inputs
-from osmiracam_agent.control.actions import Axis
+from osmiracam_agent.control import controllers, drivers, inputs, profiles
+from osmiracam_agent.control.actions import Action, Axis, SelectCamera, Speed
+from osmiracam_agent.control.controller import Controller
 from osmiracam_agent.control.drivers.base import CameraDriver, ControlParams
+from osmiracam_agent.control.mapping import Mapper, Profile, ProfileError
 
 STOP_TIMEOUT_S = 3.0
 
@@ -76,6 +84,13 @@ def parser() -> argparse.ArgumentParser:
     preset.add_argument("number", type=int)
     autofocus = sub.add_parser("autofocus", help="focus mode")
     autofocus.add_argument("state", choices=("on", "off"))
+    drive = sub.add_parser("drive", help="drive the camera with a gamepad (Ctrl+C to quit)")
+    drive.add_argument("--profile", type=Path, help="profile JSON file (default: built-in)")
+    drive.add_argument(
+        "--allow-store",
+        action="store_true",
+        help="a long press on a preset button stores it (overwrites the camera's preset)",
+    )
     return p
 
 
@@ -100,6 +115,8 @@ async def run(args: argparse.Namespace) -> int:
         password=args.password,
         options=dict(args.option),
     )
+    if args.command == "drive":
+        return await drive(params, args.profile, args.allow_store)
     try:
         driver = drivers.create(params)
     except (drivers.UnknownDriver, ValueError) as exc:
@@ -145,6 +162,78 @@ async def _do(driver: CameraDriver, args: argparse.Namespace) -> None:
             await driver.flush(STOP_TIMEOUT_S)
         case "stop":
             pass  # the stop is sent on the way out
+
+
+# --- drive with a gamepad -------------------------------------------------------
+
+CAMERA = "camera"  # the only camera of the tool
+
+
+def load_profiles(path: Path | None) -> list[Profile]:
+    if path is None:
+        return profiles.builtin()
+    return [Profile.from_dict(json.loads(path.read_text(encoding="utf-8")))]
+
+
+def describe(action: Action) -> str:
+    match action:
+        case Speed(axis=axis, value=value):
+            return f"{axis.value:<5} {value:+.2f}"
+        case SelectCamera(target=target):
+            return f"select camera {target} (ignored: one camera only)"
+        case _:
+            fields = " ".join(f"{k}={v}" for k, v in vars(action).items())
+            return f"{type(action).__name__} {fields}".strip()
+
+
+async def drive(
+    params: ControlParams,
+    profile_path: Path | None,
+    allow_store: bool,
+    input_module: inputs.base.InputModule | None = None,
+) -> int:
+    """Gamepad → mapping → controller → camera, until Ctrl+C. The camera is
+    stopped at start (a previous run may have crashed) and on the way out."""
+    try:
+        loaded = load_profiles(profile_path)
+    except (OSError, ValueError) as exc:  # ProfileError and bad JSON are ValueErrors
+        kind = "profile" if isinstance(exc, ProfileError) else "cannot read the profile"
+        print(f"osmiracam-ptz: {kind}: {exc}", file=sys.stderr)
+        return 2
+    controller = Controller(create_driver=drivers.create)
+    await controller.set_cameras({CAMERA: params})
+    if controller.driver(CAMERA) is None:
+        print(f"osmiracam-ptz: cannot drive with {params.driver!r} (see the log)", file=sys.stderr)
+        return 2
+    await controller.set_target(CAMERA)
+    if allow_store:
+        print("WARNING: long press on a preset button STORES it (overwrites the camera's preset)")
+    else:
+        print("presets: short press = recall; storing is disabled (--allow-store to enable)")
+    print(f"profiles: {', '.join(p.id for p in loaded)}; waiting for gamepads (Ctrl+C to quit)")
+
+    async def emit(source: str, action: Action) -> None:
+        print(f"  {describe(action)}")
+        await controller.handle(source, action)
+
+    async def lost(source: str) -> None:
+        print(f"- {source} lost: stop")
+        await controller.device_lost(source)
+
+    mapper = Mapper(loaded, emit, lost, allow_store=allow_store)
+    module = input_module if input_module is not None else _evdev()
+    try:
+        await controller.start()
+        await module.run(mapper.handle)
+    finally:
+        await controller.close()  # stop confirmed (or logged), then close
+    return 0
+
+
+def _evdev() -> inputs.base.InputModule:
+    from osmiracam_agent.control.inputs.linux_evdev import EvdevInput
+
+    return EvdevInput()
 
 
 # --- input devices --------------------------------------------------------------

@@ -73,7 +73,7 @@ uv run osmiracam-ptz --host 192.168.105.51 move 0.3 0 --duration 1   # pan à dr
 uv run osmiracam-ptz --host 192.168.105.51 move 0 -0.5               # tilt vers le bas 0,5 s
 uv run osmiracam-ptz --host 192.168.105.51 zoom 1 --duration 2       # zoom télé
 uv run osmiracam-ptz --host 192.168.105.51 preset recall 1
-uv run osmiracam-ptz --host 192.168.105.51 preset store 3
+uv run osmiracam-ptz --host 192.168.105.51 preset store 3   # ÉCRASE le preset 3 de la caméra
 uv run osmiracam-ptz --host 192.168.105.51 autofocus on
 uv run osmiracam-ptz --host 192.168.105.51 stop
 uv run osmiracam-ptz catalog         # pilotes, types d'entrée, modèles de manettes
@@ -91,6 +91,33 @@ uv run osmiracam-ptz monitor         # événements de la manette en direct (Ctr
 - `--driver fake` : démonstration sans caméra.
 - Code de sortie 1 si la caméra a refusé ou manqué une commande, ou si le stop
   n'a pas été confirmé.
+
+### Piloter à la manette : `drive`
+
+```
+uv run osmiracam-ptz --host 192.168.105.51 drive                      # profil DS4 intégré
+uv run osmiracam-ptz --host 192.168.105.51 -v drive --profile p.json  # autre profil
+```
+
+Manette (evdev) → profil → contrôleur → caméra, jusqu'à Ctrl+C. Un stop part
+au démarrage, quand la manette est débranchée et à la sortie. Chaque action
+est affichée (`pan +0.42`, `PresetRecall number=2`…).
+
+Profil DS4 intégré (`control/profiles.py`, format dans `docs/pilotage.md`) :
+
+| Contrôle | Fonction |
+|---|---|
+| Stick gauche | pan / tilt (zone morte 0,15, courbe 2) |
+| Stick droit ↑ ↓ | zoom (zone morte 0,15, linéaire) |
+| L2 / R2 | focus près / loin (vitesse max 0,4) |
+| ✕ ○ □ △ | presets 1 à 4 : appui court = rappel |
+| L1 / R1 | caméra précédente / suivante (ignoré par l'outil : une seule caméra) |
+| Options | stop |
+| R3 / L3 | autofocus on / off |
+
+**Mémorisation des presets désactivée par défaut** : un appui long (1,5 s)
+ne fait rien. `--allow-store` l'active : l'appui long **écrase** alors le
+preset de la caméra.
 
 ## Changements de configuration sans coupure
 

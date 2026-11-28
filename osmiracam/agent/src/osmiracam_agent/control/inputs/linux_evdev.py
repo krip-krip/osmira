@@ -7,6 +7,10 @@
   give pressed/released, key repeats are dropped.
 - A read error (unplugged) emits DeviceLost; the device is forgotten until
   it comes back.
+- Source id: "evdev:<vendor>:<product>:<id>", where <id> is the device's
+  unique number when it has one (a DualShock 4 gives its Bluetooth address,
+  also over USB: same id on any port), else its USB port (phys, or the
+  /dev/input/by-path link), else its /dev/input path.
 
 Reading needs the user to be in the "input" group.
 """
@@ -14,6 +18,7 @@ Reading needs the user to be in the "input" group.
 import asyncio
 import contextlib
 import logging
+import os
 from collections.abc import AsyncIterator, Callable, Iterable
 from dataclasses import dataclass
 from typing import Protocol
@@ -58,6 +63,7 @@ class Device(Protocol):
     path: str
     name: str
     phys: str
+    uniq: str
     info: Ids
 
     def capabilities(self, verbose: bool = False, absinfo: bool = True) -> dict[int, list[int]]: ...
@@ -111,16 +117,34 @@ def normalise(value: int, minimum: int, maximum: int) -> float:
     return max(-1.0, min(1.0, (value - centre) / ((maximum - minimum) / 2)))
 
 
-def source_id(device: Device) -> str:
+BY_PATH_DIR = "/dev/input/by-path"
+
+
+def by_path_name(path: str, by_path_dir: str = BY_PATH_DIR) -> str:
+    """Name of the /dev/input/by-path link to `path` (its USB port), or ""."""
+    try:
+        entries = list(os.scandir(by_path_dir))
+    except OSError:
+        return ""
+    target = os.path.realpath(path)
+    for entry in sorted(entries, key=lambda e: e.name):
+        if "-event" in entry.name and os.path.realpath(entry.path) == target:
+            return entry.name
+    return ""
+
+
+def source_id(device: Device, by_path_dir: str = BY_PATH_DIR) -> str:
+    """Stable id of a device: unique number, else USB port, else path."""
     info = device.info
-    return f"evdev:{info.vendor:04x}:{info.product:04x}:{device.phys or device.path}"
+    ident = device.uniq or device.phys or by_path_name(device.path, by_path_dir) or device.path
+    return f"evdev:{info.vendor:04x}:{info.product:04x}:{ident}"
 
 
 class _Reader:
     """Translate the raw events of one device."""
 
-    def __init__(self, device: Device) -> None:
-        self.source = source_id(device)
+    def __init__(self, device: Device, by_path_dir: str = BY_PATH_DIR) -> None:
+        self.source = source_id(device, by_path_dir)
         self._ranges: dict[int, tuple[int, int]] = {}
         for code in device.capabilities(absinfo=False).get(ecodes.EV_ABS, []):
             info = device.absinfo(code)

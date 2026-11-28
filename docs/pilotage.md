@@ -48,7 +48,8 @@ Emplacement dans l'agent : `osmiracam/agent/src/osmiracam_agent/control/`
 control/
   actions.py        actions génériques
   controller.py     caméra pilotée, sûreté, fusion des entrées
-  mapping.py        profil → actions (à venir)
+  mapping.py        profil → actions
+  profiles.py       profils intégrés (DS4 par défaut)
   drivers/          __init__.py (registre), base.py, fake.py, panasonic_aw.py…
   inputs/           __init__.py (registre), base.py, fake.py, linux_evdev.py…
   controllers/      modèles de manettes (contrôles, codes) : ds4.py…
@@ -79,7 +80,12 @@ Chaque module produit des **événements génériques** :
 
 Les codes sont les noms evdev quel que soit le module, et une gâchette au
 repos vaut -1. La source est un identifiant stable :
-`evdev:<fabricant>:<modèle>:<port USB>`.
+`evdev:<fabricant>:<modèle>:<numéro>`, où le numéro est le numéro unique
+du périphérique s'il en a un (la DS4 donne son adresse Bluetooth, aussi en
+USB : même identifiant sur n'importe quel port), sinon son port USB
+(`phys` ou le lien `/dev/input/by-path`), sinon son chemin `/dev/input`. Le
+**type** de manette, lui, vient de l'identifiant USB fabricant:modèle, quel
+que soit le port.
 
 **Modèles de manettes** (`controllers/`) : pour chaque modèle connu, la liste
 de ses contrôles (identifiant, code evdev, libellé, type `stick` |
@@ -109,27 +115,50 @@ on lui choisit une fonction.
   - stop.
 - Une seule couche : pas de bouton « shift ».
 
-Exemple de profil (identifiants en anglais, comme tout le JSON ; le format
-exact sera fixé avec le mappage) :
+Format d'un profil (`control/mapping.py`, identifiants en anglais comme
+tout le JSON ; profil DS4 intégré : `control/profiles.py`) :
 
 ```json
 {
-  "id": "ps4-default",
-  "label": "PS4 standard",
-  "match": {"input": "evdev", "vendor": "054c", "product": "09cc"},
+  "id": "ds4-default",
+  "label": "DualShock 4 (default)",
+  "match": {"input": "evdev", "usb_ids": ["054c:05c4", "054c:09cc"]},
+  "long_press_s": 1.5,
   "axes": {
-    "ABS_X":  {"action": "pan",  "deadzone": 0.08, "curve": 2.0},
-    "ABS_Y":  {"action": "tilt", "deadzone": 0.08, "curve": 2.0, "invert": true},
-    "ABS_RY": {"action": "zoom", "deadzone": 0.10, "curve": 1.5, "invert": true}
+    "ABS_X":  {"action": "pan",  "deadzone": 0.15, "curve": 2.0},
+    "ABS_Y":  {"action": "tilt", "deadzone": 0.15, "curve": 2.0, "invert": true},
+    "ABS_RY": {"action": "zoom", "deadzone": 0.15, "curve": 1.0, "invert": true},
+    "ABS_Z":  {"action": "focus", "range": "trigger", "direction": -1, "max_speed": 0.4},
+    "ABS_RZ": {"action": "focus", "range": "trigger", "direction": 1,  "max_speed": 0.4}
   },
   "buttons": {
-    "BTN_SOUTH": {"action": "preset_recall", "number": 1},
-    "BTN_TL":    {"action": "select_camera", "direction": "previous"},
-    "BTN_TR":    {"action": "select_camera", "direction": "next"}
+    "BTN_SOUTH": {"action": "preset", "number": 1},
+    "BTN_TL":    {"action": "select_camera", "target": "previous"},
+    "BTN_START": {"action": "stop"},
+    "BTN_THUMBR": {"action": "autofocus", "on": true}
   }
 }
 ```
 
+- `match` : module d'entrée et identifiants USB (liste vide = tout
+  périphérique de ce module) ; le premier profil qui correspond est pris,
+  un périphérique sans profil est ignoré.
+- Axe : `action` (`pan`, `tilt`, `zoom`, `focus`), `deadzone` (0 à 0,9),
+  `curve` (exposant), `invert`, `max_speed` (0 à 1), `range` = `stick`
+  (-1..1) ou `trigger` (repos -1 → 0..1, signé par `direction` ±1).
+  Vitesse = signe × ((|v| − zone morte) / (1 − zone morte))^courbe × vitesse
+  max, arrondie au centième. Plusieurs contrôles sur le même axe
+  s'additionnent (L2 + R2 pour le focus). Une vitesse n'est envoyée que si
+  elle change.
+- Bouton : `speed` (`axis`, `value`, tant qu'il est tenu), `preset`
+  (`number`), `select_camera` (`target` : `previous`, `next` ou un numéro),
+  `stop`, `autofocus` (`on`).
+- Zone morte de 0,15 sur les sticks de la DS4 : un stick relâché doucement
+  peut rester à 0,15 (`mesures/2026-11-28-ds4-pi.md`).
+- **Mémorisation sous garde-fou** : le mappage a un réglage `allow_store`.
+  `osmiracam-ptz drive` le laisse désactivé par défaut (`--allow-store` pour
+  l'activer) : un appui long ne fait alors rien, pour ne pas écraser un preset
+  pendant un essai.
 
 ### 3. Actions génériques (`actions.py`)
 
