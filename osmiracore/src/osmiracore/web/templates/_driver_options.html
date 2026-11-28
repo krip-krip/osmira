@@ -1,0 +1,40 @@
+{#- Options of the chosen driver, redrawn by htmx when the driver changes.
+    Fields come from the driver description the stations reported (catalog). -#}
+<div id="driver-options" class="contents">
+  {% if form.driver == "none" %}
+  {% elif driver %}
+    {% for o in driver.options %}
+      {% set value = form.option_text(o.name) %}
+      {% set default = o.default|option_default %}
+      <label>{{ o.label or o.name }}
+        {% if o.type == "choice" %}
+          <select name="opt_{{ o.name }}">
+            <option value="" {% if not value %}selected{% endif %}>default{% if default != "" %} ({{ default }}){% endif %}</option>
+            {% for c in o.choices %}<option value="{{ c }}" {% if value == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+        {% elif o.type == "bool" %}
+          <select name="opt_{{ o.name }}">
+            <option value="" {% if not value %}selected{% endif %}>default{% if default != "" %} ({{ default }}){% endif %}</option>
+            <option value="true" {% if value == "true" %}selected{% endif %}>yes</option>
+            <option value="false" {% if value == "false" %}selected{% endif %}>no</option>
+          </select>
+        {% else %}
+          <input name="opt_{{ o.name }}" value="{{ value }}"
+                 {% if o.type == "int" %}type="number" step="1"{% elif o.type == "float" %}type="number" step="any"{% endif %}
+                 placeholder="{{ 'default' if default == '' else default }}">
+        {% endif %}
+        <small class="mono">{{ o.name }}</small>
+      </label>
+    {% else %}
+      <p class="note">This driver has no option.</p>
+    {% endfor %}
+    <p class="note">
+      Empty fields use the driver default. Known by: {{ driver.stations|join(", ") }}.
+      {% if driver.capabilities %}Can do: {{ driver.capabilities|dictsort|selectattr(1)|map("first")|join(", ")|replace("_", " ") }}.{% endif %}
+    </p>
+  {% else %}
+    <label class="wide">Driver options (JSON) <textarea name="options" rows="2" class="mono">{{ form.options }}</textarea>
+      <small>No station reported this driver: its options cannot be described, type them as JSON.</small>
+    </label>
+  {% endif %}
+</div>

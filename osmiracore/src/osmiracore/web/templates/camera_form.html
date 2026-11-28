@@ -40,10 +40,22 @@
   </fieldset>
 
   <fieldset>
-    <legend>Control (PTZ, used later by the stations)</legend>
-    <label>Driver <input name="driver" value="{{ form.driver }}" placeholder="none, panasonic_aw…"></label>
+    <legend>Control (PTZ)</legend>
+    <label>Driver
+      <select name="driver" hx-post="/cameras/driver-options" hx-include="closest form"
+              hx-target="#driver-options" hx-swap="outerHTML">
+        <option value="none" {% if form.driver == "none" %}selected{% endif %}>none (no PTZ control)</option>
+        {% for d in drivers.values() %}
+          <option value="{{ d.name }}" {% if form.driver == d.name %}selected{% endif %}>{{ d.label or d.name }} · {{ d.name }}</option>
+        {% endfor %}
+        {% if form.driver != "none" and form.driver not in drivers %}
+          <option value="{{ form.driver }}" selected>{{ form.driver }} (not reported by any station)</option>
+        {% endif %}
+      </select>
+      <small>{% if drivers %}Drivers the stations reported.{% else %}No station reported its drivers yet: start an agent.{% endif %}</small>
+    </label>
     <label>Host <input name="host" value="{{ form.host }}" placeholder="192.168.105.51"></label>
-    <label>Port <input name="port" value="{{ form.port }}" type="number" min="1" max="65535"></label>
+    <label>Port <input name="port" value="{{ form.port }}" type="number" min="1" max="65535" placeholder="driver default"></label>
     <label>Username <input name="username" value="{{ form.username }}" autocomplete="off"></label>
     <label>Password
       <input name="password" type="password" autocomplete="new-password"
@@ -51,7 +63,7 @@
       {% if password_set %}<span class="check"><input type="checkbox" name="clear_password"> clear the stored password</span>{% endif %}
       <small>Never displayed. Leave empty to keep the current one.</small>
     </label>
-    <label class="wide">Driver options (JSON) <textarea name="options" rows="2" class="mono">{{ form.options }}</textarea></label>
+    {% include "_driver_options.html" %}
   </fieldset>
 
   <div class="buttons">

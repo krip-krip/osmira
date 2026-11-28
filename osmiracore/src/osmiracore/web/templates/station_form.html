@@ -47,6 +47,23 @@
 </form>
 
 {% if not is_new %}
+<section class="catalog">
+  <h2>What this station can do</h2>
+  {% if catalog %}{% set c = catalog.catalog %}
+    <p class="note">Reported by agent {{ catalog.agent_version or "?" }}, last received {{ catalog.received_at }} UTC.</p>
+    <dl class="facts">
+      <dt>Camera drivers</dt>
+      <dd>{% for d in c.drivers %}{{ d.label or d.name }} <code>{{ d.name }}</code>{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</dd>
+      <dt>Input types</dt>
+      <dd>{% for i in c.inputs %}{{ i.label or i.name }} <code>{{ i.name }}</code>{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</dd>
+      <dt>Gamepad models</dt>
+      <dd>{% for g in c.gamepads %}{{ g.label or g.id }} <code>{{ g.id }}</code>{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</dd>
+    </dl>
+  {% else %}
+    <p class="empty">Not reported yet: the agent sends it with its status.</p>
+  {% endif %}
+</section>
+
 <form method="post" action="/stations/{{ form.id }}/delete" class="danger-zone"
       onsubmit="return confirm('Delete station {{ form.id }}? Its rights and matrix selections go with it.')">
   <button type="submit" class="danger">Delete this station</button>

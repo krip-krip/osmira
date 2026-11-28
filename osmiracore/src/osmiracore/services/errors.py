@@ -7,3 +7,7 @@ class NotFoundError(Exception):
 
 class ConflictError(Exception):
     """The change conflicts with existing data (HTTP 409)."""
+
+
+class InvalidError(Exception):
+    """The data is well formed but not acceptable (HTTP 422)."""

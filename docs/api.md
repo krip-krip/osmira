@@ -18,7 +18,7 @@ OsmiraCam s'appelle `station`. Modèle des données : `docs/modele-donnees.md`.
 | `304` | configuration inchangée (`If-None-Match`) |
 | `404` | identifiant inconnu |
 | `409` | conflit : identifiant déjà pris, `position` déjà utilisée, capacité de décodage dépassée |
-| `422` | données invalides (champ manquant, règle `view` ⇒ `decode` non respectée…) |
+| `422` | données invalides (champ manquant, règle `view` ⇒ `decode` non respectée, option de pilote refusée…) |
 
 Les erreurs renvoient `{"detail": "<message lisible>"}`.
 
@@ -52,6 +52,13 @@ et le format attendu ; `codec`, `width`, `height`, `fps` sont facultatifs (`null
 La lecture ajoute `received` (format réellement reçu par un poste en ligne :
 `station_id`, `width`, `height`, `fps`, `seconds_since`, ou `null`) et
 `warnings` (valeurs déclarées différentes du flux reçu).
+
+`control.options` est vérifié d'après la description du pilote dans le
+catalogue des postes (voir « Catalogue ») : type (`int`, `float`, `bool`,
+`str`, `choice`), choix permis, option inconnue refusée (`422`). Une valeur
+`null` = valeur par défaut du pilote, non enregistrée. Un pilote qu'aucun poste
+n'a annoncé est accepté tel quel (agent plus récent que ce que le Core a vu) ;
+`driver` `none` n'a pas d'options.
 
 `control.password` est accepté en écriture mais jamais renvoyé : la lecture
 donne `"password_set": true|false`. En `PUT`, un `password` absent conserve
@@ -241,9 +248,24 @@ curl -N localhost:8000/api/stations/panelTest/events
   "hardware": {"model": "Raspberry Pi 4 Model B Rev 1.5", "arch": "aarch64", "ram_mb": 905,
                "os": "Debian GNU/Linux 13 (trixie)", "kernel": "6.12…", "python": "3.13.5"},
   "system": {"uptime_s": 3600, "temp_c": 51.6, "mem_available_mb": 450,
-             "cma_free_mb": 71, "cma_total_mb": 512}
+             "cma_free_mb": 71, "cma_total_mb": 512},
+  "catalog": {"drivers": [{"name": "panasonic_aw", "label": "Panasonic AW (HTTP)",
+                           "capabilities": {"pan_tilt": true, "zoom": true, "focus": true,
+                                            "autofocus": true, "presets": 100},
+                           "options": [{"name": "min_interval_ms", "type": "int",
+                                        "label": "Minimum gap between commands (ms)",
+                                        "default": 40, "choices": []}]}],
+              "inputs": [{"name": "evdev", "label": "USB gamepad (Linux evdev)"}],
+              "gamepads": [{"id": "ds4", "label": "Sony DualShock 4",
+                            "usb_ids": ["054c:09cc"], "controls": [...]}]}
 }
 ```
+
+- `catalog` (ADR 0015) : ce que l'agent sait faire, envoyé à chaque état
+  (`osmiracam-ptz catalog` l'affiche). Le Core garde le dernier reçu dans sa
+  propre table : un état sans `catalog` (agent ancien) ne l'efface pas, et il
+  reste connu quand le poste est éteint. Il n'est pas répété dans le `status`
+  renvoyé par `GET /status` (`"catalog": null`).
 
 - `srt` : statistiques SRT vues par le poste (récepteur, ADR 0013), lues
   dans `ptzview`. Compteurs cumulés depuis la connexion (une reconnexion fait
@@ -278,6 +300,21 @@ curl -N localhost:8000/api/stations/panelTest/events
   (i/s, erreurs de décodage), `latest` (dernières valeurs) et `summary` (CPU
   et température maximaux, CMA et RAM minimales, durées de sous-tension et de
   bridage, redémarrages). Par défaut depuis le démarrage du Core.
+
+### Catalogue (pilotes, entrées, manettes ; ADR 0015)
+
+- `GET /api/stations/{id}/catalog` → dernier catalogue du poste :
+  `station_id`, `received_at` (UTC), `agent_version`, `catalog` ; `null` si le
+  poste n'en a encore envoyé aucun.
+- `GET /api/catalog` → `drivers` : union des pilotes des postes, triés par
+  nom, chacun avec `stations` (postes qui le connaissent) ; la description vient
+  du catalogue le plus récent. `stations` : le catalogue de chaque poste.
+- Interface web : menu « Driver » de la page Caméras (pilotes connus), champs
+  d'options dessinés d'après la description du pilote (vide = valeur par
+  défaut) ; JSON libre pour un pilote qu'aucun poste n'a annoncé. La liste des
+  caméras signale (⚠) un poste qui a le droit `control` sur une caméra mais ne
+  connaît pas son pilote, ou n'a pas encore envoyé de catalogue. La page d'un
+  poste montre son catalogue.
 
 ### Serveurs média et statistiques SRT (ADR 0010)
 

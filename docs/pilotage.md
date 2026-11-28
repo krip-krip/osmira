@@ -275,6 +275,14 @@ qu'il sait faire :
 Ajouter une marque se fait donc dans l'agent seulement : le Core la découvre
 au signal de vie suivant.
 
+Fait (D2) : le catalogue part à chaque signal de vie (environ 4 Ko) ; table
+`station_catalog`, `GET /api/catalog` et `GET /api/stations/{id}/catalog`
+(`api.md`). Les options sont vérifiées d'après la description du pilote quand
+il est connu ; un pilote qu'aucun poste n'a annoncé garde ses options en JSON
+libre. Les modèles de manette du catalogue sont gardés et affichés ; l'éditeur
+de profils utilise encore le modèle du Core (`osmiracore/gamepads/`, qui porte
+le dessin).
+
 ## Configuration reçue par le poste
 
 La configuration du poste (`GET /config`) s'enrichit pour les caméras où il a

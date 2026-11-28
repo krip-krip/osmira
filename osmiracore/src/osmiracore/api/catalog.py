@@ -1,0 +1,15 @@
+"""/api/catalog: what the stations can do, as they reported it (ADR 0015)."""
+
+from fastapi import APIRouter
+
+from osmiracore.api.deps import SessionDep
+from osmiracore.schemas import CatalogOut
+from osmiracore.services import catalog
+
+router = APIRouter(prefix="/api/catalog", tags=["catalog"])
+
+
+@router.get("")
+def get_catalog(session: SessionDep) -> CatalogOut:
+    """Drivers known by at least one station, and the last catalog of each station."""
+    return catalog.full_catalog(session)

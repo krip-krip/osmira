@@ -427,6 +427,49 @@ class PlayerStatus(LenientModel):
     outputs: list[PlayerOutput] = Field(default_factory=list)
 
 
+class DriverOption(LenientModel):
+    """One setting of a camera driver, as the agent describes it (control.options)."""
+
+    name: str
+    type: str = "str"  # int | float | bool | str | choice
+    label: str = ""
+    default: Any = None
+    choices: list[str] = Field(default_factory=list)
+
+
+class DriverInfo(LenientModel):
+    """A camera driver an agent knows (osmiracam_agent.control.drivers)."""
+
+    name: str
+    label: str = ""
+    capabilities: dict[str, Any] = Field(default_factory=dict)
+    options: list[DriverOption] = Field(default_factory=list)
+
+
+class InputInfo(LenientModel):
+    """A family of input devices an agent can read (evdev...)."""
+
+    name: str
+    label: str = ""
+
+
+class GamepadInfo(LenientModel):
+    """A gamepad model an agent knows, with its controls."""
+
+    id: str
+    label: str = ""
+    usb_ids: list[str] = Field(default_factory=list)
+    controls: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class Catalog(LenientModel):
+    """What an agent can do, sent in its status (ADR 0015)."""
+
+    drivers: list[DriverInfo] = Field(default_factory=list)
+    inputs: list[InputInfo] = Field(default_factory=list)
+    gamepads: list[GamepadInfo] = Field(default_factory=list)
+
+
 class StationStatusIn(LenientModel):
     """Status a station sends every few seconds; it is also its heartbeat."""
 
@@ -444,6 +487,9 @@ class StationStatusIn(LenientModel):
     system: dict[str, Any] = Field(default_factory=dict)
     # CPU, load, frequency, power flags, memory, CMA, disk, network, processes.
     metrics: dict[str, Any] = Field(default_factory=dict)
+    # Drivers, input types, gamepad models. None: older agent, the Core keeps
+    # the last catalog it received (table station_catalog).
+    catalog: Catalog | None = None
 
 
 class StationStatusOut(StrictModel):
@@ -455,6 +501,29 @@ class StationStatusOut(StrictModel):
     # Does the station run the current configuration? None if unknown.
     config_up_to_date: bool | None
     status: StationStatusIn | None
+
+
+class StationCatalogOut(StrictModel):
+    """Last catalog a station reported."""
+
+    station_id: str
+    # ISO 8601 UTC time it was received.
+    received_at: str
+    agent_version: str | None
+    catalog: Catalog
+
+
+class KnownDriver(DriverInfo):
+    """A driver reported by at least one station (most recent description)."""
+
+    stations: list[str] = Field(default_factory=list)
+
+
+class CatalogOut(StrictModel):
+    """Union of the station catalogs: what the Core offers in its forms."""
+
+    drivers: list[KnownDriver]
+    stations: list[StationCatalogOut]
 
 
 class StationConfig(StrictModel):

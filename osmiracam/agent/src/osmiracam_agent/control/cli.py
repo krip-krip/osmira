@@ -29,6 +29,7 @@ from pathlib import Path
 
 from osmiracam_agent.control import controllers, drivers, inputs, profiles
 from osmiracam_agent.control.actions import Action, Axis, SelectCamera, Speed
+from osmiracam_agent.control.catalog import build_catalog
 from osmiracam_agent.control.controller import Controller
 from osmiracam_agent.control.drivers.base import CameraDriver, ControlParams
 from osmiracam_agent.control.feedback import Feedback
@@ -105,12 +106,7 @@ def parser() -> argparse.ArgumentParser:
 
 async def run(args: argparse.Namespace) -> int:
     if args.command == "catalog":
-        catalog = {
-            "drivers": drivers.catalog(),
-            "inputs": inputs.catalog(),
-            "gamepads": controllers.catalog(),
-        }
-        print(json.dumps(catalog, indent=2, ensure_ascii=False))
+        print(json.dumps(build_catalog(), indent=2, ensure_ascii=False))
         return 0
     if args.command == "inputs":
         return list_inputs()

@@ -15,7 +15,7 @@ from osmiracore.schemas import (
     StationStatusIn,
     StationStatusOut,
 )
-from osmiracore.services import config, stations
+from osmiracore.services import catalog, config, stations
 
 
 def record_status(
@@ -27,7 +27,10 @@ def record_status(
         row = StationStatus(station_id=station_id)
         session.add(row)
     row.received_at = time.time() if now is None else now
-    row.payload = data.model_dump()
+    # The catalog has a table of its own (kept when an older agent sends none).
+    row.payload = data.model_dump(exclude={"catalog"})
+    if data.catalog is not None:
+        catalog.record(session, station_id, data.catalog, data.agent_version, row.received_at)
     _store_samples(session, station_id, data, row.received_at)
     if data.metrics:
         _store_metrics(session, station_id, data.metrics, row.received_at)

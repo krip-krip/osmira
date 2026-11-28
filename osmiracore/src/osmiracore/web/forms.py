@@ -8,12 +8,13 @@ validate them, so both interfaces apply exactly the same rules.
 import json
 from typing import Any, TypeVar
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from osmiracore.models import Camera, MediaServer, Right, Station
 from osmiracore.schemas import (
     CameraCreate,
     CameraUpdate,
+    DriverInfo,
     MediaServerCreate,
     MediaServerUpdate,
     RightIn,
@@ -34,7 +35,14 @@ class FormError(Exception):
         self.messages = messages
 
 
+# Driver options of the camera form: one field "opt_<name>" per option.
+OPTION_PREFIX = "opt_"
+
+
 class CameraForm(BaseModel):
+    # Extra fields are the driver options (opt_<name>), described by the catalog.
+    model_config = ConfigDict(extra="allow")
+
     id: str = ""
     label: str = ""
     # Source of the picture (see schemas.Media).
@@ -58,6 +66,7 @@ class CameraForm(BaseModel):
     username: str = ""
     password: str = ""  # empty on edit: keep the stored password
     clear_password: bool = False
+    # JSON, for a driver no station reported: its options are not described.
     options: str = "{}"
 
     @classmethod
@@ -82,21 +91,44 @@ class CameraForm(BaseModel):
             port="" if camera.control_port is None else str(camera.control_port),
             username=camera.control_username or "",
             options=json.dumps(camera.control_options),
+            **{
+                OPTION_PREFIX + name: _option_text(value)
+                for name, value in (camera.control_options or {}).items()
+            },
         )
 
-    def to_update(self) -> CameraUpdate:
-        return _validate(CameraUpdate, self._body())
+    def option_text(self, name: str) -> str:
+        """Value typed in the field of a driver option ("" = driver default)."""
+        return str((self.model_extra or {}).get(OPTION_PREFIX + name, ""))
 
-    def to_create(self) -> CameraCreate:
-        return _validate(CameraCreate, {"id": self.id.strip(), **self._body()})
+    def to_update(self, driver: DriverInfo | None = None) -> CameraUpdate:
+        """`driver`: description of the chosen driver, None if no station reported it."""
+        return _validate(CameraUpdate, self._body(driver))
 
-    def _body(self) -> dict[str, Any]:
-        try:
-            options = json.loads(self.options or "{}")
-        except ValueError as exc:
-            raise FormError([f"control options: not valid JSON ({exc})"]) from exc
-        if not isinstance(options, dict):
-            raise FormError(['control options: must be a JSON object, like {"key": "value"}'])
+    def to_create(self, driver: DriverInfo | None = None) -> CameraCreate:
+        return _validate(CameraCreate, {"id": self.id.strip(), **self._body(driver)})
+
+    def _options(self, driver: DriverInfo | None) -> dict[str, Any]:
+        if (self.driver.strip() or "none") == "none":
+            return {}
+        if driver is None:
+            return _json_object(self.options)
+        options: dict[str, Any] = {}
+        problems: list[str] = []
+        for spec in driver.options:
+            text = self.option_text(spec.name).strip()
+            if not text:
+                continue  # driver default, not stored
+            try:
+                options[spec.name] = _option_value(spec.type, text)
+            except ValueError:
+                problems.append(f"{spec.label or spec.name}: {text!r} is not a valid {spec.type}")
+        if problems:
+            raise FormError(problems)
+        return options
+
+    def _body(self, driver: DriverInfo | None) -> dict[str, Any]:
+        options = self._options(driver)
         if self.clear_password:
             password: str | None = ""
         else:
@@ -133,6 +165,35 @@ class CameraForm(BaseModel):
                 "options": options,
             },
         }
+
+
+def _json_object(text: str) -> dict[str, Any]:
+    try:
+        options = json.loads(text or "{}")
+    except ValueError as exc:
+        raise FormError([f"control options: not valid JSON ({exc})"]) from exc
+    if not isinstance(options, dict):
+        raise FormError(['control options: must be a JSON object, like {"key": "value"}'])
+    return options
+
+
+def _option_text(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return "" if value is None else str(value)
+
+
+def _option_value(kind: str, text: str) -> object:
+    """Form text to the JSON value of a driver option; ValueError if it does not fit."""
+    if kind == "int":
+        return int(text)
+    if kind == "float":
+        return float(text)
+    if kind == "bool":
+        if text not in ("true", "false"):
+            raise ValueError(text)
+        return text == "true"
+    return text  # str, choice (checked by the service), unknown types
 
 
 class StationForm(BaseModel):

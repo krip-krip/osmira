@@ -161,12 +161,19 @@ profil intégré, sortie 1. Table à part plutôt que des colonnes de
 `stations` : pas de migrations (ADR 0008), les bases existantes restent
 utilisables.
 
+## StationCatalog (catalogue d'un poste) — ADR 0015
+
+Table `station_catalog`, une ligne par poste qui a envoyé un catalogue :
+`received_at`, `agent_version`, `payload` (pilotes : nom, libellé, capacités,
+options ; types d'entrée ; modèles de manette). Mise à jour à chaque état qui
+contient un `catalog` ; un agent ancien qui n'en envoie pas ne l'efface pas.
+Table à part de `station_status` pour cette raison. Sert au menu « pilote »
+de la page Caméras, à la vérification des `control.options` et aux
+avertissements (pilote inconnu d'un poste qui a le droit `control`).
+
 ## Prévu, hors incrément 1
 
 - **Site** : `id`, `label`, adresse du MediaMTX, réseau caméras.
-- **Catalogue d'un poste** : dernier catalogue annoncé par l'agent dans son
-  signal de vie (pilotes : nom, libellé, capacités, options ; types d'entrée).
-  Sert au menu « pilote » de la page Caméras.
 - **CameraState** : `tally` (`off` \| `pvw` \| `pgm`), `umd` (texte). Modifié
   par l'interface web ou un module (mélangeur) via `POST /api/tally`, poussé
   aux postes par SSE. Ne fait **pas** partie de la configuration versionnée.

@@ -49,3 +49,13 @@ def num(value: float | int | None, digits: int = 1) -> str:
 
 TEMPLATES.env.filters["duration"] = duration
 TEMPLATES.env.filters["num"] = num
+
+
+def option_default(value: object) -> str:
+    """Default of a driver option, as shown next to its field ("" = none)."""
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    return "" if value is None else str(value)
+
+
+TEMPLATES.env.filters["option_default"] = option_default
