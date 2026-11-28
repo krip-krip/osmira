@@ -75,6 +75,9 @@ class Controller:
                     "camera %s: unknown driver %r, not controllable", camera_id, params.driver
                 )
                 continue
+            except ValueError as exc:  # invalid control settings, e.g. no address
+                log.warning("camera %s: %s, not controllable", camera_id, exc)
+                continue
             driver.start()
             self._drivers[camera_id] = driver
             self._params[camera_id] = params

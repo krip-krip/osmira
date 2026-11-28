@@ -50,7 +50,35 @@ Pas encore : tally/UMD, manette, pilotage PTZ.
 Le socle du pilotage existe déjà dans `src/osmiracam_agent/control/`, mais il
 n'est pas encore branché : actions génériques, pilotes de caméras (registre,
 base commune à débit limité, fausse caméra `fake`), contrôleur avec la sécurité
-« homme mort ». Conception : `docs/pilotage.md`.
+« homme mort ». Conception : `docs/pilotage.md`. Pilotes : `fake`,
+`panasonic_aw` (AW-UE150, AW-HE145…).
+
+## Essayer une caméra : `osmiracam-ptz`
+
+Petit outil pour piloter une caméra avec un pilote, depuis n'importe quel
+ordinateur qui la joint (PC, Pi), sans Core :
+
+```
+uv run osmiracam-ptz --host 192.168.105.51 move 0.3 0 --duration 1   # pan à droite 1 s
+uv run osmiracam-ptz --host 192.168.105.51 move 0 -0.5               # tilt vers le bas 0,5 s
+uv run osmiracam-ptz --host 192.168.105.51 zoom 1 --duration 2       # zoom télé
+uv run osmiracam-ptz --host 192.168.105.51 preset recall 1
+uv run osmiracam-ptz --host 192.168.105.51 preset store 3
+uv run osmiracam-ptz --host 192.168.105.51 autofocus on
+uv run osmiracam-ptz --host 192.168.105.51 stop
+uv run osmiracam-ptz catalog                                         # pilotes et options
+```
+
+- Vitesses de -1 à 1 : pan négatif = gauche, tilt négatif = bas, zoom négatif
+  = grand angle, focus négatif = près.
+- Un mouvement dure `--duration` secondes (0,5 par défaut), puis **un stop
+  part toujours**, même sur Ctrl+C ou en cas d'erreur.
+- `-v` affiche chaque commande avec sa durée (latence de commande).
+- `--driver` (par défaut `panasonic_aw`), `--port`, `--user`, `--password`,
+  `--option clé=valeur` (options du pilote, voir `catalog`).
+- `--driver fake` : démonstration sans caméra.
+- Code de sortie 1 si la caméra a refusé ou manqué une commande, ou si le stop
+  n'a pas été confirmé.
 
 ## Changements de configuration sans coupure
 

@@ -67,7 +67,7 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - [x] Agent : actions génériques, interface `CameraDriver` et base à débit
   limité, registre, pilote `fake`, contrôleur avec sécurité « homme mort »
   (tests seuls).
-- [ ] Agent : pilote Panasonic (AW-UE150), testé contre un faux serveur HTTP ;
+- [x] Agent : pilote Panasonic (AW-UE150), testé contre un faux serveur HTTP ;
   outil en ligne de commande pour l'essayer sur une vraie caméra.
 - [ ] Agent : entrée `evdev` (manette PS4, clavier) et mappage par profil
   (nouvelle dépendance `evdev`).
@@ -96,4 +96,6 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
   CMA libre 21–28 Mo (basse), coupure simultanée des 4 flux quand un seul cale
   (défaut libsrt 1.5.4, contourné : ADR 0012) ; voir `mesures/2026-11-27-endurance-30min.md`.
 - Comportement de chaque marque de caméra si elle ne reçoit plus de commandes.
+- Panasonic AW-UE150 : type d'authentification quand « User auth » est activé
+  (Digest ou Basic) ; latence d'une commande (`osmiracam-ptz -v`).
 - Nom définitif du moteur vidéo (`ptzview` aujourd'hui).
