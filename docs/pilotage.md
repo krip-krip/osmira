@@ -84,7 +84,8 @@ Un **profil** (défini dans le Core) traduit les événements en actions :
   tenue = pan à -0,5, relâchée = 0 ;
 - plus tard : couches (un bouton « shift » qui change le sens des autres).
 
-Exemple de profil (identifiants en anglais, comme tout le JSON) :
+Exemple de profil (identifiants en anglais, comme tout le JSON ; le format
+exact sera fixé avec le mappage) :
 
 ```json
 {
@@ -120,13 +121,15 @@ Exemple de profil (identifiants en anglais, comme tout le JSON) :
 
 | Action | Paramètres | Notes |
 |---|---|---|
-| `Move` | `pan`, `tilt` en -1..1 | vitesse ; 0 = arrêt de l'axe |
-| `Zoom` | `speed` en -1..1 | négatif = grand angle, positif = télé |
-| `Focus` | `speed` en -1..1 | négatif = près, positif = loin |
+| `Speed` | `axis` (`pan`, `tilt`, `zoom`, `focus`), `value` en -1..1 | vitesse d'**un** axe ; 0 = arrêt de l'axe. pan : négatif = gauche ; tilt : négatif = bas ; zoom : négatif = grand angle ; focus : négatif = près |
 | `AutoFocus` | `on` | |
 | `PresetRecall` / `PresetStore` | `number` | |
 | `SelectCamera` | `previous` \| `next` \| numéro | bascule la caméra affichée et pilotée |
 | `Stop` | | tout arrêter (produite aussi par la sûreté) |
+
+Une action ne porte qu'**un** axe : deux périphériques peuvent ainsi piloter
+des axes différents en même temps (manette pour pan/tilt, clavier pour le
+zoom), la dernière commande gagnant axe par axe.
 
 La liste s'allongera (iris, gain, balance des blancs…). Une action qu'un
 pilote ne sait pas faire est ignorée, et ce pilote ne l'annonce pas dans ses
@@ -145,26 +148,31 @@ Le cœur, sans aucun matériel, donc entièrement testable avec `fake` :
 
 ### 5. Pilotes caméras (`drivers/`)
 
-Interface commune, tout en vitesses normalisées. Le pilote convertit vers
+Classe de base commune `CameraDriver` (`drivers/base.py`), tout en vitesses
+normalisées. Un pilote déclare qui il est et n'écrit que la traduction vers
 son protocole :
 
 ```python
-class CameraDriver(Protocol):
-    name: ClassVar[str]                      # "panasonic_aw", value of control.driver
-    label: ClassVar[str]                     # shown in the Core's list
-    options: ClassVar[list[OptionSpec]]      # driver-specific settings (control.options)
+@register
+class PanasonicAW(CameraDriver):
+    name = "panasonic_aw"               # value of control.driver
+    label = "Panasonic AW (HTTP)"       # shown in the Core's list
+    capabilities = Capabilities(pan_tilt=True, zoom=True, focus=True, presets=100)
+    options = (OptionSpec("...", "int", "..."),)   # driver-specific settings
+    min_interval_s = 0.04               # brand limit between two commands
 
-    def capabilities(self) -> Capabilities:  # pan_tilt, zoom, focus, presets (count)...
-    async def move(self, pan: float, tilt: float) -> None: ...
-    async def zoom(self, speed: float) -> None: ...
-    async def focus(self, speed: float) -> None: ...
-    async def preset_recall(self, number: int) -> None: ...
-    async def preset_store(self, number: int) -> None: ...
-    async def stop(self) -> None: ...        # all axes, sent at once, never dropped
-    async def close(self) -> None: ...
+    async def _send_pan_tilt(self, pan: float, tilt: float) -> None: ...
+    async def _send_zoom(self, speed: float) -> None: ...
+    async def _send_focus(self, speed: float) -> None: ...
+    async def _send_preset_recall(self, number: int) -> None: ...
+    # _send_preset_store, _send_autofocus; _send_stop (default: every axis at 0)
 ```
 
-Une **base commune** (`drivers/base.py`) gère ce qui est pareil partout :
+Le contrôleur appelle, sans jamais attendre la caméra : `set_speeds`,
+`preset_recall/store`, `autofocus`, `request_stop`. Il appelle aussi `stop`
+(qui attend la confirmation, avec une limite de temps) et `close`.
+
+La base gère ce qui est pareil partout :
 - **débit limité** : seule la dernière valeur demandée part, au rythme
   autorisé par la marque (`min_interval`) ; les valeurs intermédiaires sont
   sautées. On ne fait jamais la queue derrière des commandes périmées ;
@@ -175,7 +183,8 @@ Une **base commune** (`drivers/base.py`) gère ce qui est pareil partout :
 Un pilote n'écrit que la **traduction** vers le protocole de sa marque.
 
 **Registre et liste des pilotes.** Chaque pilote s'inscrit avec
-`@register` dans `drivers/__init__.py`. Le nom (`panasonic_aw`) est la valeur
+`@register`. Les fichiers du dossier `drivers/` sont importés
+automatiquement : ajouter un pilote, c'est ajouter un fichier. Le nom (`panasonic_aw`) est la valeur
 de `control.driver` de la caméra dans le Core. Plus tard, des pilotes
 pourront venir de paquets séparés (entry points Python) sans changer cette
 interface.

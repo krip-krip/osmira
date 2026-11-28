@@ -64,7 +64,7 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 
 ## Étape 4 — Pilotage PTZ (conception : `pilotage.md`, ADR 0015)
 - [x] Architecture du pilotage : entrées, mappage, contrôleur, pilotes, catalogue.
-- [ ] Agent : actions génériques, interface `CameraDriver` et base à débit
+- [x] Agent : actions génériques, interface `CameraDriver` et base à débit
   limité, registre, pilote `fake`, contrôleur avec sécurité « homme mort »
   (tests seuls).
 - [ ] Agent : pilote Panasonic (AW-UE150), testé contre un faux serveur HTTP ;

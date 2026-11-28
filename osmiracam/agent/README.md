@@ -47,6 +47,11 @@ défaut `connector = "auto"` (le prochain écran branché).
 
 Pas encore : tally/UMD, manette, pilotage PTZ.
 
+Le socle du pilotage existe déjà dans `src/osmiracam_agent/control/`, mais il
+n'est pas encore branché : actions génériques, pilotes de caméras (registre,
+base commune à débit limité, fausse caméra `fake`), contrôleur avec la sécurité
+« homme mort ». Conception : `docs/pilotage.md`.
+
 ## Changements de configuration sans coupure
 
 Chaque caméra garde son entrée de `ptzview` (`state/slots.json`) : une caméra
