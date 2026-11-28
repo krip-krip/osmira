@@ -17,6 +17,8 @@ from osmiracore.schemas import (
     MediaServerCreate,
     MediaServerUpdate,
     RightIn,
+    StationControlIn,
+    StationControlOut,
     StationCreate,
     StationUpdate,
 )
@@ -138,14 +140,25 @@ class StationForm(BaseModel):
     label: str = ""
     max_decoders: str = "4"
     outputs: str = "1"
+    # Gamepad: profile ("" = built-in) and the output it follows.
+    profile_id: str = ""
+    gamepad_output: str = "1"
 
     @classmethod
-    def from_station(cls, station: Station) -> "StationForm":
+    def from_station(cls, station: Station, control: StationControlOut) -> "StationForm":
         return cls(
             id=station.id,
             label=station.label,
             max_decoders=str(station.max_decoders),
             outputs=str(station.outputs),
+            profile_id=control.profile_id or "",
+            gamepad_output=str(control.output),
+        )
+
+    def to_control(self) -> StationControlIn:
+        return _validate(
+            StationControlIn,
+            {"profile_id": self.profile_id or None, "output": self.gamepad_output or "1"},
         )
 
     def to_update(self) -> StationUpdate:

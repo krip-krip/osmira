@@ -236,3 +236,35 @@ class StationMetric(Base):
     agent_rss_mb: Mapped[float | None]
     # Per interface: rx_mbps, tx_mbps, rx_dropped, errors (since the last row).
     net: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
+class InputProfile(Base):
+    """A gamepad profile of the library (ADR 0016): mapping, sensitivity, rumble."""
+
+    __tablename__ = "input_profiles"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    label: Mapped[str]
+    gamepad: Mapped[str]  # gamepad model, osmiracore.gamepads ("ds4")
+    # ProfileData: match, long_press_s, rumble, axes, buttons (docs/api.md).
+    data: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+class StationControl(Base):
+    """Gamepad settings of a station. No row: built-in profile, output 1.
+
+    A table of its own rather than columns of "stations": no migrations yet
+    (ADR 0008), existing databases keep working.
+    """
+
+    __tablename__ = "station_control"
+
+    station_id: Mapped[str] = mapped_column(
+        ForeignKey("stations.id", ondelete="CASCADE"), primary_key=True
+    )
+    # None: the agent's built-in profile.
+    profile_id: Mapped[str | None] = mapped_column(
+        ForeignKey("input_profiles.id", ondelete="SET NULL")
+    )
+    # Video output whose camera the gamepad drives.
+    output: Mapped[int] = mapped_column(default=1)

@@ -120,7 +120,7 @@ Profil DS4 intégré (`control/profiles.py`, format dans `docs/pilotage.md`) :
 | Stick droit ↑ ↓ | zoom (zone morte 0,15, linéaire) |
 | L2 / R2 | focus près / loin (vitesse max 0,4) |
 | ✕ ○ □ △ | presets 1 à 4 : appui court = rappel |
-| L1 / R1 | caméra précédente / suivante (ignoré par l'outil : une seule caméra) |
+| L1 / R1, croix ← → | caméra précédente / suivante (ignoré par l'outil : une seule caméra) |
 | R3 / L3 | autofocus on / off |
 
 **Retour sur la manette** (`--no-feedback` pour le couper) :
@@ -131,8 +131,9 @@ Profil DS4 intégré (`control/profiles.py`, format dans `docs/pilotage.md`) :
 | orange clignotant | caméra injoignable ou en erreur (ou aucune caméra à piloter) |
 | rouge / verte | caméra au PGM / au PVW (avec le tally, plus tard) |
 
-Vibration, **désactivée par défaut** : activée par le profil (`"rumble":
-true`, réglé dans le Core) ou par `drive --rumble`. Une impulsion courte =
+Vibration, **désactivée par défaut**, choisie évènement par évènement dans
+le profil (`"rumble": {"camera_error", "preset_store", "preset_recall"}`,
+réglé dans le Core) ; `drive --rumble` les active toutes. Une impulsion courte =
 preset rappelé, deux = preset mémorisé, une longue et forte = la caméra a
 refusé ou manqué une commande (une fois par problème). À la sortie, la barre
 revient au bleu.

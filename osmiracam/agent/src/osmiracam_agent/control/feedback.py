@@ -7,8 +7,8 @@
 - Pulse (rumble): CONFIRM when a device recalls a preset, STORED when it
   stores one, ERROR on every device when the controlled camera starts
   refusing or missing commands (once per problem, not at every retry).
-  Only to the devices for which `rumble(source)` is true (profile setting,
-  off by default).
+  Only when `rumble(source, pulse)` is true (profile settings, each off by
+  default).
 
 Knows no device model: the input module turns these into colours and rumbles.
 """
@@ -28,7 +28,7 @@ class Feedback:
         self,
         controller: Controller,
         module: base.InputModule,
-        rumble: Callable[[str], bool] = lambda source: True,
+        rumble: Callable[[str, Pulse], bool] = lambda source, pulse: True,
         period_s: float = 0.25,
     ) -> None:
         self._controller = controller
@@ -81,7 +81,7 @@ class Feedback:
             await asyncio.sleep(self._period_s)
 
     def _pulse(self, source: str, pulse: Pulse) -> None:
-        if self._rumble(source):
+        if self._rumble(source, pulse):
             self._module.pulse(source, pulse)
 
     def _target_driver(self) -> CameraDriver | None:

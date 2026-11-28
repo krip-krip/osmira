@@ -139,15 +139,31 @@ fonctionnement, CPU et mémoire de `ptzview` et de l'agent, réseau par
 interface (JSON). Table à part (sans toucher aux tables existantes), purgée
 avec les autres relevés (7 jours).
 
+## InputProfile (profil de manette) — ADR 0016
+
+Bibliothèque de profils (table `input_profiles`) : `id`, `label`,
+`gamepad` (modèle de manette du Core, `ds4`), `data` (JSON) : `match`
+(module d'entrée et identifiants USB), `long_press_s`, `rumble` (vibration
+sur erreur caméra, preset mémorisé, preset rappelé, chacune désactivée par
+défaut), `axes` (fonction, zone morte, courbe, inversion, vitesse max =
+sensibilité, stick ou gâchette ; ou changement de caméra pour la croix) et `buttons` (preset, caméra
+précédente/suivante/n°, stop, autofocus, vitesse). Même format que
+l'agent (`osmiracam_agent/control/mapping.py`), validé par le Core
+(`ProfileData`). Modèles de manette (contrôles, dessin, profil par défaut) :
+`osmiracore/gamepads/`.
+
+## StationControl (manette d'un poste) — ADR 0016
+
+Table `station_control`, une ligne par poste qui a un réglage : `profile_id`
+(NULL = profil intégré de l'agent ; un profil supprimé y revient),
+`output` (sortie vidéo dont la manette pilote la caméra). Pas de ligne =
+profil intégré, sortie 1. Table à part plutôt que des colonnes de
+`stations` : pas de migrations (ADR 0008), les bases existantes restent
+utilisables.
+
 ## Prévu, hors incrément 1
 
 - **Site** : `id`, `label`, adresse du MediaMTX, réseau caméras.
-- **InputProfile** (profil d'entrée, ex-« profil de manette », ADR 0015 et
-  0016 ; bibliothèque, chaque station en choisit un et la sortie suivie) :
-  `id`, `label`, `match` (module d'entrée et périphérique : identifiant USB
-  fabricant/modèle, ou type), mappage (zone morte, courbe,
-  inversion, axes et boutons → actions génériques). Exemples :
-  `pilotage.md`.
 - **Catalogue d'un poste** : dernier catalogue annoncé par l'agent dans son
   signal de vie (pilotes : nom, libellé, capacités, options ; types d'entrée).
   Sert au menu « pilote » de la page Caméras.
@@ -162,10 +178,11 @@ Right et Camera ; elle n'est pas stockée. Sa **version** est l'empreinte
 SHA-256 de son contenu (JSON canonique) : elle change dès qu'une donnée qui
 la concerne change, et seulement dans ce cas. Exemple : `docs/api.md`.
 
-Pour l'instant la configuration ne contient que le bloc **média** (priorité à
-la visualisation). Le bloc `control` d'une caméra (avec ses identifiants) y
-sera ajouté avec le pilotage PTZ, et seulement pour les postes qui ont le
-droit `control` sur elle.
+Elle contient, par caméra décodée, le bloc **média** et, seulement pour
+les caméras où le poste a le droit `control` (et un pilote autre que
+`none`), le bloc **`control`** avec ses identifiants. Au niveau du poste, le
+bloc **`input`** : sortie suivie par la manette et profil (ou `null` pour le
+profil intégré de l'agent).
 
 Pas de limite globale du nombre de caméras : seule la capacité
 `max_decoders` de chaque poste limite les flux qu'il reçoit.

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from osmiracore.api.deps import BusDep, CollectorDep, SessionDep, SettingsDep
 from osmiracore.models import Right
-from osmiracore.services import cameras, media_servers, stations
+from osmiracore.services import cameras, input_profiles, media_servers, stations
 from osmiracore.services import status as heartbeat
 from osmiracore.services.errors import ConflictError, NotFoundError
 from osmiracore.web.forms import CameraForm, FormError, RightForm, StationForm, preview_camera
@@ -197,8 +197,8 @@ def _station_rows(session: Session, settings: SettingsDep) -> list[dict[str, obj
 
 
 @router.get("/stations/new")
-def station_new(request: Request) -> HTMLResponse:
-    return _station_form(request, StationForm(), is_new=True)
+def station_new(request: Request, session: SessionDep) -> HTMLResponse:
+    return _station_form(request, session, StationForm(), is_new=True)
 
 
 @router.post("/stations/new")
@@ -207,9 +207,10 @@ def station_create(
 ) -> Response:
     try:
         station = stations.create_station(session, form.to_create())
+        input_profiles.set_station_control(session, station.id, form.to_control())
     except FormErrors as exc:
         session.rollback()
-        return _station_form(request, form, is_new=True, errors=_messages(exc))
+        return _station_form(request, session, form, is_new=True, errors=_messages(exc))
     bus.sync(session)
     return _done(f"/stations/{station.id}/rights")
 
@@ -217,7 +218,8 @@ def station_create(
 @router.get("/stations/{station_id}")
 def station_edit(request: Request, session: SessionDep, station_id: str) -> HTMLResponse:
     station = stations.get_station(session, station_id)
-    return _station_form(request, StationForm.from_station(station), is_new=False)
+    control = input_profiles.get_station_control(session, station_id)
+    return _station_form(request, session, StationForm.from_station(station, control), is_new=False)
 
 
 @router.post("/stations/{station_id}")
@@ -231,9 +233,10 @@ def station_update(
     form.id = station_id
     try:
         stations.update_station(session, station_id, form.to_update())
+        input_profiles.set_station_control(session, station_id, form.to_control())
     except FormErrors as exc:
         session.rollback()
-        return _station_form(request, form, is_new=False, errors=_messages(exc))
+        return _station_form(request, session, form, is_new=False, errors=_messages(exc))
     bus.sync(session)
     return _done("/stations")
 
@@ -246,12 +249,23 @@ def station_delete(session: SessionDep, bus: BusDep, station_id: str) -> Redirec
 
 
 def _station_form(
-    request: Request, form: StationForm, *, is_new: bool, errors: list[str] | None = None
+    request: Request,
+    session: Session,
+    form: StationForm,
+    *,
+    is_new: bool,
+    errors: list[str] | None = None,
 ) -> HTMLResponse:
     return TEMPLATES.TemplateResponse(
         request,
         "station_form.html",
-        {"active": "stations", "form": form, "is_new": is_new, "errors": errors or []},
+        {
+            "active": "stations",
+            "form": form,
+            "is_new": is_new,
+            "errors": errors or [],
+            "profiles": input_profiles.list_profiles(session),
+        },
         status_code=422 if errors else 200,
     )
 

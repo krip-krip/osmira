@@ -23,13 +23,15 @@ DS4_DEFAULT: dict[str, Any] = {
     "label": "DualShock 4 (default)",
     "match": {"input": "evdev", "usb_ids": ["054c:05c4", "054c:09cc"]},
     "long_press_s": 1.5,
-    "rumble": False,  # enabled per profile, in the Core
+    # Enabled per profile, in the Core.
+    "rumble": {"camera_error": False, "preset_store": False, "preset_recall": False},
     "axes": {
         "ABS_X": {"action": "pan", **STICK},
         "ABS_Y": {"action": "tilt", **STICK, "invert": True},
         "ABS_RY": {"action": "zoom", "deadzone": 0.15, "curve": 1.0, "invert": True},
         "ABS_Z": {"action": "focus", **TRIGGER, "direction": -1},  # L2: near
         "ABS_RZ": {"action": "focus", **TRIGGER, "direction": 1},  # R2: far
+        "ABS_HAT0X": {"action": "select_camera"},  # D-pad left/right: previous/next
     },
     "buttons": {
         "BTN_SOUTH": {"action": "preset", "number": 1},  # cross

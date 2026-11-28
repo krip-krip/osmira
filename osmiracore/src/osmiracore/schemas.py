@@ -179,6 +179,149 @@ class RightOut(RightIn):
     camera_id: str
 
 
+# --- input profiles (ADR 0016; format of osmiracam_agent/control/mapping.py) ------
+
+AxisAction = Literal["pan", "tilt", "zoom", "focus"]
+UsbId = Annotated[str, Field(pattern=r"^[0-9a-f]{4}:[0-9a-f]{4}$")]
+ControlCode = Annotated[str, Field(pattern=r"^(ABS|BTN|KEY)_[A-Z0-9_]{1,24}$")]
+StrictBool = Annotated[bool, Field(strict=True)]  # "yes" is not true
+
+
+class ProfileMatch(StrictModel):
+    input: Annotated[str, Field(pattern=r"^[a-z0-9_]{1,32}$")] = "evdev"
+    usb_ids: list[UsbId] = Field(default_factory=list)  # empty: any device of that input
+
+
+class AxisMapping(StrictModel):
+    # select_camera (D-pad): negative side = previous camera, positive = next;
+    # only "invert" applies then.
+    action: AxisAction | Literal["select_camera"]
+    deadzone: Annotated[float, Field(ge=0, le=0.9)] = 0.1
+    curve: Annotated[float, Field(ge=0.2, le=5)] = 1.0
+    invert: StrictBool = False
+    # Sensitivity: the speed reached with the control at the end of its travel.
+    max_speed: Annotated[float, Field(ge=0, le=1)] = 1.0
+    range: Literal["stick", "trigger"] = "stick"
+    direction: Literal[1, -1] = 1  # trigger only
+
+
+class SpeedButton(StrictModel):
+    action: Literal["speed"]
+    axis: AxisAction
+    value: Annotated[float, Field(ge=-1, le=1)]
+
+
+class PresetButton(StrictModel):
+    action: Literal["preset"]
+    number: Annotated[int, Field(ge=1, le=100)]
+
+
+class SelectCameraButton(StrictModel):
+    action: Literal["select_camera"]
+    target: Literal["previous", "next"] | Annotated[int, Field(ge=1)]
+
+
+class StopButton(StrictModel):
+    action: Literal["stop"]
+
+
+class AutofocusButton(StrictModel):
+    action: Literal["autofocus"]
+    on: StrictBool
+
+
+ButtonMapping = Annotated[
+    SpeedButton | PresetButton | SelectCameraButton | StopButton | AutofocusButton,
+    Field(discriminator="action"),
+]
+
+
+class RumbleSettings(StrictModel):
+    """When the gamepad vibrates, each chosen separately (all off by default)."""
+
+    camera_error: StrictBool = False
+    preset_store: StrictBool = False
+    preset_recall: StrictBool = False
+
+
+class ProfileData(StrictModel):
+    """What the stations receive: the mapping of one gamepad model."""
+
+    match: ProfileMatch = Field(default_factory=ProfileMatch)
+    long_press_s: Annotated[float, Field(ge=0.2, le=10)] = 1.5
+    rumble: RumbleSettings = Field(default_factory=RumbleSettings)
+    axes: dict[ControlCode, AxisMapping] = Field(default_factory=dict)
+    buttons: dict[ControlCode, ButtonMapping] = Field(default_factory=dict)
+
+
+class InputProfileUpdate(StrictModel):
+    label: Annotated[str, Field(min_length=1, max_length=64)]
+    gamepad: Annotated[str, Field(pattern=r"^[a-z0-9_]{1,32}$")] = "ds4"
+    data: ProfileData
+
+    @model_validator(mode="after")
+    def check_controls(self) -> Self:
+        from osmiracore.gamepads import get_model
+
+        model = get_model(self.gamepad)
+        if model is None:
+            raise ValueError(f"unknown gamepad model '{self.gamepad}'")
+        for code in self.data.axes:
+            control = model.control(code)
+            if control is None or not control.is_axis:
+                raise ValueError(f"'{code}' is not an axis of the {model.label}")
+        for code in self.data.buttons:
+            control = model.control(code)
+            if control is None or control.is_axis:
+                raise ValueError(f"'{code}' is not a button of the {model.label}")
+        return self
+
+
+class InputProfileCreate(InputProfileUpdate):
+    id: Identifier
+
+
+class InputProfileOut(InputProfileUpdate):
+    id: str
+    # Stations that use this profile.
+    stations: list[str] = Field(default_factory=list)
+
+
+class StationControlIn(StrictModel):
+    # None: the agent's built-in profile.
+    profile_id: Identifier | None = None
+    # Video output whose camera the gamepad drives (ADR 0016).
+    output: Annotated[int, Field(ge=1)] = 1
+
+
+class StationControlOut(StationControlIn):
+    pass
+
+
+class ConfigControl(StrictModel):
+    """How the station reaches the camera to drive it (right "control" only)."""
+
+    driver: str
+    host: str | None
+    port: int | None
+    username: str | None
+    password: str | None
+    options: dict[str, Any]
+
+
+class ConfigProfile(ProfileData):
+    id: str
+    label: str
+
+
+class ConfigInput(StrictModel):
+    """Gamepad of the station: which output it follows and its profile."""
+
+    output: int
+    # None: the agent uses its built-in profile.
+    profile: ConfigProfile | None
+
+
 class RightLevels(StrictModel):
     decode: bool
     view: bool
@@ -191,8 +334,8 @@ class ConfigCamera(StrictModel):
     position: int
     rights: RightLevels
     media: ConfigMedia
-    # Camera control (PTZ) is planned but not sent yet: the "control" block
-    # will be added here when the agent gets its camera drivers.
+    # Only with the "control" right and a driver (not "none").
+    control: ConfigControl | None = None
 
 
 class SelectionIn(StrictModel):
@@ -321,6 +464,7 @@ class StationConfig(StrictModel):
     # "sha256:<hex>" fingerprint of the rest of the document.
     version: str
     cameras: list[ConfigCamera]
+    input: ConfigInput
 
 
 class MediaServerUpdate(StrictModel):

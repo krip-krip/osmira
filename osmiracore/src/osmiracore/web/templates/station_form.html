@@ -25,6 +25,20 @@
       <small>Rows of this station in the matrix.</small>
     </label>
   </fieldset>
+  <fieldset>
+    <legend>Gamepad</legend>
+    <label>Profile
+      <select name="profile_id">
+        <option value="">Built-in profile of the agent</option>
+        {% for p in profiles %}<option value="{{ p.id }}" {% if form.profile_id == p.id %}selected{% endif %}>{{ p.label }} ({{ p.id }})</option>{% endfor %}
+      </select>
+      <small>Mapping, sensitivity and rumble: <a href="/profiles">Profiles</a>.</small>
+    </label>
+    <label>Follows output
+      <input name="gamepad_output" value="{{ form.gamepad_output }}" type="number" min="1">
+      <small>The gamepad drives the camera shown on this output.</small>
+    </label>
+  </fieldset>
   <div class="buttons">
     <button type="submit" class="primary">{{ "Create" if is_new else "Save" }}</button>
     <a class="button" href="/stations">Cancel</a>

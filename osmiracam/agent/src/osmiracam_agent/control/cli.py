@@ -98,7 +98,7 @@ def parser() -> argparse.ArgumentParser:
         "--no-feedback", action="store_true", help="leave the light bar and the rumble alone"
     )
     drive.add_argument(
-        "--rumble", action="store_true", help="vibrate even if the profile does not ask for it"
+        "--rumble", action="store_true", help="vibrate on every event, whatever the profile says"
     )
     return p
 
@@ -232,9 +232,17 @@ async def drive(
     module = input_module if input_module is not None else _evdev()
     mapper: Mapper | None = None
 
-    def wants_rumble(source: str) -> bool:
+    def wants_rumble(source: str, pulse: inputs.base.Pulse) -> bool:
         profile = mapper.profile(source) if mapper is not None else None
-        return rumble or (profile is not None and profile.rumble)
+        if rumble:
+            return True
+        if profile is None:
+            return False
+        return {
+            inputs.base.Pulse.ERROR: profile.rumble.camera_error,
+            inputs.base.Pulse.STORED: profile.rumble.preset_store,
+            inputs.base.Pulse.CONFIRM: profile.rumble.preset_recall,
+        }[pulse]
 
     operator = Feedback(controller, module, rumble=wants_rumble) if feedback else None
 
