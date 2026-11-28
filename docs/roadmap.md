@@ -78,7 +78,8 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
   appui long = mémoriser le preset), profil DS4 par défaut, `osmiracam-ptz drive`
   (mémorisation désactivée par défaut, `--allow-store`) ; identifiant de
   manette par son numéro unique.
-- [ ] Banc : `drive` sur panelTest avec la DS4 et l'UE150.
+- [x] Banc : `drive` sur panelTest avec la DS4 et l'UE150 (sens bons, stop
+  55–70 ms après un débranchement ; `mesures/2026-11-28-ds4-pi.md`).
 - [ ] Agent : retour manette (barre lumineuse bleu/orange, puis rouge/vert avec
   le tally ; vibration sur preset et erreur).
 - [ ] Core : bibliothèque de profils et éditeur graphique de la DS4, profil et

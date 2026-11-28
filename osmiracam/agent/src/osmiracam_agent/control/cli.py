@@ -7,6 +7,7 @@
     uv run osmiracam-ptz inputs      # gamepads seen by this computer
     uv run osmiracam-ptz monitor     # their events, live (Ctrl+C to quit)
     uv run osmiracam-ptz --host 192.168.105.51 drive   # drive with a gamepad
+    uv run osmiracam-ptz profile > p.json             # built-in profile, to edit
 
 drive: built-in profile (or --profile file.json); a long press on a preset
 button does NOT store the preset unless --allow-store is given (it would
@@ -68,6 +69,7 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("catalog", help="list the drivers, input types and gamepad models")
     sub.add_parser("inputs", help="list the input devices and whether they are used")
     sub.add_parser("monitor", help="show the gamepad events live (Ctrl+C to quit)")
+    sub.add_parser("profile", help="print the built-in gamepad profile (JSON, to edit)")
     sub.add_parser("stop", help="stop every axis")
     move = sub.add_parser("move", help="pan/tilt at a speed (-1..1), then stop")
     move.add_argument("pan", type=float)
@@ -107,6 +109,9 @@ async def run(args: argparse.Namespace) -> int:
         return list_inputs()
     if args.command == "monitor":
         return await monitor()
+    if args.command == "profile":
+        print(json.dumps(profiles.DS4_DEFAULT, indent=2))
+        return 0
     params = ControlParams(
         driver=args.driver,
         host=args.host,

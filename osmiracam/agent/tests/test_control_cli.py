@@ -127,3 +127,12 @@ async def test_drive_reports_a_bad_profile(tmp_path, capsys):
     params = ControlParams(driver="fake", options={})
     assert await cli.drive(params, bad, False, input_module=FakeInput()) == 2
     assert "unknown axis 'roll'" in capsys.readouterr().err
+
+
+def test_profile_prints_an_editable_builtin_profile(capsys, tmp_path):
+    assert cli.main(["profile"]) == 0
+    printed = tmp_path / "p.json"
+    printed.write_text(capsys.readouterr().out)
+
+    [loaded] = cli.load_profiles(printed)
+    assert loaded.id == "ds4-default"

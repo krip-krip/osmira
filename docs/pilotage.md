@@ -134,7 +134,6 @@ tout le JSON ; profil DS4 intégré : `control/profiles.py`) :
   "buttons": {
     "BTN_SOUTH": {"action": "preset", "number": 1},
     "BTN_TL":    {"action": "select_camera", "target": "previous"},
-    "BTN_START": {"action": "stop"},
     "BTN_THUMBR": {"action": "autofocus", "on": true}
   }
 }
@@ -153,6 +152,13 @@ tout le JSON ; profil DS4 intégré : `control/profiles.py`) :
 - Bouton : `speed` (`axis`, `value`, tant qu'il est tenu), `preset`
   (`number`), `select_camera` (`target` : `previous`, `next` ou un numéro),
   `stop`, `autofocus` (`on`).
+- **Sensibilité** : par axe, dans le profil (`max_speed`, `curve`), sans
+  réglage à chaud sur la manette (choix du 2026-11-28). `osmiracam-ptz
+  profile` affiche le profil intégré pour partir de lui ; le Core l'éditera
+  (PR D).
+- Pas de bouton stop dans le profil DS4 par défaut (choix du 2026-11-28) ;
+  l'action reste disponible. Ce stop n'est pas verrouillé : un stick encore
+  poussé relance aussitôt le mouvement.
 - Zone morte de 0,15 sur les sticks de la DS4 : un stick relâché doucement
   peut rester à 0,15 (`mesures/2026-11-28-ds4-pi.md`).
 - **Mémorisation sous garde-fou** : le mappage a un réglage `allow_store`.

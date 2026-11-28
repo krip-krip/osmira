@@ -4,7 +4,11 @@ Values from the tests of 2026-11-28 (docs/mesures/2026-11-28-ds4-pi.md and
 2026-11-28-ue150-pilotage.md): sticks up give -1 (tilt and zoom inverted),
 a stick released slowly can rest up to 0.15 (dead zone 0.15), slow zoom
 speeds barely move an AW-UE150 (linear zoom), its focus reaches the end stop
-quickly (focus limited to 0.4).
+quickly (focus limited to 0.4). No stop button by default (the "stop"
+action stays available to profiles).
+
+Sensitivity is set per axis in the profile: max_speed and curve.
+`osmiracam-ptz profile > p.json` prints this profile to start from.
 """
 
 from typing import Any
@@ -33,7 +37,6 @@ DS4_DEFAULT: dict[str, Any] = {
         "BTN_NORTH": {"action": "preset", "number": 4},  # triangle
         "BTN_TL": {"action": "select_camera", "target": "previous"},
         "BTN_TR": {"action": "select_camera", "target": "next"},
-        "BTN_START": {"action": "stop"},  # options
         "BTN_THUMBR": {"action": "autofocus", "on": True},
         "BTN_THUMBL": {"action": "autofocus", "on": False},
     },

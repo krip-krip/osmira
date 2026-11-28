@@ -220,10 +220,17 @@ async def test_other_buttons():
     assert bench.only() == [
         SelectCamera("previous"),
         SelectCamera("next"),
-        Stop(),
         AutoFocus(True),
         AutoFocus(False),
-    ]  # PS (BTN_MODE) has no function
+    ]  # Options (BTN_START) and PS (BTN_MODE): no function by default
+
+
+async def test_stop_button_when_a_profile_has_one():
+    with_stop = Profile.from_dict({"id": "with-stop", "buttons": {"BTN_START": {"action": "stop"}}})
+    bench = await plugged(profile=with_stop)
+    await bench.send(base.Button(PAD, "BTN_START", True), base.Button(PAD, "BTN_START", False))
+
+    assert bench.only() == [Stop()]
 
 
 async def test_lost_device_cancels_a_long_press_and_reaches_the_controller():

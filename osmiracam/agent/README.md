@@ -96,6 +96,7 @@ uv run osmiracam-ptz monitor         # événements de la manette en direct (Ctr
 
 ```
 uv run osmiracam-ptz --host 192.168.105.51 drive                      # profil DS4 intégré
+uv run osmiracam-ptz profile > p.json                                 # profil intégré, à modifier
 uv run osmiracam-ptz --host 192.168.105.51 -v drive --profile p.json  # autre profil
 ```
 
@@ -112,8 +113,13 @@ Profil DS4 intégré (`control/profiles.py`, format dans `docs/pilotage.md`) :
 | L2 / R2 | focus près / loin (vitesse max 0,4) |
 | ✕ ○ □ △ | presets 1 à 4 : appui court = rappel |
 | L1 / R1 | caméra précédente / suivante (ignoré par l'outil : une seule caméra) |
-| Options | stop |
 | R3 / L3 | autofocus on / off |
+
+**Sensibilité** : dans le profil, par axe : `max_speed` (vitesse maximale,
+0 à 1) et `curve` (1 = linéaire ; 2 = plus fin près du centre). Par exemple
+`"max_speed": 0.5` sur `ABS_X` et `ABS_Y` pour un pan/tilt deux fois plus
+lent. Pas de bouton stop par défaut : l'action `stop` reste possible dans un
+profil.
 
 **Mémorisation des presets désactivée par défaut** : un appui long (1,5 s)
 ne fait rien. `--allow-store` l'active : l'appui long **écrase** alors le
