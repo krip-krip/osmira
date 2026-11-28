@@ -142,9 +142,10 @@ avec les autres relevés (7 jours).
 ## Prévu, hors incrément 1
 
 - **Site** : `id`, `label`, adresse du MediaMTX, réseau caméras.
-- **InputProfile** (profil d'entrée, ex-« profil de manette », ADR 0015) :
+- **InputProfile** (profil d'entrée, ex-« profil de manette », ADR 0015 et
+  0016 ; bibliothèque, chaque station en choisit un et la sortie suivie) :
   `id`, `label`, `match` (module d'entrée et périphérique : identifiant USB
-  fabricant/modèle, ou type comme « clavier »), mappage (zone morte, courbe,
+  fabricant/modèle, ou type), mappage (zone morte, courbe,
   inversion, axes et boutons → actions génériques). Exemples :
   `pilotage.md`.
 - **Catalogue d'un poste** : dernier catalogue annoncé par l'agent dans son

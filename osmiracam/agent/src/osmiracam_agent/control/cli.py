@@ -4,6 +4,8 @@
     uv run osmiracam-ptz --host 192.168.105.51 -v zoom -0.5
     uv run osmiracam-ptz --host 192.168.105.51 preset recall 1
     uv run osmiracam-ptz catalog
+    uv run osmiracam-ptz inputs      # gamepads seen by this computer
+    uv run osmiracam-ptz monitor     # their events, live (Ctrl+C to quit)
 
 Safety: a move lasts --duration seconds, then a stop is always sent (Ctrl+C
 included). -v logs every command with its duration (command latency).
@@ -12,12 +14,13 @@ Exit code 1 when the camera refused or missed a command.
 
 import argparse
 import asyncio
+import glob
 import json
 import logging
 import sys
 from collections.abc import Sequence
 
-from osmiracam_agent.control import drivers
+from osmiracam_agent.control import controllers, drivers, inputs
 from osmiracam_agent.control.actions import Axis
 from osmiracam_agent.control.drivers.base import CameraDriver, ControlParams
 
@@ -54,7 +57,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("-v", "--verbose", action="store_true", help="log every command")
     sub = p.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("catalog", help="list the drivers and their options")
+    sub.add_parser("catalog", help="list the drivers, input types and gamepad models")
+    sub.add_parser("inputs", help="list the input devices and whether they are used")
+    sub.add_parser("monitor", help="show the gamepad events live (Ctrl+C to quit)")
     sub.add_parser("stop", help="stop every axis")
     move = sub.add_parser("move", help="pan/tilt at a speed (-1..1), then stop")
     move.add_argument("pan", type=float)
@@ -76,8 +81,17 @@ def parser() -> argparse.ArgumentParser:
 
 async def run(args: argparse.Namespace) -> int:
     if args.command == "catalog":
-        print(json.dumps(drivers.catalog(), indent=2))
+        catalog = {
+            "drivers": drivers.catalog(),
+            "inputs": inputs.catalog(),
+            "gamepads": controllers.catalog(),
+        }
+        print(json.dumps(catalog, indent=2, ensure_ascii=False))
         return 0
+    if args.command == "inputs":
+        return list_inputs()
+    if args.command == "monitor":
+        return await monitor()
     params = ControlParams(
         driver=args.driver,
         host=args.host,
@@ -131,6 +145,70 @@ async def _do(driver: CameraDriver, args: argparse.Namespace) -> None:
             await driver.flush(STOP_TIMEOUT_S)
         case "stop":
             pass  # the stop is sent on the way out
+
+
+# --- input devices --------------------------------------------------------------
+
+NO_ACCESS = (
+    "no input device readable: add your user to the 'input' group "
+    "(sudo usermod -aG input $USER), then log in again"
+)
+
+
+def list_inputs(device_dir: str = "/dev/input") -> int:
+    from osmiracam_agent.control.inputs import linux_evdev
+
+    paths = sorted(linux_evdev.evdev.list_devices(device_dir))
+    if not paths:
+        print(NO_ACCESS if glob.glob(f"{device_dir}/event*") else "no input device")
+        return 1
+    for path in paths:
+        try:
+            device = linux_evdev.evdev.InputDevice(path)
+        except OSError as exc:
+            print(f"{path}  cannot open: {exc}")
+            continue
+        verdict = linux_evdev.classify(device)
+        info = device.info
+        usb_id = f"{info.vendor:04x}:{info.product:04x}"
+        model = controllers.model_for(usb_id)
+        used = "USED   " if verdict.kind else "ignored"
+        detail = model.label if model and verdict.kind else verdict.reason
+        print(f"{path}  {used}  {usb_id}  {device.name!r}  ({detail})")
+        device.close()
+    return 0
+
+
+async def monitor() -> int:
+    from osmiracam_agent.control.inputs import linux_evdev
+
+    if not linux_evdev.evdev.list_devices():
+        print(NO_ACCESS if glob.glob("/dev/input/event*") else "no input device")
+        return 1
+    models: dict[str, controllers.GamepadModel | None] = {}
+
+    async def show(event: inputs.base.InputEvent) -> None:
+        match event:
+            case inputs.base.DeviceAdded(source=source, info=info):
+                models[source] = controllers.model_for(info.usb_id)
+                model = models[source]
+                print(f"+ {info.name} ({info.usb_id}, {model.label if model else 'unknown model'})")
+            case inputs.base.DeviceLost(source=source):
+                print(f"- {source} lost")
+            case inputs.base.Axis(source=source, code=code, value=value):
+                print(f"  {code:<10} {value:+.2f}  {_label(models.get(source), code)}")
+            case inputs.base.Button(source=source, code=code, pressed=pressed):
+                state = "down" if pressed else "up"
+                print(f"  {code:<10} {state:<5}  {_label(models.get(source), code)}")
+
+    print("waiting for gamepads (Ctrl+C to quit)")
+    await linux_evdev.EvdevInput().run(show)
+    return 0
+
+
+def _label(model: controllers.GamepadModel | None, code: str) -> str:
+    control = model.control(code) if model else None
+    return control.label if control else ""
 
 
 def main(argv: Sequence[str] | None = None) -> int:

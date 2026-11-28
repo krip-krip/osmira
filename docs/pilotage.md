@@ -1,15 +1,16 @@
 # Pilotage des caméras (PTZ)
 
 Conception du pilotage des caméras depuis un poste OsmiraCam. Décision :
-ADR 0015 (complète 0004 et 0006). Rien n'est encore codé : ce document sert
-de référence pour les PR de l'étape 4 (voir `roadmap.md`).
+ADR 0015 (complète 0004 et 0006) et ADR 0016 (manette DualShock 4). Ce
+document sert de référence pour les PR de l'étape 4 (voir `roadmap.md`).
 
 ## Objectifs
 
 - Piloter **beaucoup de marques** de caméras. Le pilote de chaque caméra est
   **choisi dans une liste** dans OsmiraCore.
-- Piloter depuis **plusieurs types de périphériques** : manette PS4, clavier,
-  puis d'autres manettes, MIDI, pupitre du fabricant…
+- Piloter depuis **plusieurs types de périphériques** : d'abord la manette
+  **DualShock 4** (PS4) en USB, puis d'autres manettes, MIDI, pupitre du
+  fabricant… (le clavier est écarté pour l'instant, ADR 0016).
 - **Ajouter au fur et à mesure** une marque ou un périphérique sans toucher
   au reste du code.
 - Sûreté : toute perte (périphérique, agent, réseau) doit **arrêter** la
@@ -28,10 +29,10 @@ Règles reprises des ADR existants :
  périphériques          mappage             contrôleur              pilotes
  (modules d'entrée)     (profil du Core)    (cœur, sans matériel)   (un par marque)
 
- manette PS4 ─┐                                                    ┌─► panasonic_aw ─► AW-UE150
- clavier ─────┼─► événements ─► profil ─► actions ─► caméra pilotée┼─► sony_visca ───► FR7
+ DualShock 4 ─┐                                                    ┌─► panasonic_aw ─► AW-UE150
+ (USB)        ├─► événements ─► profil ─► actions ─► caméra pilotée┼─► sony_visca ───► FR7
  pupitre ─────┘   génériques              génériques  sûreté, débit└─► fake (tests)
- (plus tard)      Axis, Button,           Move, Zoom,
+ (plus tard)      Axis, Button,           Speed,
                   DeviceLost              Preset…
 ```
 
@@ -41,24 +42,29 @@ sait pas d'où vient la commande. Ajouter un périphérique, c'est écrire un
 module d'entrée (ou seulement un profil). Ajouter une marque, c'est écrire un
 pilote.
 
-Emplacement prévu dans l'agent : `osmiracam/agent/src/osmiracam_agent/control/`
+Emplacement dans l'agent : `osmiracam/agent/src/osmiracam_agent/control/`
 
 ```
 control/
   actions.py        actions génériques
   controller.py     caméra pilotée, sûreté, fusion des entrées
-  mapping.py        profil → actions
+  mapping.py        profil → actions (à venir)
   drivers/          __init__.py (registre), base.py, fake.py, panasonic_aw.py…
-  inputs/           __init__.py (registre), base.py, fake.py, evdev.py…
+  inputs/           __init__.py (registre), base.py, fake.py, linux_evdev.py…
+  controllers/      modèles de manettes (contrôles, codes) : ds4.py…
+  cli.py            outil osmiracam-ptz
 ```
 
 ### 1. Modules d'entrée (`inputs/`)
 
 Un module par **famille** de périphériques, pas par modèle :
-- `evdev` : tout ce que Linux voit comme périphérique d'entrée, donc manettes
-  **et** claviers. Le périphérique est reconnu par son identifiant USB
-  (fabricant/modèle). Une nouvelle manette de ce type ne demande **qu'un
-  profil**, pas de code.
+- `evdev` (`linux_evdev.py`, dépendance `evdev`) : les **manettes** vues par
+  Linux (`/dev/input/event*`, groupe `input`). La liste des périphériques est
+  relue chaque seconde (branchement à chaud). Les autres périphériques sont
+  ignorés : capteurs de mouvement et pavé tactile de la DS4 (qui sont des
+  périphériques séparés), claviers, souris. Une nouvelle manette standard ne
+  demande **qu'un profil**, pas de code ; décrire son modèle
+  (`controllers/`) ajoute les noms des contrôles et son dessin dans le Core.
 - plus tard : `midi`, `panasonic_rp` (pupitre réseau, voir plus bas)…
 - `fake` : entrée programmable pour les tests.
 
@@ -67,8 +73,20 @@ Chaque module produit des **événements génériques** :
 | Événement | Contenu |
 |---|---|
 | `Axis` | périphérique, nom de l'axe (`ABS_X`…), valeur normalisée -1..1 |
-| `Button` | périphérique, nom du bouton ou de la touche (`BTN_SOUTH`, `KEY_UP`…), appuyé/relâché |
-| `DeviceAdded` / `DeviceLost` | périphérique apparu / disparu (débranché, erreur de lecture) |
+| `Button` | périphérique, nom du bouton (`BTN_SOUTH`…), appuyé/relâché (répétitions ignorées) |
+| `DeviceAdded` | périphérique apparu : nom, identifiant USB, type |
+| `DeviceLost` | périphérique disparu (débranché, erreur de lecture) |
+
+Les codes sont les noms evdev quel que soit le module, et une gâchette au
+repos vaut -1. La source est un identifiant stable :
+`evdev:<fabricant>:<modèle>:<port USB>`.
+
+**Modèles de manettes** (`controllers/`) : pour chaque modèle connu, la liste
+de ses contrôles (identifiant, code evdev, libellé, type `stick` |
+`trigger` | `button` | `dpad`). Le Core s'en sert pour dessiner la manette.
+DualShock 4 : `054c:05c4` et `054c:09cc`. Les codes sont ceux du pilote noyau
+et restent à confirmer avec une vraie manette (`osmiracam-ptz monitor`). Le
+pavé tactile et les capteurs ne sont pas utilisés.
 
 Point important : un stick tenu immobile n'envoie **aucun** événement (evdev
 ne signale que les changements). L'absence d'événement ne veut donc pas dire
@@ -77,12 +95,19 @@ pas sur le rythme des événements (voir Sûreté).
 
 ### 2. Mappage (`mapping.py`)
 
-Un **profil** (défini dans le Core) traduit les événements en actions :
-- axes : action, zone morte, courbe, inversion, gain ;
-- boutons et touches : action ponctuelle (preset), ou vitesse **tant que la
-  touche est tenue**. Cela permet de piloter au clavier : flèche gauche
-  tenue = pan à -0,5, relâchée = 0 ;
-- plus tard : couches (un bouton « shift » qui change le sens des autres).
+Un **profil** traduit les événements en actions. Les profils forment une
+**bibliothèque** dans le Core, et chaque poste en choisit un (ADR 0016). Ils
+s'éditent sur un **dessin de la manette** : on clique sur un contrôle, puis
+on lui choisit une fonction.
+- Axes : fonction (pan, tilt, zoom, focus), zone morte, courbe, inversion,
+  vitesse maximale.
+- Boutons :
+  - vitesse **tant que le bouton est tenu** ;
+  - preset : **appui court = rappel, appui long (~1,5 s) = mémorisation**,
+    avec une vibration de confirmation ;
+  - caméra précédente / suivante / précise ;
+  - stop.
+- Une seule couche : pas de bouton « shift ».
 
 Exemple de profil (identifiants en anglais, comme tout le JSON ; le format
 exact sera fixé avec le mappage) :
@@ -105,17 +130,6 @@ exact sera fixé avec le mappage) :
 }
 ```
 
-```json
-{
-  "id": "keyboard-default",
-  "match": {"input": "evdev", "kind": "keyboard"},
-  "buttons": {
-    "KEY_LEFT":  {"action": "pan",  "value": -0.5},
-    "KEY_RIGHT": {"action": "pan",  "value": 0.5},
-    "KEY_1":     {"action": "preset_recall", "number": 1}
-  }
-}
-```
 
 ### 3. Actions génériques (`actions.py`)
 
@@ -128,8 +142,13 @@ exact sera fixé avec le mappage) :
 | `Stop` | | tout arrêter (produite aussi par la sûreté) |
 
 Une action ne porte qu'**un** axe : deux périphériques peuvent ainsi piloter
-des axes différents en même temps (manette pour pan/tilt, clavier pour le
-zoom), la dernière commande gagnant axe par axe.
+des axes différents en même temps, la dernière commande gagnant axe par axe.
+
+**Bascule à la manette** : la caméra change tout de suite sur le poste, puis
+le poste le signale au Core pour que la matrice montre le vrai choix (la
+dernière commande gagne, ADR 0009). La bascule marche même si le Core est
+injoignable. Le réglage du poste dans le Core dit **quelle sortie vidéo**
+suit la manette.
 
 La liste s'allongera (iris, gain, balance des blancs…). Une action qu'un
 pilote ne sait pas faire est ignorée, et ce pilote ne l'annonce pas dans ses
@@ -223,6 +242,26 @@ le droit `control` (et seulement celles-là, identifiants compris) :
 et des **profils** des périphériques du poste. Tout est gardé en local comme
 le reste de la configuration : le pilotage continue si le Core est
 injoignable.
+
+## Retour à l'opérateur (DualShock 4)
+
+- **Barre lumineuse** :
+  - rouge = caméra pilotée au PGM, vert = au PVW (avec le tally) ;
+  - **bleu** = prête ;
+  - **orange clignotant** = caméra injoignable ou pas de droit de pilotage.
+
+  Pilotée par `/sys/class/leds` (pilote noyau `hid-playstation`).
+- **Vibration** (retour de force evdev) : sur rappel et mémorisation de
+  preset, et sur erreur de la caméra.
+
+## Outils
+
+`osmiracam-ptz` (README de l'agent) :
+- `inputs` : manettes vues, et pourquoi un périphérique est ignoré ;
+- `monitor` : événements en direct, avec le nom du contrôle (pour confirmer
+  les codes d'une manette) ;
+- `catalog` : pilotes, types d'entrée et modèles de manettes, tels qu'ils
+  seront annoncés au Core.
 
 ## Sûreté (« homme mort »)
 

@@ -69,10 +69,16 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
   (tests seuls).
 - [x] Agent : pilote Panasonic (AW-UE150), testé contre un faux serveur HTTP ;
   outil en ligne de commande pour l'essayer sur une vraie caméra.
-- [ ] Agent : entrée `evdev` (manette PS4, clavier) et mappage par profil
-  (nouvelle dépendance `evdev`).
-- [ ] Core : catalogue remonté par les postes, menu des pilotes et formulaire
-  d'options, bloc `control` dans la config des postes, profils d'entrée.
+- [x] Agent : entrée DualShock 4 (`evdev`, USB), modèle de manette, outils
+  `osmiracam-ptz inputs|monitor` (ADR 0016).
+- [ ] Agent : mappage par profil (zone morte, courbe, inversion, vitesse max,
+  appui long = mémoriser le preset), profil DS4 par défaut, `osmiracam-ptz drive`.
+- [ ] Agent : retour manette (barre lumineuse bleu/orange, puis rouge/vert avec
+  le tally ; vibration sur preset et erreur).
+- [ ] Core : bibliothèque de profils et éditeur graphique de la DS4, profil et
+  sortie suivie par poste, bloc `control` dans la config des postes,
+  catalogue remonté et menu des pilotes.
+- [ ] Agent : branchement dans l'agent ; bascule à la manette remontée au Core.
 - [ ] Banc : essai Pi + AW-UE150, mesures (latence de commande, arrêt sur
   coupure) dans `mesures/`.
 
@@ -96,6 +102,7 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
   CMA libre 21–28 Mo (basse), coupure simultanée des 4 flux quand un seul cale
   (défaut libsrt 1.5.4, contourné : ADR 0012) ; voir `mesures/2026-11-27-endurance-30min.md`.
 - Comportement de chaque marque de caméra si elle ne reçoit plus de commandes.
+- Codes evdev réels de la DualShock 4 (`osmiracam-ptz monitor`).
 - Panasonic AW-UE150 : type d'authentification quand « User auth » est activé
   (Digest ou Basic) ; latence d'une commande (`osmiracam-ptz -v`).
 - Nom définitif du moteur vidéo (`ptzview` aujourd'hui).

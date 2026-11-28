@@ -50,5 +50,14 @@ def test_missing_host_is_reported(capsys):
 def test_catalog(capsys):
     assert cli.main(["catalog"]) == 0
 
-    names = [d["name"] for d in json.loads(capsys.readouterr().out)]
+    catalog = json.loads(capsys.readouterr().out)
+    names = [d["name"] for d in catalog["drivers"]]
     assert "fake" in names and "panasonic_aw" in names
+    assert [i["name"] for i in catalog["inputs"]] == ["evdev", "fake"]
+    assert catalog["gamepads"][0]["id"] == "ds4"
+
+
+def test_inputs_without_permission(tmp_path, capsys):
+    (tmp_path / "event0").touch()  # a device file this user cannot use as a device
+    assert cli.list_inputs(str(tmp_path)) == 1
+    assert "input' group" in capsys.readouterr().out
