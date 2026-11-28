@@ -25,6 +25,7 @@ from typing import Any
 
 from osmiracam_agent import __version__, ptzview_conf, station_info
 from osmiracam_agent.control.actions import SelectCamera
+from osmiracam_agent.control.catalog import build_catalog
 from osmiracam_agent.core_client import CoreClient, CoreEvent, CoreRefused, CoreUnavailable
 from osmiracam_agent.metrics import SystemMetrics, throttled_flags
 from osmiracam_agent.pilot import Pilot
@@ -63,6 +64,7 @@ class Agent:
         self._ptzview = ptzview
         self._selection_store = selection_store
         self._hardware = hardware if hardware is not None else station_info.hardware()
+        self._catalog = build_catalog()  # fixed for the life of the process
         self._status_error: str | None = None
         self._metrics = SystemMetrics()
         self._refresh_lock = asyncio.Lock()
@@ -405,6 +407,8 @@ class Agent:
             "hardware": self._hardware,
             "system": system,
             "control": self._pilot.status() if self._pilot is not None else None,
+            # Drivers, input types, gamepad models: the Core keeps the last one.
+            "catalog": self._catalog,
         }
 
     async def report(self, stop: asyncio.Event) -> None:

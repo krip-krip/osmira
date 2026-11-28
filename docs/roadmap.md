@@ -86,8 +86,9 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - [x] Core : bibliothèque de profils et éditeur sur le dessin de la DS4
   (sensibilité des axes, vibration), profil et sortie suivie par poste, blocs
   `control` et `input` dans la config des postes.
-- [ ] Core : catalogue remonté par les agents (pilotes, manettes) et menu des
-  pilotes sur la page Caméras (PR D2).
+- [x] Core : catalogue remonté par les agents (pilotes, entrées, manettes),
+  menu des pilotes et champs d'options sur la page Caméras, pilote inconnu
+  d'un poste signalé (PR D2).
 - [x] Agent : branchement dans l'agent (`pilot.py`) ; bascule à la manette
   remontée au Core, gardée si le Core est injoignable.
 - [x] Premier essai d'une AW-UE150 depuis le PC (`osmiracam-ptz`) : sens des

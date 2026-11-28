@@ -43,7 +43,13 @@
           {% else %}<span class="muted">–</span>{% endif %}
           {% for w in c.warnings %}<span class="warn sub">⚠ {{ w }}</span>{% endfor %}
         </td>
-        <td>{% if c.control.driver == "none" %}<span class="muted">none</span>{% else %}{{ c.control.driver }} {{ c.control.host or "" }}{% endif %}</td>
+        <td>
+          {% if c.control.driver == "none" %}<span class="muted">none</span>
+          {% else %}{% set d = drivers.get(c.control.driver) %}
+            <span {% if d %}title="{{ d.label }}"{% endif %}>{{ c.control.driver }}</span> {{ c.control.host or "" }}
+          {% endif %}
+          {% for w in driver_warnings.get(c.id, []) %}<span class="warn sub">⚠ {{ w }}</span>{% endfor %}
+        </td>
         <td class="actions"><a href="/cameras/{{ c.id }}">Edit</a></td>
       </tr>
       {% endfor %}

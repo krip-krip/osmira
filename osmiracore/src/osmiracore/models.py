@@ -111,6 +111,23 @@ class StationStatus(Base):
     payload: Mapped[dict[str, Any]] = mapped_column(JSON)
 
 
+class StationCatalog(Base):
+    """Last catalog a station reported in its status (drivers, inputs, gamepads).
+
+    Kept apart from station_status: a status without catalog (older agent)
+    does not erase it, and it stays known while the station is off.
+    """
+
+    __tablename__ = "station_catalog"
+
+    station_id: Mapped[str] = mapped_column(
+        ForeignKey("stations.id", ondelete="CASCADE"), primary_key=True
+    )
+    received_at: Mapped[float]  # Core clock, seconds since the epoch (UTC)
+    agent_version: Mapped[str | None]
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)  # schemas.Catalog
+
+
 class MediaServer(Base):
     """A MediaMTX server whose API the Core reads for SRT statistics (ADR 0010)."""
 

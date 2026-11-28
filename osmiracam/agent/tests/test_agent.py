@@ -516,6 +516,9 @@ async def test_status_before_any_configuration(settings):
     assert status["player"] == {"running": False, "shown_camera": None, "cameras": []}
     assert status["hardware"]["model"].startswith("Raspberry Pi 4")
     assert status["agent_version"] and status["hostname"]
+    # The catalog goes with every status, so the Core always has the latest.
+    assert "panasonic_aw" in [d["name"] for d in status["catalog"]["drivers"]]
+    assert status["catalog"]["gamepads"][0]["id"] == "ds4"
 
 
 async def test_status_maps_ptzview_inputs_to_cameras(settings):

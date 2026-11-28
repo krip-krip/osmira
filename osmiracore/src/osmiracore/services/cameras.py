@@ -14,6 +14,7 @@ from osmiracore.schemas import (
     ReceivedMedia,
     SourceMedia,
 )
+from osmiracore.services import catalog
 from osmiracore.services.errors import ConflictError, NotFoundError
 
 # A stream announced at 50 i/s is measured between ~49 and ~51.
@@ -175,6 +176,8 @@ def _apply(session: Session, camera: Camera, data: CameraUpdate) -> None:
     camera.control_host = data.control.host
     camera.control_port = data.control.port
     camera.control_username = data.control.username
-    camera.control_options = data.control.options
+    camera.control_options = catalog.check_options(
+        session, data.control.driver, data.control.options
+    )
     if data.control.password is not None:
         camera.control_password = data.control.password or None

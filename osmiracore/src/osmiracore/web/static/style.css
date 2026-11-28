@@ -150,6 +150,8 @@ td.hardware { white-space: normal; min-width: 14rem; }
 button:disabled { opacity: 0.45; cursor: default; }
 .badge { display: inline-block; font-size: 0.75rem; padding: 0 0.4rem; border: 1px solid currentColor; border-radius: 999px; margin-left: 0.3rem; }
 fieldset > .wide { grid-column: 1 / -1; }
+/* A wrapper whose children belong to the parent grid (htmx-redrawn blocks). */
+.contents { display: contents; }
 
 /* --- links --------------------------------------------------------------------- */
 .period { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; margin: 0 0 1rem; }
@@ -212,3 +214,9 @@ table.controls td.settings input[type="number"] { width: 4.5rem; }
 .muted { color: var(--muted); }
 .profile-editor .rumble { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
 .form.profile-editor { max-width: none; }  /* drawing + table need the width */
+
+/* Station page: catalog the agent reported. */
+.catalog { max-width: 72rem; margin: 1.5rem 0; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0.5rem 0 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }

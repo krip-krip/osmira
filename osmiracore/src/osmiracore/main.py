@@ -18,9 +18,18 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import sessionmaker
 
 from osmiracore import __version__
-from osmiracore.api import cameras, input_profiles, links, matrix, media_servers, srt, stations
+from osmiracore.api import (
+    cameras,
+    catalog,
+    input_profiles,
+    links,
+    matrix,
+    media_servers,
+    srt,
+    stations,
+)
 from osmiracore.db import init_db, make_engine
-from osmiracore.services.errors import ConflictError, NotFoundError
+from osmiracore.services.errors import ConflictError, InvalidError, NotFoundError
 from osmiracore.services.events import EventBus
 from osmiracore.services.srt import SrtCollector
 from osmiracore.settings import Settings, load_settings
@@ -98,12 +107,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def conflict(_request: Request, exc: ConflictError) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": str(exc)})
 
+    @app.exception_handler(InvalidError)
+    async def invalid(_request: Request, exc: InvalidError) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+
     @app.get("/api/health")
     def health() -> dict[str, str]:
         """Liveness check, also reports the running version."""
         return {"status": "ok", "version": __version__}
 
     app.include_router(cameras.router)
+    app.include_router(catalog.router)
     app.include_router(stations.router)
     app.include_router(input_profiles.router)
     app.include_router(matrix.router)

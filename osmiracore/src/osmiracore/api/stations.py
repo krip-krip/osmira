@@ -16,6 +16,7 @@ from osmiracore.schemas import (
     RightIn,
     RightOut,
     SelectionIn,
+    StationCatalogOut,
     StationConfig,
     StationControlIn,
     StationControlOut,
@@ -27,6 +28,7 @@ from osmiracore.schemas import (
     StationUpdate,
 )
 from osmiracore.services import (
+    catalog,
     config,
     events,
     input_profiles,
@@ -159,6 +161,12 @@ def set_selection(
 def post_status(station_id: str, data: StationStatusIn, session: SessionDep) -> None:
     """Sent by the station every few seconds: what it runs and shows, its hardware."""
     heartbeat.record_status(session, station_id, data)
+
+
+@router.get("/{station_id}/catalog")
+def get_catalog(station_id: str, session: SessionDep) -> StationCatalogOut | None:
+    """Last catalog the station reported (drivers, inputs, gamepads); null if none yet."""
+    return catalog.station_catalog(session, station_id)
 
 
 @router.get("/{station_id}/status")

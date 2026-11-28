@@ -8,15 +8,16 @@ from sqlalchemy.orm import Session
 
 from osmiracore.api.deps import BusDep, CollectorDep, SessionDep, SettingsDep
 from osmiracore.models import Right
-from osmiracore.services import cameras, input_profiles, media_servers, stations
+from osmiracore.schemas import DriverInfo
+from osmiracore.services import cameras, catalog, input_profiles, media_servers, stations
 from osmiracore.services import status as heartbeat
-from osmiracore.services.errors import ConflictError, NotFoundError
+from osmiracore.services.errors import ConflictError, InvalidError, NotFoundError
 from osmiracore.web.forms import CameraForm, FormError, RightForm, StationForm, preview_camera
 from osmiracore.web.templating import TEMPLATES
 
 router = APIRouter(include_in_schema=False)
 
-FormErrors = (FormError, ConflictError, NotFoundError)
+FormErrors = (FormError, ConflictError, InvalidError, NotFoundError)
 
 
 def _messages(exc: Exception) -> list[str]:
@@ -41,7 +42,14 @@ def camera_list(
         for c in cameras.list_cameras(session)
     ]
     return TEMPLATES.TemplateResponse(
-        request, "cameras.html", {"active": "cameras", "cameras": views}
+        request,
+        "cameras.html",
+        {
+            "active": "cameras",
+            "cameras": views,
+            "drivers": catalog.known_drivers(session),
+            "driver_warnings": catalog.driver_warnings(session),
+        },
     )
 
 
@@ -74,12 +82,22 @@ def camera_source(
     )
 
 
+@router.post("/cameras/driver-options")
+def camera_driver_options(
+    request: Request, session: SessionDep, form: Annotated[CameraForm, Form()]
+) -> HTMLResponse:
+    """The driver options alone, redrawn when another driver is chosen (htmx)."""
+    return TEMPLATES.TemplateResponse(
+        request, "_driver_options.html", {"form": form, **_control_context(session, form)}
+    )
+
+
 @router.post("/cameras/new")
 def camera_create(
     request: Request, session: SessionDep, bus: BusDep, form: Annotated[CameraForm, Form()]
 ) -> Response:
     try:
-        cameras.create_camera(session, form.to_create())
+        cameras.create_camera(session, form.to_create(_driver(session, form)))
     except FormErrors as exc:
         session.rollback()
         return _camera_form(request, session, form, is_new=True, errors=_messages(exc))
@@ -106,7 +124,7 @@ def camera_update(
 ) -> Response:
     form.id = camera_id  # the identifier cannot change
     try:
-        cameras.update_camera(session, camera_id, form.to_update())
+        cameras.update_camera(session, camera_id, form.to_update(_driver(session, form)))
     except FormErrors as exc:
         session.rollback()
         camera = cameras.get_camera(session, camera_id)
@@ -127,6 +145,16 @@ def camera_delete(session: SessionDep, bus: BusDep, camera_id: str) -> RedirectR
     cameras.delete_camera(session, camera_id)
     bus.sync(session)
     return _done("/cameras")
+
+
+def _driver(session: Session, form: CameraForm) -> DriverInfo | None:
+    """Description of the chosen driver, None if no station reported it."""
+    return catalog.known_drivers(session).get(form.driver.strip())
+
+
+def _control_context(session: Session, form: CameraForm) -> dict[str, object]:
+    drivers = catalog.known_drivers(session)
+    return {"drivers": drivers, "driver": drivers.get(form.driver.strip())}
 
 
 def _source_context(session: Session, form: CameraForm) -> dict[str, object]:
@@ -158,6 +186,7 @@ def _camera_form(
             "password_set": password_set,
             "errors": errors or [],
             **_source_context(session, form),
+            **_control_context(session, form),
         },
         status_code=422 if errors else 200,
     )
@@ -265,6 +294,7 @@ def _station_form(
             "is_new": is_new,
             "errors": errors or [],
             "profiles": input_profiles.list_profiles(session),
+            "catalog": None if is_new else catalog.station_catalog(session, form.id),
         },
         status_code=422 if errors else 200,
     )
