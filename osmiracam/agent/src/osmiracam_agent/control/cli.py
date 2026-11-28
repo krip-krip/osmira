@@ -97,6 +97,9 @@ def parser() -> argparse.ArgumentParser:
     drive.add_argument(
         "--no-feedback", action="store_true", help="leave the light bar and the rumble alone"
     )
+    drive.add_argument(
+        "--rumble", action="store_true", help="vibrate even if the profile does not ask for it"
+    )
     return p
 
 
@@ -201,11 +204,13 @@ async def drive(
     allow_store: bool,
     input_module: inputs.base.InputModule | None = None,
     feedback: bool = True,
+    rumble: bool = False,
 ) -> int:
     """Gamepad → mapping → controller → camera, until Ctrl+C. The camera is
     stopped at start (a previous run may have crashed) and on the way out.
-    Feedback: light bar (blue = ready, blinking orange = camera in error) and
-    rumble (preset recalled or stored, camera error)."""
+    Feedback: light bar (blue = ready, blinking orange = camera in error) and,
+    if the profile asks for it (or `rumble`), rumble (preset recalled or
+    stored, camera error)."""
     try:
         loaded = load_profiles(profile_path)
     except (OSError, ValueError) as exc:  # ProfileError and bad JSON are ValueErrors
@@ -225,7 +230,13 @@ async def drive(
     print(f"profiles: {', '.join(p.id for p in loaded)}; waiting for gamepads (Ctrl+C to quit)")
 
     module = input_module if input_module is not None else _evdev()
-    operator = Feedback(controller, module) if feedback else None
+    mapper: Mapper | None = None
+
+    def wants_rumble(source: str) -> bool:
+        profile = mapper.profile(source) if mapper is not None else None
+        return rumble or (profile is not None and profile.rumble)
+
+    operator = Feedback(controller, module, rumble=wants_rumble) if feedback else None
 
     async def emit(source: str, action: Action) -> None:
         print(f"  {describe(action)}")

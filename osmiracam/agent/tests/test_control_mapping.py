@@ -71,6 +71,7 @@ def test_builtin_ds4_profile_uses_real_ds4_codes():
     assert ds4.matches("evdev", "054c:05c4") and ds4.matches("evdev", "054c:09cc")
     assert set(ds4.axes) <= codes and set(ds4.buttons) <= codes
     assert ds4.axes["ABS_X"].deadzone == 0.15
+    assert ds4.rumble is False  # enabled per profile, in the Core
 
 
 def test_match_profile():
@@ -94,6 +95,7 @@ def test_match_profile():
         ({"buttons": {"BTN_TL": {"action": "select_camera", "target": "up"}}}, "'target'"),
         ({"buttons": {"BTN_START": {"action": "autofocus"}}}, "'on'"),
         ({"match": {"usb_ids": "054c:09cc"}}, "usb_ids"),
+        ({"rumble": "yes"}, "'rumble'"),
     ],
 )
 def test_invalid_profiles_are_explained(change, message):

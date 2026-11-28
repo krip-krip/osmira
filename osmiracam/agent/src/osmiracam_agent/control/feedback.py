@@ -7,11 +7,14 @@
 - Pulse (rumble): CONFIRM when a device recalls a preset, STORED when it
   stores one, ERROR on every device when the controlled camera starts
   refusing or missing commands (once per problem, not at every retry).
+  Only to the devices for which `rumble(source)` is true (profile setting,
+  off by default).
 
 Knows no device model: the input module turns these into colours and rumbles.
 """
 
 import asyncio
+from collections.abc import Callable
 
 from osmiracam_agent.control.actions import Action, PresetRecall, PresetStore
 from osmiracam_agent.control.controller import Controller
@@ -22,9 +25,14 @@ from osmiracam_agent.control.inputs.base import Indicator, Pulse
 
 class Feedback:
     def __init__(
-        self, controller: Controller, module: base.InputModule, period_s: float = 0.25
+        self,
+        controller: Controller,
+        module: base.InputModule,
+        rumble: Callable[[str], bool] = lambda source: True,
+        period_s: float = 0.25,
     ) -> None:
         self._controller = controller
+        self._rumble = rumble
         self._module = module
         self._period_s = period_s
         self._devices: set[str] = set()  # sources of the connected devices
@@ -48,9 +56,9 @@ class Feedback:
         """To be called with every action of the mapping."""
         match action:
             case PresetRecall():
-                self._module.pulse(source, Pulse.CONFIRM)
+                self._pulse(source, Pulse.CONFIRM)
             case PresetStore():
-                self._module.pulse(source, Pulse.STORED)
+                self._pulse(source, Pulse.STORED)
 
     def indicator(self) -> Indicator:
         driver = self._target_driver()
@@ -72,6 +80,10 @@ class Feedback:
             self.refresh()
             await asyncio.sleep(self._period_s)
 
+    def _pulse(self, source: str, pulse: Pulse) -> None:
+        if self._rumble(source):
+            self._module.pulse(source, pulse)
+
     def _target_driver(self) -> CameraDriver | None:
         target = self._controller.target
         return self._controller.driver(target) if target is not None else None
@@ -88,6 +100,6 @@ class Feedback:
         new_errors = driver.error_count > self._errors_seen
         if new_errors and not self._in_error:
             for source in self._devices:
-                self._module.pulse(source, Pulse.ERROR)
+                self._pulse(source, Pulse.ERROR)
         self._errors_seen = driver.error_count
         self._in_error = driver.last_error is not None

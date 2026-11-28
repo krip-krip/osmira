@@ -81,8 +81,10 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - [x] Banc : `drive` sur panelTest avec la DS4 et l'UE150 (sens bons, stop
   55–70 ms après un débranchement ; `mesures/2026-11-28-ds4-pi.md`).
 - [x] Agent : retour manette (barre lumineuse bleu/orange, vibration sur preset
-  et erreur ; règle udev pour les LED). Rouge/vert avec le tally : plus tard.
-- [ ] Core : bibliothèque de profils et éditeur graphique de la DS4, profil et
+  et erreur, désactivée par défaut, `rumble` dans le profil ; règle udev pour
+  les LED). Rouge/vert avec le tally : plus tard.
+- [ ] Core : bibliothèque de profils et éditeur graphique de la DS4 (dont la
+  sensibilité des axes et l'activation de la vibration), profil et
   sortie suivie par poste, bloc `control` dans la config des postes,
   catalogue remonté et menu des pilotes.
 - [ ] Agent : branchement dans l'agent ; bascule à la manette remontée au Core.

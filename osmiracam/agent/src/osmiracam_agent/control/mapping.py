@@ -4,7 +4,7 @@ A profile is plain JSON (the Core will keep a library of them):
 
     {"id": "ds4-default", "label": "DualShock 4 (default)",
      "match": {"input": "evdev", "usb_ids": ["054c:05c4", "054c:09cc"]},
-     "long_press_s": 1.5,
+     "long_press_s": 1.5, "rumble": false,
      "axes": {"ABS_X": {"action": "pan", "deadzone": 0.15, "curve": 2.0},
               "ABS_Z": {"action": "focus", "range": "trigger", "direction": -1}},
      "buttons": {"BTN_SOUTH": {"action": "preset", "number": 1},
@@ -18,6 +18,8 @@ focus near, R2 = focus far).
 Buttons: "speed" (an axis at a speed while held), "preset" (short press =
 recall on release, held `long_press_s` = store), "select_camera", "stop",
 "autofocus".
+
+"rumble": the device vibrates on presets and camera errors (off by default).
 
 Safety stays in the controller: a lost device is passed on to it.
 """
@@ -111,6 +113,7 @@ class Profile:
     axes: Mapping[str, AxisMap] = field(default_factory=dict)
     buttons: Mapping[str, ButtonMap] = field(default_factory=dict)
     long_press_s: float = 1.5
+    rumble: bool = False  # vibrate on presets and camera errors
 
     def matches(self, input_name: str, usb_id: str) -> bool:
         return self.input == input_name and (not self.usb_ids or usb_id in self.usb_ids)
@@ -128,6 +131,9 @@ class Profile:
         if not isinstance(usb_ids, list) or not all(isinstance(u, str) for u in usb_ids):
             raise ProfileError(f"{where}: 'match.usb_ids' must be a list of 'vvvv:pppp'")
         long_press_s = _number(data, "long_press_s", where, 1.5, 0.2, 10.0)
+        rumble = data.get("rumble", False)
+        if not isinstance(rumble, bool):
+            raise ProfileError(f"{where}: 'rumble' must be true or false")
         axes = data.get("axes", {})
         buttons = data.get("buttons", {})
         if not isinstance(axes, Mapping) or not isinstance(buttons, Mapping):
@@ -142,6 +148,7 @@ class Profile:
                 code: _button_map(spec, f"{where}, button {code}") for code, spec in buttons.items()
             },
             long_press_s=long_press_s,
+            rumble=rumble,
         )
 
 
@@ -271,6 +278,11 @@ class Mapper:
         self._device_lost = device_lost
         self.allow_store = allow_store
         self._devices: dict[str, _Device] = {}
+
+    def profile(self, source: str) -> Profile | None:
+        """Profile of a connected device (None: unknown or ignored)."""
+        device = self._devices.get(source)
+        return device.profile if device else None
 
     async def handle(self, event: base.InputEvent) -> None:
         match event:

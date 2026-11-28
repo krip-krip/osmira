@@ -90,3 +90,18 @@ async def test_lost_gamepad_gets_nothing_more():
 
     assert pad.indicators == [(PAD, Indicator.READY)]
     await controller.close()
+
+
+async def test_no_rumble_for_devices_that_do_not_want_it():
+    controller, pad, _ = await bench(fail=3)
+    feedback = Feedback(controller, pad, rumble=lambda source: source != PAD, period_s=0.01)
+    await feedback.on_event(DeviceAdded(PAD, DS4))
+    await feedback.on_action(PAD, PresetRecall(1))
+    refresher = asyncio.create_task(feedback.run())
+    await controller.handle(PAD, Speed(Axis.PAN, 0.5))
+    await asyncio.sleep(0.2)
+    refresher.cancel()
+
+    assert pad.pulses == []
+    assert (PAD, Indicator.WARNING) in pad.indicators  # the light bar still tells
+    await controller.close()

@@ -23,6 +23,7 @@ DS4_DEFAULT: dict[str, Any] = {
     "label": "DualShock 4 (default)",
     "match": {"input": "evdev", "usb_ids": ["054c:05c4", "054c:09cc"]},
     "long_press_s": 1.5,
+    "rumble": False,  # enabled per profile, in the Core
     "axes": {
         "ABS_X": {"action": "pan", **STICK},
         "ABS_Y": {"action": "tilt", **STICK, "invert": True},

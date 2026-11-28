@@ -131,9 +131,11 @@ Profil DS4 intégré (`control/profiles.py`, format dans `docs/pilotage.md`) :
 | orange clignotant | caméra injoignable ou en erreur (ou aucune caméra à piloter) |
 | rouge / verte | caméra au PGM / au PVW (avec le tally, plus tard) |
 
-Vibration : une impulsion courte = preset rappelé, deux = preset mémorisé,
-une longue et forte = la caméra a refusé ou manqué une commande. À la sortie,
-la barre revient au bleu.
+Vibration, **désactivée par défaut** : activée par le profil (`"rumble":
+true`, réglé dans le Core) ou par `drive --rumble`. Une impulsion courte =
+preset rappelé, deux = preset mémorisé, une longue et forte = la caméra a
+refusé ou manqué une commande (une fois par problème). À la sortie, la barre
+revient au bleu.
 
 **Sensibilité** : dans le profil, par axe : `max_speed` (vitesse maximale,
 0 à 1) et `curve` (1 = linéaire ; 2 = plus fin près du centre). Par exemple
