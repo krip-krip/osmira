@@ -1,0 +1,10 @@
+# OsmiraCam: let the "input" group set the light bar of the gamepads
+# (DualShock 4: LEDs "inputN:red|green|blue|global" of hid-playstation).
+# Without it, the LEDs belong to root and the agent cannot change their colour.
+#
+# Install (once):
+#   sudo cp 70-osmiracam-gamepad-leds.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload
+# then unplug and plug the gamepad again.
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="input*:red|input*:green|input*:blue|input*:global", \
+  RUN+="/bin/chgrp input /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/brightness"

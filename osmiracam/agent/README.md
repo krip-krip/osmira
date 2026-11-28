@@ -62,6 +62,14 @@ base commune à débit limité, fausse caméra `fake`), contrôleur avec la séc
 - Lire les manettes demande d'être dans le groupe `input` :
   `sudo usermod -aG input $USER`, puis se reconnecter. Sinon `osmiracam-ptz
   inputs` le signale.
+- Changer la couleur de la barre lumineuse demande une règle udev (les LED
+  appartiennent à root sinon), à installer une fois :
+  ```
+  sudo cp udev/70-osmiracam-gamepad-leds.rules /etc/udev/rules.d/
+  sudo udevadm control --reload
+  ```
+  puis rebrancher la manette. Sans elle, le pilotage marche ; le journal dit
+  « light bar not writable ». La vibration ne demande rien de plus.
 
 ## Essayer une caméra : `osmiracam-ptz`
 
@@ -114,6 +122,20 @@ Profil DS4 intégré (`control/profiles.py`, format dans `docs/pilotage.md`) :
 | ✕ ○ □ △ | presets 1 à 4 : appui court = rappel |
 | L1 / R1 | caméra précédente / suivante (ignoré par l'outil : une seule caméra) |
 | R3 / L3 | autofocus on / off |
+
+**Retour sur la manette** (`--no-feedback` pour le couper) :
+
+| Barre lumineuse | Signification |
+|---|---|
+| bleue | prête : la caméra répond |
+| orange clignotant | caméra injoignable ou en erreur (ou aucune caméra à piloter) |
+| rouge / verte | caméra au PGM / au PVW (avec le tally, plus tard) |
+
+Vibration, **désactivée par défaut** : activée par le profil (`"rumble":
+true`, réglé dans le Core) ou par `drive --rumble`. Une impulsion courte =
+preset rappelé, deux = preset mémorisé, une longue et forte = la caméra a
+refusé ou manqué une commande (une fois par problème). À la sortie, la barre
+revient au bleu.
 
 **Sensibilité** : dans le profil, par axe : `max_speed` (vitesse maximale,
 0 à 1) et `curve` (1 = linéaire ; 2 = plus fin près du centre). Par exemple

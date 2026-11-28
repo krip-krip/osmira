@@ -124,6 +124,7 @@ tout le JSON ; profil DS4 intégré : `control/profiles.py`) :
   "label": "DualShock 4 (default)",
   "match": {"input": "evdev", "usb_ids": ["054c:05c4", "054c:09cc"]},
   "long_press_s": 1.5,
+  "rumble": false,
   "axes": {
     "ABS_X":  {"action": "pan",  "deadzone": 0.15, "curve": 2.0},
     "ABS_Y":  {"action": "tilt", "deadzone": 0.15, "curve": 2.0, "invert": true},
@@ -149,6 +150,8 @@ tout le JSON ; profil DS4 intégré : `control/profiles.py`) :
   max, arrondie au centième. Plusieurs contrôles sur le même axe
   s'additionnent (L2 + R2 pour le focus). Une vitesse n'est envoyée que si
   elle change.
+- `rumble` : vibration sur preset et erreur caméra, **désactivée par défaut**,
+  activable par profil dans le Core (choix du 2026-11-28).
 - Bouton : `speed` (`axis`, `value`, tant qu'il est tenu), `preset`
   (`number`), `select_camera` (`target` : `previous`, `next` ou un numéro),
   `stop`, `autofocus` (`on`).
@@ -280,14 +283,30 @@ injoignable.
 
 ## Retour à l'opérateur (DualShock 4)
 
-- **Barre lumineuse** :
-  - rouge = caméra pilotée au PGM, vert = au PVW (avec le tally) ;
-  - **bleu** = prête ;
-  - **orange clignotant** = caméra injoignable ou pas de droit de pilotage.
+Le retour est générique : le module d'entrée reçoit un **état** à montrer
+(`Indicator` : `ready`, `warning`, `pgm`, `pvw`, `off`) et des **signaux**
+(`Pulse` : `confirm`, `stored`, `error`). Un module qui ne sait pas les
+montrer les ignore. `control/feedback.py` décide quoi montrer ; le module
+`evdev` le traduit pour la DS4.
 
-  Pilotée par `/sys/class/leds` (pilote noyau `hid-playstation`).
-- **Vibration** (retour de force evdev) : sur rappel et mémorisation de
-  preset, et sur erreur de la caméra.
+- **Barre lumineuse** :
+  - **bleu** = prête (caméra pilotée qui répond) ;
+  - **orange clignotant** (2 Hz) = caméra injoignable ou en erreur, ou pas de
+    caméra pilotable ;
+  - rouge = caméra pilotée au PGM, vert = au PVW (avec le tally, à venir).
+
+  État recalculé toutes les 0,25 s et à chaque nouvelle manette, envoyé
+  seulement quand il change ; retour au bleu à la sortie. Écrite dans les LED
+  du pilote noyau `hid-playstation` (`/sys/class/input/eventN/device/device/leds/inputM:red|green|blue`),
+  qui appartiennent à root : règle udev `osmiracam/agent/udev/` (groupe
+  `input`).
+- **Vibration**, seulement si le profil l'active (`rumble`, désactivée par
+  défaut) ; effet `FF_RUMBLE` d'evdev, accessible au groupe `input` :
+  une impulsion courte = preset rappelé, deux = preset mémorisé, une longue
+  et forte = la caméra a refusé ou manqué une commande (une fois par
+  problème, pas à chaque nouvel essai).
+- Le retour ne bloque jamais le pilotage : une LED non accessible ou une
+  vibration absente est journalisée une fois, puis ignorée.
 
 ## Outils
 

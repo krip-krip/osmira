@@ -1,18 +1,28 @@
 """evdev input module with fake devices imitating a DualShock 4 (no hardware)."""
 
 import asyncio
+import os
 from dataclasses import dataclass, field
 
 import pytest
 from evdev import InputEvent, ecodes
 
 from osmiracam_agent.control import controllers, inputs
-from osmiracam_agent.control.inputs.base import Axis, Button, DeviceAdded, DeviceLost
+from osmiracam_agent.control.inputs import linux_evdev
+from osmiracam_agent.control.inputs.base import (
+    Axis,
+    Button,
+    DeviceAdded,
+    DeviceLost,
+    Indicator,
+    Pulse,
+)
 from osmiracam_agent.control.inputs.fake import FakeInput
 from osmiracam_agent.control.inputs.linux_evdev import (
     EvdevInput,
     classify,
     code_name,
+    find_leds,
     normalise,
     source_id,
 )
@@ -78,6 +88,25 @@ class FakeDevice:
 
     def grab(self) -> None:
         self.grabbed = True
+
+    rumbles: list = field(default_factory=list)  # (strong, weak, length_ms) played
+    erased: int = 0
+    no_rumble: bool = False
+
+    def upload_effect(self, effect) -> int:
+        if self.no_rumble:
+            raise OSError(38, "Function not implemented")
+        rumble = effect.u.ff_rumble_effect
+        self.rumbles.append(
+            (rumble.strong_magnitude, rumble.weak_magnitude, effect.ff_replay.length)
+        )
+        return len(self.rumbles)
+
+    def write(self, etype: int, code: int, value: int) -> None:
+        assert etype == ecodes.EV_FF and value == 1
+
+    def erase_effect(self, ff_id: int) -> None:
+        self.erased += 1
 
     def close(self) -> None:
         self.closed = True
@@ -171,13 +200,14 @@ def test_classify(device, kind, reason):
 class Bench:
     """EvdevInput over a set of fake devices that can be plugged and unplugged."""
 
-    def __init__(self, *devices: FakeDevice) -> None:
+    def __init__(self, *devices: FakeDevice, sysfs: str = "/nonexistent") -> None:
         self.devices = {d.path: d for d in devices}
         self.events: list = []
         self.module = EvdevInput(
             scan_interval_s=0.01,
             list_devices=lambda: list(self.devices),
             open_device=lambda path: self.devices[path],
+            sysfs_input_dir=sysfs,
         )
 
     async def emit(self, event) -> None:
@@ -248,7 +278,7 @@ async def test_unplugged_then_plugged_again():
         pad.unplug()
         del bench.devices[pad.path]
         await settle()
-        assert isinstance(bench.events[-1], DeviceLost)
+        assert bench.events[-1] == DeviceLost(bench.events[0].source, closed=False)
         assert pad.closed
 
         again = gamepad()
@@ -264,7 +294,7 @@ async def test_stopping_the_module_reports_the_device_lost():
     async with Bench(pad) as bench:
         pass
 
-    assert isinstance(bench.events[-1], DeviceLost)
+    assert bench.events[-1] == DeviceLost(bench.events[0].source, closed=True)
 
 
 async def test_grab_is_off_by_default():
@@ -339,3 +369,100 @@ def test_source_id_falls_back_to_the_usb_port_then_the_path(tmp_path):
         ":platform-pci-0000:01:00.0-usb-0:1.4:1.0-event-joystick"
     )
     assert source_id(no_phys, str(tmp_path / "missing")).endswith(f":{event}")
+
+
+# --- feedback: light bar and rumble ---------------------------------------------------
+
+
+def light_bar(tmp_path, event="event20"):
+    """Fake sysfs of a DualShock 4: <sysfs>/<event>/device/device/leds/input13:<colour>."""
+    leds = tmp_path / event / "device" / "device" / "leds"
+    for name in ("input13:red", "input13:green", "input13:blue", "input13:global"):
+        (leds / name).mkdir(parents=True)
+        (leds / name / "brightness").write_text("0")
+    return tmp_path
+
+
+def colour(sysfs, event="event20"):
+    leds = sysfs / event / "device" / "device" / "leds"
+    return tuple(
+        int((leds / f"input13:{c}" / "brightness").read_text()) for c in ("red", "green", "blue")
+    )
+
+
+def test_find_leds(tmp_path):
+    sysfs = light_bar(tmp_path)
+
+    assert set(find_leds("/dev/input/event20", str(sysfs))) == {"red", "green", "blue"}
+    assert find_leds("/dev/input/event21", str(sysfs)) == {}  # no light bar
+
+
+async def test_light_bar_colours(tmp_path, monkeypatch):
+    monkeypatch.setattr(linux_evdev, "BLINK_HALF_PERIOD_S", 0.05)
+    sysfs = light_bar(tmp_path)
+    pad = gamepad()
+    async with Bench(pad, sysfs=str(sysfs)) as bench:
+        source = bench.events[0].source
+        bench.module.set_indicator(source, Indicator.READY)
+        assert colour(sysfs) == (0, 0, 96)  # blue
+
+        bench.module.set_indicator(source, Indicator.WARNING)  # orange, blinking
+        await asyncio.sleep(0.02)
+        assert colour(sysfs) == (255, 64, 0)
+        await asyncio.sleep(0.05)
+        assert colour(sysfs) == (0, 0, 0)
+
+        bench.module.set_indicator(source, Indicator.PGM)
+        await asyncio.sleep(0.1)
+        assert colour(sysfs) == (255, 0, 0)  # blinking stopped
+
+    assert colour(sysfs) == (0, 0, 96)  # back to blue when the program ends
+
+
+async def test_light_bar_not_writable_is_logged_once(tmp_path, caplog):
+    if os.geteuid() == 0:
+        pytest.skip("root can write anyway")
+    sysfs = light_bar(tmp_path)
+    for led in (sysfs / "event20" / "device" / "device" / "leds").glob("*/brightness"):
+        led.chmod(0o444)  # as without the udev rule
+    async with Bench(gamepad(), sysfs=str(sysfs)) as bench:
+        source = bench.events[0].source
+        bench.module.set_indicator(source, Indicator.READY)
+        bench.module.set_indicator(source, Indicator.PVW)
+
+    assert caplog.text.count("light bar not writable") == 1
+    assert "udev rule" in caplog.text
+
+
+async def test_rumble_patterns():
+    pad = gamepad()
+    async with Bench(pad) as bench:
+        source = bench.events[0].source
+        bench.module.pulse(source, Pulse.STORED)
+        await asyncio.sleep(0.4)
+        stored = list(pad.rumbles)
+        bench.module.pulse(source, Pulse.ERROR)
+        await asyncio.sleep(0.45)
+
+    assert stored == [(0x6000, 0x6000, 120), (0x6000, 0x6000, 120)]  # two short pulses
+    assert pad.rumbles[2:] == [(0xFFFF, 0xFFFF, 400)]  # one long, strong pulse
+    assert pad.erased == 3  # every effect is removed from the gamepad after use
+
+
+async def test_no_rumble_is_logged_once(caplog):
+    pad = gamepad()
+    pad.no_rumble = True
+    async with Bench(pad) as bench:
+        source = bench.events[0].source
+        bench.module.pulse(source, Pulse.CONFIRM)
+        await settle()
+        bench.module.pulse(source, Pulse.ERROR)
+        await settle()
+
+    assert caplog.text.count("rumble not available") == 1
+
+
+async def test_feedback_for_an_unknown_source_is_ignored():
+    async with Bench(gamepad()) as bench:
+        bench.module.set_indicator("evdev:0000:0000:gone", Indicator.READY)
+        bench.module.pulse("evdev:0000:0000:gone", Pulse.ERROR)
