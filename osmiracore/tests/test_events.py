@@ -1,13 +1,16 @@
 """SSE stream /api/stations/{id}/events.
 
 Each test only reads events it knows were published: reading one more would
-block (the stream never ends). The CI job has a timeout as a safety net.
+block (the stream only ends at shutdown). The CI job has a timeout as a safety net.
 """
 
 import json
+import signal
 from collections.abc import Iterator
 
 import pytest
+
+from osmiracore.main import close_on_signals
 
 URL = "/api/stations/panelTest/events"
 
@@ -27,6 +30,13 @@ class EventReader:
             elif line == "" and data is not None:
                 return name, data
         raise AssertionError("stream closed")
+
+    def ends(self) -> bool:
+        """True when the stream ends with no further event."""
+        for line in self._lines:
+            if line.startswith("event: "):
+                return False
+        return True
 
 
 @pytest.fixture
@@ -131,3 +141,37 @@ def test_no_event_when_nothing_changes(setup):
         setup.put("/api/stations/panelTest", json={"label": "Renamed"})
 
         assert events.next() == ("config_changed", {"version": config_version(setup)})
+
+
+def test_close_ends_the_stream(setup):
+    with setup.stream("GET", URL) as response:
+        events = EventReader(response.iter_lines())
+        events.next()  # state
+
+        setup.app.state.bus.close()  # what a shutdown signal does
+
+        assert events.ends()
+
+
+def test_stream_opened_after_close_ends_at_once(setup):
+    setup.app.state.bus.close()
+    with setup.stream("GET", URL) as response:
+        events = EventReader(response.iter_lines())
+        assert events.next()[0] == "state"
+        assert events.ends()
+
+
+def test_shutdown_signal_closes_then_calls_the_previous_handler():
+    calls: list[str] = []
+    saved = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        # Stands for uvicorn's handler, installed before the application starts.
+        signal.signal(signal.SIGTERM, lambda signum, frame: calls.append("previous"))
+        close_on_signals(lambda: calls.append("close"))
+
+        signal.raise_signal(signal.SIGTERM)
+
+        assert calls == ["close", "previous"]
+    finally:
+        for sig, handler in saved.items():
+            signal.signal(sig, handler)
