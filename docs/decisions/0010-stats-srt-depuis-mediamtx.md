@@ -46,5 +46,9 @@ première, côté émetteur pour la seconde. Les postes passent par un relais
 - MediaMTX donne les pertes MediaMTX → poste vues par l'émetteur ; les paquets
   jetés côté Pi (`RCV-DROPPED`) restent visibles par l'état du poste
   (erreurs de décodage).
+- Côté réception (caméra → MediaMTX), `packetsReceivedDrop` compte surtout
+  des doublons, pas des pertes ; le Core prend `packetsReceivedBelated`, un
+  minimum, car MediaMTX ne publie pas les paquets jamais arrivés
+  (`mesures/2026-11-28-srt-dropped-doublons.md`).
 - La base grossit : purge automatique au-delà de la durée de conservation ;
   les sessions de mesure (6c) devront être protégées de cette purge.

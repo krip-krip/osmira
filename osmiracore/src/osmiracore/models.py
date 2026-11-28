@@ -176,7 +176,11 @@ class SrtSample(Base):
     packets: Mapped[int | None]  # received (camera link) or sent (station link)
     packets_lost: Mapped[int | None]
     packets_retrans: Mapped[int | None]
-    packets_dropped: Mapped[int | None]  # too late to be played: picture damage
+    # Too late to be played: picture damage. Camera link: packets received
+    # after their play time (belated, a minimum); station link: dropped by the
+    # sender. Rows stored before this fix (2026-11-28) hold MediaMTX's packetsReceivedDrop
+    # (mostly duplicates) on the camera link.
+    packets_dropped: Mapped[int | None]
     buffer_ms: Mapped[float | None]
 
 
