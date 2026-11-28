@@ -55,6 +55,12 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
   essayé avec un seul écran.
 - [x] Agent : une caméra par sortie (sélections du Core pour chaque sortie).
 - [ ] Essai à deux écrans (deux sorties HDMI du Pi 4).
+- [x] Core : état de chaque sortie dans l'interface (matrice : écran, « no screen »,
+  « showing … » ; page Stations : une ligne par sortie).
+- [ ] Core : fermer les flux SSE à l'arrêt. Aujourd'hui, l'ancien processus
+  uvicorn attend la fin des flux des postes et ne s'arrête pas : après une
+  relance du Core, les postes restent branchés dessus et ne reçoivent plus les
+  bascules (constaté le 2026-11-28, ancien processus tué à la main).
 - [ ] Tally/UMD par SSE.
 
 ## Étape 4 — Pilotage PTZ (plus tard ; prévu dans le modèle)
