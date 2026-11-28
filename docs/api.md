@@ -158,7 +158,10 @@ sélection correspondante.
 
 Seuls les vrais changements sont envoyés (pas d'événement si on re-choisit la
 même caméra ou si une autre station change). Après une coupure, le poste se
-reconnecte et repart de l'événement `state`.
+reconnecte et repart de l'événement `state`. À l'arrêt (Ctrl+C, SIGTERM,
+relance `--reload`), le Core ferme lui-même les flux : sans cela uvicorn
+attendrait leur fin indéfiniment. Le poste se reconnecte alors au nouveau
+processus.
 
 ```
 curl -N localhost:8000/api/stations/panelTest/events

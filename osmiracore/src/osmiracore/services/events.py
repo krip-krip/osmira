@@ -4,6 +4,9 @@ The bus keeps, for each station, the last state it announced (config version
 and selected camera per output). After every change in the database, `sync`
 recomputes these states and publishes only what changed. Cascades (a deleted
 camera, a removed right...) are thus announced without special cases.
+
+At shutdown, `close` ends every stream: uvicorn waits for open requests to
+finish before it stops the application, so streams must end by themselves.
 """
 
 import asyncio
@@ -51,24 +54,44 @@ class EventBus:
     """In-memory publish/subscribe, one queue per connected SSE client.
 
     Routes run in worker threads; queues belong to the event loop, so
-    publishing goes through `call_soon_threadsafe`.
+    publishing goes through `call_soon_threadsafe`. A queue receives None
+    when the bus is closed: the stream must then end.
     """
 
     def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
         self._loop = loop
         self._lock = threading.Lock()
-        self._queues: dict[str, set[asyncio.Queue[Event]]] = {}
+        self._queues: dict[str, set[asyncio.Queue[Event | None]]] = {}
         self._states: dict[str, StationState] = {}
+        self._closed = False
 
-    def subscribe(self, station_id: str) -> asyncio.Queue[Event]:
-        queue: asyncio.Queue[Event] = asyncio.Queue()
+    def subscribe(self, station_id: str) -> asyncio.Queue[Event | None]:
+        queue: asyncio.Queue[Event | None] = asyncio.Queue()
         with self._lock:
+            if self._closed:
+                queue.put_nowait(None)  # shutting down: end at once
             self._queues.setdefault(station_id, set()).add(queue)
         return queue
 
-    def unsubscribe(self, station_id: str, queue: asyncio.Queue[Event]) -> None:
+    def unsubscribe(self, station_id: str, queue: asyncio.Queue[Event | None]) -> None:
         with self._lock:
             self._queues.get(station_id, set()).discard(queue)
+
+    def close(self) -> None:
+        """End every stream, now and for later subscribers.
+
+        Safe from a signal handler or any thread: no lock is taken here
+        (the interrupted code may hold it), the work is done in the loop."""
+        self._loop.call_soon_threadsafe(self._close_now)
+
+    def _close_now(self) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            for queues in self._queues.values():
+                for queue in queues:
+                    queue.put_nowait(None)
 
     def sync(self, session: Session) -> None:
         """Publish what changed since the last sync, for every station."""

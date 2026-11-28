@@ -5,8 +5,10 @@ Run locally: uv run uvicorn osmiracore.main:app --reload
 
 import asyncio
 import contextlib
+import signal
+import threading
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 import httpx2
@@ -27,6 +29,28 @@ from osmiracore.web import links as links_web
 from osmiracore.web import routes as web
 
 
+def close_on_signals(callback: Callable[[], None]) -> None:
+    """Call `callback` on SIGINT/SIGTERM, then the handler already in place.
+
+    uvicorn installs its own handlers before starting the application, but
+    only stops the application once every request has ended: the SSE streams
+    must be told first (see EventBus.close). Signals can only be caught in the
+    main thread; elsewhere (tests) nothing is done. uvicorn puts its original
+    handlers back when it exits.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        return
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        previous = signal.getsignal(sig)
+
+        def handler(signum: int, frame: object, previous: object = previous) -> None:
+            callback()
+            if callable(previous):
+                previous(signum, frame)
+
+        signal.signal(sig, handler)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the application. Tests pass their own settings (temporary database)."""
     settings = settings or load_settings()
@@ -37,6 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         init_db(engine)
         app.state.session_factory = sessionmaker(engine, expire_on_commit=False)
         app.state.bus = EventBus(asyncio.get_running_loop())
+        close_on_signals(app.state.bus.close)  # end the SSE streams first at shutdown
         with app.state.session_factory() as session:
             app.state.bus.sync(session)  # remember the starting state of every station
         # SRT statistics from the media servers (ADR 0010). Local servers: no proxy.
@@ -53,6 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if settings.srt_collector:
                 task = asyncio.create_task(app.state.srt_collector.run(stop), name="srt")
             yield
+            app.state.bus.close()
             stop.set()
             if task is not None:
                 with contextlib.suppress(asyncio.CancelledError):

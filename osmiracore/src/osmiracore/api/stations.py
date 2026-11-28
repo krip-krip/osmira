@@ -173,7 +173,8 @@ async def station_events(
     station_id: Annotated[str, Depends(existing_station)], request: Request, bus: BusDep
 ) -> AsyncIterator[ServerSentEvent]:
     """Permanent event stream for a station: first 'state', then 'select' and
-    'config_changed' as they happen. Keep-alive comments are sent when idle."""
+    'config_changed' as they happen. Keep-alive comments are sent when idle.
+    The stream ends when the Core shuts down; the station then reconnects."""
     queue = bus.subscribe(station_id)
     try:
         # Subscribed first, then read the state: no change can fall in between.
@@ -187,6 +188,8 @@ async def station_events(
         yield ServerSentEvent(event=first.name, data=first.data)
         while True:
             event = await queue.get()
+            if event is None:  # the Core is shutting down
+                return
             yield ServerSentEvent(event=event.name, data=event.data)
     finally:
         bus.unsubscribe(station_id, queue)
