@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "OsmiraCam station agent: fetches its configuration from OsmiraCore and drives ptzview"
 requires-python = ">=3.11"
 dependencies = [
+    "evdev>=2.0.0",
     "httpx2>=2.16.2",
 ]
 

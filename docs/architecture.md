@@ -5,7 +5,7 @@
 | Chemin | Trajet | Exigence | Si OsmiraCore tombe |
 |---|---|---|---|
 | **Vidéo** | caméras → MediaMTX → Pi (SRT) | latence minimale | continue |
-| **PTZ** | périphérique (manette, clavier…) → Pi → caméra, en direct | latence minimale | continue |
+| **PTZ** | manette (DualShock 4…) → Pi → caméra, en direct | latence minimale | continue |
 | **Contrôle** | OsmiraCore ↔ Pi (REST + SSE) | fiabilité, pas de temps réel | le Pi garde sa dernière config ; tally/UMD figés |
 
 ```
@@ -18,7 +18,7 @@
    ┌──────────────────────── Poste OsmiraCam (Raspberry Pi) ────┴───────┐
    │  agent (Python)                                                    │
    │   ├─ connecteur OsmiraCore (config enregistrée en local)           │
-   │   ├─ entrées : manette, clavier → événements génériques            │
+   │   ├─ entrées : manette (evdev) → événements génériques             │
    │   ├─ mappage : événements → actions (profil venant du Core)        │
    │   ├─ pilotes caméras : Panasonic, Sony, Canon…  ──────────────► caméras PTZ
    │   └─ pilote ptzview en HTTP local                                  │
@@ -50,8 +50,8 @@
 - **Connecteur Core** : récupère la configuration complète (versionnée), l'enregistre
   en local, écoute le flux SSE, envoie son état (signal de vie).
 - **Pilotage** (détail : `pilotage.md`, ADR 0015), quatre couches :
-  - **entrées** : un module par famille de périphériques (`evdev` : manettes et
-    claviers, reconnus par identifiant USB ; plus tard MIDI, pupitre) →
+  - **entrées** : un module par famille de périphériques (`evdev` : manettes,
+    d'abord la DualShock 4 en USB ; plus tard MIDI, pupitre ; ADR 0016) →
     événements génériques (axe, bouton, périphérique perdu) ;
   - **mappage** : profil d'entrée défini dans OsmiraCore (zone morte, courbe,
     inversion, affectation des boutons) → actions génériques (vitesse
@@ -74,7 +74,8 @@
     cadence), bloc **contrôle** (pilote, adresse, port, identifiants, options).
   - **Poste** : un Pi OsmiraCam, identifiant fixe, site, capacités (nombre de
     décodages possibles).
-  - **Profil d'entrée** : type de périphérique (manette, clavier…) + mappage.
+  - **Profil d'entrée** : bibliothèque de mappages de manette ; chaque poste
+    en choisit un, et la sortie vidéo que suit sa manette (ADR 0016).
   - **Catalogue** : pilotes et types d'entrée annoncés par chaque poste.
   - **Droits** : par poste et par caméra : voir, décoder, piloter.
   - **État** : tally et UMD par caméra.

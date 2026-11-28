@@ -51,7 +51,17 @@ Le socle du pilotage existe déjà dans `src/osmiracam_agent/control/`, mais il
 n'est pas encore branché : actions génériques, pilotes de caméras (registre,
 base commune à débit limité, fausse caméra `fake`), contrôleur avec la sécurité
 « homme mort ». Conception : `docs/pilotage.md`. Pilotes : `fake`,
-`panasonic_aw` (AW-UE150, AW-HE145…).
+`panasonic_aw` (AW-UE150, AW-HE145…). Entrée : manette DualShock 4 en USB
+(module `evdev`).
+
+### Installation : manette
+
+- La bibliothèque `evdev` se compile à l'installation (`uv sync`). Il faut
+  `gcc` (déjà là pour `ptzview`) et les en-têtes Python. Si `uv sync` échoue
+  sur `evdev` : `sudo apt install python3-dev`.
+- Lire les manettes demande d'être dans le groupe `input` :
+  `sudo usermod -aG input $USER`, puis se reconnecter. Sinon `osmiracam-ptz
+  inputs` le signale.
 
 ## Essayer une caméra : `osmiracam-ptz`
 
@@ -66,7 +76,9 @@ uv run osmiracam-ptz --host 192.168.105.51 preset recall 1
 uv run osmiracam-ptz --host 192.168.105.51 preset store 3
 uv run osmiracam-ptz --host 192.168.105.51 autofocus on
 uv run osmiracam-ptz --host 192.168.105.51 stop
-uv run osmiracam-ptz catalog                                         # pilotes et options
+uv run osmiracam-ptz catalog         # pilotes, types d'entrée, modèles de manettes
+uv run osmiracam-ptz inputs          # manettes vues, périphériques ignorés et pourquoi
+uv run osmiracam-ptz monitor         # événements de la manette en direct (Ctrl+C)
 ```
 
 - Vitesses de -1 à 1 : pan négatif = gauche, tilt négatif = bas, zoom négatif

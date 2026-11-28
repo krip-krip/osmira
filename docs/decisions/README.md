@@ -35,6 +35,7 @@ Règles :
 | [0013](0013-stats-srt-lues-dans-ptzview.md) | Statistiques SRT côté réception lues dans ptzview | Accepté |
 | [0014](0014-ptzview-en-modules-independant-du-materiel.md) | `ptzview` découpé en modules, en C, indépendant du matériel | Accepté |
 | [0015](0015-architecture-pilotage.md) | Architecture du pilotage : entrées, mappage, contrôleur, pilotes, catalogue remonté | Accepté |
+| [0016](0016-manette-dualshock4.md) | Manette DualShock 4 : mappage, retour et bascule | Accepté |
 
 ## Modèle
 
