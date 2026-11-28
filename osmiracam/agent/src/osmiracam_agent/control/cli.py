@@ -234,15 +234,7 @@ async def drive(
 
     def wants_rumble(source: str, pulse: inputs.base.Pulse) -> bool:
         profile = mapper.profile(source) if mapper is not None else None
-        if rumble:
-            return True
-        if profile is None:
-            return False
-        return {
-            inputs.base.Pulse.ERROR: profile.rumble.camera_error,
-            inputs.base.Pulse.STORED: profile.rumble.preset_store,
-            inputs.base.Pulse.CONFIRM: profile.rumble.preset_recall,
-        }[pulse]
+        return rumble or (profile is not None and profile.rumble.wanted(pulse))
 
     operator = Feedback(controller, module, rumble=wants_rumble) if feedback else None
 

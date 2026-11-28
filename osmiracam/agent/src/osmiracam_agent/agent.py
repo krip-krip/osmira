@@ -10,6 +10,10 @@ show on each output the camera chosen in the Core's matrix (ADR 0009).
   fallback (If-None-Match: a 304 costs almost nothing).
 - A new configuration rewrites ptzview.conf and restarts ptzview, which then
   starts each output on its selected camera.
+- Camera control (pilot.py): the camera shown on the output followed by the
+  gamepad is the one it drives. A switch made on the gamepad shows the new
+  camera at once, then is sent to the Core; if the Core is unreachable it
+  waits and is sent when the Core is back (the last command wins, ADR 0016).
 """
 
 import asyncio
@@ -20,8 +24,10 @@ from pathlib import Path
 from typing import Any
 
 from osmiracam_agent import __version__, ptzview_conf, station_info
-from osmiracam_agent.core_client import CoreClient, CoreEvent, CoreUnavailable
+from osmiracam_agent.control.actions import SelectCamera
+from osmiracam_agent.core_client import CoreClient, CoreEvent, CoreRefused, CoreUnavailable
 from osmiracam_agent.metrics import SystemMetrics, throttled_flags
+from osmiracam_agent.pilot import Pilot
 from osmiracam_agent.ptzview_client import PtzviewClient, PtzviewUnavailable
 from osmiracam_agent.settings import MAX_OUTPUTS, Settings
 from osmiracam_agent.station_config import (
@@ -48,6 +54,7 @@ class Agent:
         ptzview: PtzviewClient,
         selection_store: SelectionStore,
         hardware: dict[str, object] | None = None,
+        pilot: Pilot | None = None,
     ) -> None:
         self._settings = settings
         self._core = core
@@ -71,6 +78,12 @@ class Agent:
         # Camera id in each ptzview input (stable across configuration changes).
         self.assignment: list[str | None] | None = None
         self._slots_store = SlotsStore(settings.state_dir)
+        self._pilot = pilot
+        if pilot is not None:
+            pilot.on_switch = self.gamepad_switch
+        # Switches made on the gamepad not yet accepted by the Core, per output.
+        self._pending: dict[int, str] = {}
+        self._pending_error: str | None = None
 
     # --- start and configuration ----------------------------------------------
 
@@ -124,6 +137,9 @@ class Agent:
         _write_atomic(ptz.conf_path, text)  # for the next start of ptzview
         self.config, self.assignment = config, assignment
         self._slots_store.save(assignment)
+        if self._pilot is not None:
+            await self._pilot.apply(config)
+            await self._pilot.follow(self.shown_camera(self._pilot.output))
 
         if not self._supervisor.running:
             self._supervisor.start()
@@ -167,6 +183,8 @@ class Agent:
             log.warning(
                 "camera '%s' is not among the ptzview inputs: showing input %d", camera_id, slot
             )
+        if self._pilot is not None and output == self._pilot.output:
+            await self._pilot.follow(self._slot_camera_id(slot))
         # Latest choice wins: drop a switch of this output still waiting for ptzview.
         previous = self._select_tasks.get(output)
         if previous is not None:
@@ -199,6 +217,70 @@ class Agent:
                 )
                 return
 
+    def shown_camera(self, output: int) -> str | None:
+        """Camera shown on an output: the Core's choice, or the first viewable one."""
+        if self.config is None:
+            return None
+        slots = self._settings.ptzview.slots
+        slot = ptzview_conf.display_slot(
+            self.config, slots, self.selected.get(output), self.assignment
+        )
+        return self._slot_camera_id(slot)
+
+    def _slot_camera_id(self, slot: int) -> str | None:
+        if self.config is None:
+            return None
+        cameras = ptzview_conf.slot_cameras(
+            self.config, self._settings.ptzview.slots, self.assignment
+        )
+        return _slot_camera(cameras, slot)
+
+    # --- switch from the gamepad ----------------------------------------------------
+
+    async def gamepad_switch(self, action: SelectCamera) -> None:
+        """Previous / next / n-th viewable camera (in position order, wrapping
+        around) on the output the gamepad follows."""
+        if self.config is None or self._pilot is None:
+            return
+        output = self._pilot.output
+        viewable = [c.id for c in self.config.cameras if c.view and c.id in (self.assignment or [])]
+        if not viewable:
+            return
+        current = self.shown_camera(output)
+        index = viewable.index(current) if current in viewable else -1
+        match action.target:
+            case "next":
+                camera_id = viewable[(index + 1) % len(viewable)]
+            case "previous":
+                camera_id = viewable[(index - 1) % len(viewable)] if index >= 0 else viewable[-1]
+            case int(number) if 1 <= number <= len(viewable):
+                camera_id = viewable[number - 1]
+            case _:
+                log.info("gamepad asked camera %s: no such camera here", action.target)
+                return
+        if camera_id == current:
+            return
+        log.info("gamepad: output %d -> %s", output, camera_id)
+        await self.select(camera_id, output)
+        self._pending[output] = camera_id
+        await self.send_pending()
+
+    async def send_pending(self) -> None:
+        """Tell the Core the switches made on the gamepad (kept while unreachable)."""
+        for output, camera_id in list(self._pending.items()):
+            try:
+                await self._core.put_selection(output, camera_id)
+            except CoreUnavailable as exc:
+                if str(exc) != self._pending_error:  # log each new problem once
+                    log.warning("switch to %s not sent to the Core yet: %s", camera_id, exc)
+                self._pending_error = str(exc)
+                return
+            except CoreRefused as exc:
+                log.warning("%s", exc)  # the Core will send its own choice
+            if self._pending.get(output) == camera_id:  # no newer switch meanwhile
+                del self._pending[output]
+            self._pending_error = None
+
     def _known_output(self, output: object) -> bool:
         """An output of this station that ptzview has (others are ignored)."""
         if not isinstance(output, int):
@@ -214,9 +296,14 @@ class Agent:
             if event.data.get("config_version") != current:
                 await self.refresh()
             for item in event.data.get("selections", []):
+                if item.get("output") in self._pending:
+                    continue  # a newer switch made on the gamepad: the Core gets it now
                 if self._known_output(item.get("output")):
                     await self.select(item.get("camera_id"), item["output"])
+            await self.send_pending()
         elif event.name == "select":
+            if event.data.get("output") in self._pending:
+                return  # our own switch is on its way to the Core
             if self._known_output(event.data.get("output")):
                 await self.select(event.data.get("camera_id"), event.data["output"])
         elif event.name == "config_changed":
@@ -317,6 +404,7 @@ class Agent:
             "player": player,
             "hardware": self._hardware,
             "system": system,
+            "control": self._pilot.status() if self._pilot is not None else None,
         }
 
     async def report(self, stop: asyncio.Event) -> None:
@@ -330,6 +418,7 @@ class Agent:
                 self._status_error = str(exc)
             else:
                 self._status_error = None
+            await self.send_pending()  # gamepad switches made while the Core was away
             await _wait(stop, self._settings.status_interval_s)
 
     # --- main loop ----------------------------------------------------------------
@@ -346,8 +435,15 @@ class Agent:
             asyncio.create_task(self.listen(stop), name="events"),
             asyncio.create_task(self.report(stop), name="status"),
         ]
+        pilot = (
+            asyncio.create_task(self._pilot.run(stop), name="pilot")
+            if self._pilot is not None
+            else None
+        )
         await stop.wait()
         log.info("stopping")
+        if pilot is not None:
+            await pilot  # stops the cameras it may drive, then closes
         for task in [*tasks, *self._select_tasks.values()]:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):

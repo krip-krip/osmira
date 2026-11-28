@@ -285,9 +285,30 @@ le droit `control` (et seulement celles-là, identifiants compris) :
             "username": null, "password": null, "options": {}}
 ```
 
-et des **profils** des périphériques du poste. Tout est gardé en local comme
-le reste de la configuration : le pilotage continue si le Core est
-injoignable.
+et du bloc **`input`** (sortie suivie par la manette, profil ou `null` pour
+le profil intégré). Tout est gardé en local comme le reste de la
+configuration : le pilotage continue si le Core est injoignable.
+
+## Dans l'agent (`osmiracam_agent/pilot.py`)
+
+`Pilot` assemble les couches : entrée evdev → retour manette → mappage →
+contrôleur → pilotes. L'agent lui donne la configuration (caméras
+pilotables, profil, sortie suivie) et la **caméra affichée sur la sortie
+suivie**, qui devient la caméra pilotée (choix du Core ou de la manette,
+repli « première caméra visible » compris) ; une caméra sans droit
+`control` n'est pas pilotée (barre orange).
+
+Bascule à la manette (`select_camera`) : caméra précédente / suivante parmi
+les caméras visibles du poste, dans l'ordre des positions, **en boucle** ;
+« n° » = n-ième caméra visible. L'image bascule tout de suite, puis le
+choix est envoyé au Core (`PUT /api/stations/{id}/outputs/{n}/selection`).
+Core injoignable : le choix attend, part dès son retour, et l'événement
+`state` de la reconnexion ne l'écrase pas (la dernière commande gagne,
+ADR 0016). Un choix refusé par le Core est abandonné (le Core renvoie le
+sien).
+
+`agent.toml`, `[control]` : `enabled`, `allow_preset_store` (essais :
+`false`).
 
 ## Retour à l'opérateur (DualShock 4)
 

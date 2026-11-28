@@ -206,3 +206,13 @@ async def test_select_camera_is_passed_on():
     await ctl.handle("pad", SelectCamera("next"))
 
     assert asked == [SelectCamera("next")]
+
+
+async def test_a_camera_controllable_after_start_is_stopped_first():
+    ctl = Controller(stop_timeout_s=0.5)
+    await ctl.start()
+    await ctl.set_cameras({"cam1": FAKE})
+    await settle()
+
+    assert cam(ctl, "cam1").commands("pan_tilt") == [STOP]
+    await ctl.close()

@@ -22,7 +22,23 @@ Programme Python qui tourne sur le Raspberry Pi à côté de `ptzview` :
 6. vérifie aussi la configuration toutes les `poll_interval_s` secondes, en
    secours du flux d'événements ;
 7. si le Core est injoignable, continue avec la dernière configuration et la
-   dernière caméra choisie.
+   dernière caméra choisie ;
+8. **pilote la caméra affichée** sur la sortie suivie par la manette
+   (`pilot.py`) : profil et sortie suivie viennent du Core (page Stations ;
+   sinon profil intégré, sortie 1), seulement pour les caméras où le poste a
+   le droit `control`. La croix (ou L1/R1) change de caméra : l'image bascule
+   tout de suite, puis le choix part au Core (`PUT
+   /api/stations/<id>/outputs/<n>/selection`) ; Core injoignable : le choix
+   attend et part à son retour, sans être écrasé par l'ancien choix du Core.
+   Un stop part au démarrage, à chaque changement de caméra pilotée, quand
+   une caméra devient pilotable, quand la manette est débranchée et à
+   l'arrêt de l'agent.
+
+Réglages `[control]` de `agent.toml` : `enabled` (vrai) et
+`allow_preset_store` (vrai : l'appui long **écrase** le preset de la
+caméra ; `false` pendant les essais sur des caméras dont les presets doivent
+rester). La manette demande le groupe `input` et, pour sa barre lumineuse,
+la règle udev (plus bas).
 
 Si le Core n'a choisi aucune caméra (ou une caméra que le poste ne peut pas
 voir), le poste affiche sa première caméra visible (ADR 0009).
