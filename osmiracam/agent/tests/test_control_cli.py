@@ -1,11 +1,16 @@
 """osmiracam-ptz with the fake camera."""
 
+import asyncio
+import contextlib
 import json
 
 import pytest
 
 from osmiracam_agent.control import cli, drivers
+from osmiracam_agent.control.drivers.base import ControlParams
 from osmiracam_agent.control.drivers.fake import FakeCamera
+from osmiracam_agent.control.inputs.base import Axis, Button, DeviceAdded, DeviceInfo, DeviceLost
+from osmiracam_agent.control.inputs.fake import FakeInput
 
 
 @pytest.fixture
@@ -61,3 +66,73 @@ def test_inputs_without_permission(tmp_path, capsys):
     (tmp_path / "event0").touch()  # a device file this user cannot use as a device
     assert cli.list_inputs(str(tmp_path)) == 1
     assert "input' group" in capsys.readouterr().out
+
+
+# --- drive (fake gamepad, fake camera) -------------------------------------------------
+
+PAD = "evdev:054c:05c4:90:fb:a6:b8:c3:00"
+DS4 = DeviceInfo("Wireless Controller", 0x054C, 0x05C4, "gamepad")
+
+
+async def run_drive(*events, later=(), allow_store=False, profile=None, wait=0.15):
+    """drive() with a fake input sending `events` (then `later` after 50 ms),
+    stopped like Ctrl+C."""
+    pad = FakeInput()
+    pad.send(DeviceAdded(PAD, DS4), *events)
+    asyncio.get_running_loop().call_later(0.05, pad.send, *later)
+    params = ControlParams(driver="fake", options={})
+    task = asyncio.create_task(cli.drive(params, profile, allow_store, input_module=pad))
+    await asyncio.sleep(wait)
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+
+
+@pytest.mark.anyio
+async def test_drive_moves_then_stops_at_the_end(created, capsys):
+    await run_drive(Axis(PAD, "ABS_X", 1.0))
+
+    camera = created[0]
+    assert camera.commands("pan_tilt")[0] == (0.0, 0.0)  # stop at start
+    assert (1.0, 0.0) in camera.commands("pan_tilt")
+    assert camera.commands("pan_tilt")[-1] == (0.0, 0.0)  # stop on the way out
+    assert "pan   +1.00" in capsys.readouterr().out
+
+
+@pytest.mark.anyio
+async def test_drive_stops_when_the_gamepad_is_lost(created):
+    await run_drive(Axis(PAD, "ABS_X", 1.0), later=[DeviceLost(PAD)], wait=0.4)
+
+    pan_tilt = [s for s in created[0].sent if s.command == "pan_tilt"]
+    moved = next(i for i, s in enumerate(pan_tilt) if s.args == (1.0, 0.0))
+    stop = pan_tilt[moved + 1]
+    assert stop.args == (0.0, 0.0)
+    assert stop.at - pan_tilt[0].at < 0.2  # sent at the loss (50 ms), not at Ctrl+C (400 ms)
+
+
+@pytest.mark.anyio
+async def test_drive_never_stores_a_preset_without_allow_store(created, capsys):
+    long_press = [Button(PAD, "BTN_SOUTH", True)]
+    await run_drive(*long_press, wait=1.7)  # longer than the 1.5 s long press
+
+    assert created[0].commands("preset_store") == []
+    assert "storing is disabled" in capsys.readouterr().out
+
+
+@pytest.mark.anyio
+async def test_drive_reports_a_bad_profile(tmp_path, capsys):
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"id": "bad", "axes": {"ABS_X": {"action": "roll"}}}))
+
+    params = ControlParams(driver="fake", options={})
+    assert await cli.drive(params, bad, False, input_module=FakeInput()) == 2
+    assert "unknown axis 'roll'" in capsys.readouterr().err
+
+
+def test_profile_prints_an_editable_builtin_profile(capsys, tmp_path):
+    assert cli.main(["profile"]) == 0
+    printed = tmp_path / "p.json"
+    printed.write_text(capsys.readouterr().out)
+
+    [loaded] = cli.load_profiles(printed)
+    assert loaded.id == "ds4-default"
