@@ -17,6 +17,8 @@ from osmiracore.schemas import (
     RightOut,
     SelectionIn,
     StationConfig,
+    StationControlIn,
+    StationControlOut,
     StationCreate,
     StationMetricsSeries,
     StationOut,
@@ -24,7 +26,14 @@ from osmiracore.schemas import (
     StationStatusOut,
     StationUpdate,
 )
-from osmiracore.services import config, events, selection, station_metrics, stations
+from osmiracore.services import (
+    config,
+    events,
+    input_profiles,
+    selection,
+    station_metrics,
+    stations,
+)
 from osmiracore.services import status as heartbeat
 
 router = APIRouter(prefix="/api/stations", tags=["stations"])
@@ -83,6 +92,24 @@ def set_right(
 def delete_right(station_id: str, camera_id: str, session: SessionDep, bus: BusDep) -> None:
     stations.delete_right(session, station_id, camera_id)
     bus.sync(session)
+
+
+# --- gamepad settings -----------------------------------------------------------
+
+
+@router.get("/{station_id}/control")
+def get_control(station_id: str, session: SessionDep) -> StationControlOut:
+    """Gamepad profile of the station (None: built-in) and the output it follows."""
+    return input_profiles.get_station_control(session, station_id)
+
+
+@router.put("/{station_id}/control")
+def set_control(
+    station_id: str, data: StationControlIn, session: SessionDep, bus: BusDep
+) -> StationControlOut:
+    result = input_profiles.set_station_control(session, station_id, data)
+    bus.sync(session)
+    return result
 
 
 # --- configuration ------------------------------------------------------------

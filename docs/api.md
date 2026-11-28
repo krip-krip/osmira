@@ -99,25 +99,69 @@ curl -X PUT localhost:8000/api/stations/panelTest/rights/cam1 -H 'Content-Type: 
       "id": "cam1", "label": "CAM 1", "position": 1,
       "rights": {"decode": true, "view": true, "control": true},
       "media":   {"srt_url": "srt://192.168.104.253:8890?mode=caller&streamid=read:cam1",
-                  "latency_ms": 20, "codec": "hevc", "width": 1920, "height": 1080, "fps": 50}
+                  "latency_ms": 20, "codec": "hevc", "width": 1920, "height": 1080, "fps": 50},
+      "control": {"driver": "panasonic_aw", "host": "192.168.105.51", "port": null,
+                  "username": null, "password": null, "options": {}}
     }
-  ]
+  ],
+  "input": {
+    "output": 1,
+    "profile": {"id": "ds4-soft", "label": "DS4 soft",
+                "match": {"input": "evdev", "usb_ids": ["054c:05c4", "054c:09cc"]},
+                "long_press_s": 1.5,
+                "rumble": {"camera_error": false, "preset_store": false,
+                           "preset_recall": false},
+                "axes": {"ABS_X": {"action": "pan", "deadzone": 0.15, "curve": 2.0,
+                                   "invert": false, "max_speed": 0.5,
+                                   "range": "stick", "direction": 1}},
+                "buttons": {"BTN_SOUTH": {"action": "preset", "number": 1}}}
+  }
 }
 ```
 
 - Seules les caméras avec `decode` apparaissent, triées par `position`.
   Aucune limite globale du nombre de caméras : seule la capacité
   `max_decoders` de chaque poste compte.
-- **Pilotage pas encore envoyé** : la visualisation passe d'abord. Le bloc
-  `control` de la caméra (pilote, adresse, identifiants) sera ajouté à chaque
-  caméra quand l'agent aura ses pilotes, et seulement pour les postes qui ont
-  le droit `control`. Le droit `control` est déjà stocké et renvoyé dans
-  `rights`.
+- **Bloc `control`** (pilote, adresse, identifiants de la caméra) :
+  seulement pour les caméras où le poste a le droit `control` et dont le
+  pilote n'est pas `none` ; `null` sinon. Le poste pilote la caméra
+  lui-même (ADR 0004).
+- **Bloc `input`** : sortie vidéo dont la manette pilote la caméra, et
+  profil de la manette (`null` : profil intégré de l'agent). Modifier le
+  profil utilisé ou la sortie suivie change la `version`.
 - Changer les droits d'un poste (ajouter, retirer, réordonner des caméras)
   change sa `version` : le poste recharge sa config (signal `config_changed`
   par SSE, incrément suivant).
 - `version` = `sha256:` + empreinte du JSON canonique (clés triées, sans
   espaces) de l'objet **sans** le champ `version`.
+
+### Profils de manette (ADR 0016)
+
+- `GET /api/input-profiles` — liste ; chaque profil indique les postes qui
+  l'utilisent (`stations`).
+- `POST /api/input-profiles` — `{"id", "label", "gamepad": "ds4", "data": {…}}`
+  (`data` : format du bloc `input.profile` ci-dessus, sans `id` ni
+  `label`) ; `409` si l'identifiant existe, `422` si le profil est invalide
+  (action inconnue, zone morte hors 0–0,9, contrôle absent du modèle de
+  manette…).
+- `GET|PUT|DELETE /api/input-profiles/{id}` — modifier un profil l'envoie
+  aussitôt aux postes qui l'utilisent (`config_changed`) ; le supprimer les
+  ramène au profil intégré de l'agent.
+- `GET /api/input-profiles/gamepads` — modèles de manette : contrôles (codes
+  evdev) et profil par défaut.
+- `GET|PUT /api/stations/{id}/control` — `{"profile_id": "ds4-soft" | null,
+  "output": 1}` : profil du poste et sortie suivie par sa manette ; `409` si
+  la sortie n'existe pas sur le poste.
+
+Réglages par axe : `max_speed` (sensibilité : vitesse atteinte en bout de
+course, 0 à 1), `deadzone` (0 à 0,9), `curve` (exposant, 1 = linéaire),
+`invert`, `range` (`stick` | `trigger`) et `direction` (±1, gâchettes).
+Boutons : `preset` (`number`, 1–100), `select_camera` (`target` :
+`previous` | `next` | numéro), `stop`, `autofocus` (`on`), `speed`
+(`axis`, `value`). Axe `select_camera` (croix) : négatif = caméra
+précédente, positif = suivante (`invert` les échange). `rumble` : vibration
+sur `camera_error`, `preset_store`, `preset_recall`, chacune `false` par
+défaut.
 
 ### Caméra affichée par sortie (matrice, ADR 0009)
 
@@ -298,5 +342,5 @@ curl -N localhost:8000/api/stations/panelTest/events
   (`{"camera_id", "text"}`) sur le même flux ; ajoutés à `state`.
 - `POST /api/tally` — pour l'interface web et les modules (mélangeur) :
   `{"camera_id": "cam1", "tally": "pgm"}` ; `POST /api/umd` idem.
-- Sites, profils de manette, prise de main.
+- Sites, prise de main.
 - Authentification des postes par jeton (hors périmètre pour l'instant).

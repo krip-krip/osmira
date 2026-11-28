@@ -40,14 +40,37 @@ def test_config_lists_decoded_cameras_by_position(setup):
     assert cam1["media"]["srt_url"].endswith("read:cam1")
 
 
-def test_config_never_contains_camera_control(setup):
+def test_control_block_only_with_the_control_right(setup):
     put_right(setup, 1, 1, decode=True, view=True, control=True)
+    put_right(setup, 2, 2, decode=True, view=True)
 
     response = setup.get(CONFIG_URL)
+    cam1, cam2 = response.json()["cameras"]
 
-    assert "control" not in response.json()["cameras"][0]
-    assert "secret" not in response.text
-    assert "192.168.105.51" not in response.text
+    assert cam1["control"] == {
+        "driver": "panasonic_aw",
+        "host": "192.168.105.51",
+        "port": None,
+        "username": None,
+        "password": "secret",  # the station drives the camera itself (ADR 0004)
+        "options": {},
+    }
+    assert cam2["control"] is None
+    assert "192.168.105.52" not in response.text  # no right: nothing about cam2's control
+
+
+def test_no_control_block_for_a_camera_without_driver(setup):
+    setup.put(
+        "/api/cameras/cam1",
+        json={"label": "CAM 1", "media": camera(1)["media"], "control": {"driver": "none"}},
+    )
+    put_right(setup, 1, 1, decode=True, view=True, control=True)
+
+    assert setup.get(CONFIG_URL).json()["cameras"][0]["control"] is None
+
+
+def test_input_block_defaults_to_the_built_in_profile(setup):
+    assert setup.get(CONFIG_URL).json()["input"] == {"output": 1, "profile": None}
 
 
 def test_empty_config(setup):

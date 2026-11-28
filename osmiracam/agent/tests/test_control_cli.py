@@ -172,7 +172,7 @@ async def test_drive_rumble_on_request(created):
 @pytest.mark.anyio
 async def test_drive_rumble_from_the_profile(created, tmp_path):
     profile = tmp_path / "p.json"
-    profile.write_text(json.dumps({**profiles.DS4_DEFAULT, "rumble": True}))
+    profile.write_text(json.dumps({**profiles.DS4_DEFAULT, "rumble": {"preset_recall": True}}))
     pad = await run_drive(
         Button(PAD, "BTN_EAST", True), Button(PAD, "BTN_EAST", False), profile=profile
     )

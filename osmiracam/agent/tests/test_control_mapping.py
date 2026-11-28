@@ -21,6 +21,7 @@ from osmiracam_agent.control.mapping import (
     Mapper,
     Profile,
     ProfileError,
+    Rumble,
     match_profile,
 )
 
@@ -71,7 +72,7 @@ def test_builtin_ds4_profile_uses_real_ds4_codes():
     assert ds4.matches("evdev", "054c:05c4") and ds4.matches("evdev", "054c:09cc")
     assert set(ds4.axes) <= codes and set(ds4.buttons) <= codes
     assert ds4.axes["ABS_X"].deadzone == 0.15
-    assert ds4.rumble is False  # enabled per profile, in the Core
+    assert ds4.rumble == Rumble()  # all off: enabled per profile, in the Core
 
 
 def test_match_profile():
@@ -96,6 +97,9 @@ def test_match_profile():
         ({"buttons": {"BTN_START": {"action": "autofocus"}}}, "'on'"),
         ({"match": {"usb_ids": "054c:09cc"}}, "usb_ids"),
         ({"rumble": "yes"}, "'rumble'"),
+        ({"rumble": {"camera_error": "yes"}}, "rumble.camera_error"),
+        ({"rumble": {"always": True}}, "unknown rumble setting 'always'"),
+        ({"axes": {"ABS_HAT0X": {"action": "select_camera", "invert": 1}}}, "'invert'"),
     ],
 )
 def test_invalid_profiles_are_explained(change, message):
@@ -265,3 +269,32 @@ async def test_device_without_profile_is_ignored(caplog):
 
     assert bench.actions == []
     assert "no profile" in caplog.text
+
+
+async def test_d_pad_switches_cameras_once_per_push():
+    bench = await plugged()
+    await bench.send(
+        base.Axis(PAD, "ABS_HAT0X", 1.0),  # right
+        base.Axis(PAD, "ABS_HAT0X", 1.0),  # still held: nothing more
+        base.Axis(PAD, "ABS_HAT0X", 0.0),
+        base.Axis(PAD, "ABS_HAT0X", -1.0),  # left
+        base.Axis(PAD, "ABS_HAT0X", 0.0),
+    )
+
+    assert bench.only() == [SelectCamera("next"), SelectCamera("previous")]
+
+
+async def test_d_pad_up_down_inverted():
+    up_down = Profile.from_dict(
+        {"id": "ud", "axes": {"ABS_HAT0Y": {"action": "select_camera", "invert": True}}}
+    )
+    bench = await plugged(profile=up_down)
+    await bench.send(base.Axis(PAD, "ABS_HAT0Y", -1.0), base.Axis(PAD, "ABS_HAT0Y", 0.0))
+
+    assert bench.only() == [SelectCamera("next")]  # up (-1, inverted) = next
+
+
+def test_rumble_settings():
+    profile = Profile.from_dict({"id": "r", "rumble": {"preset_store": True}})
+
+    assert profile.rumble == Rumble(camera_error=False, preset_store=True, preset_recall=False)

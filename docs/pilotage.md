@@ -102,7 +102,10 @@ pas sur le rythme des événements (voir Sûreté).
 ### 2. Mappage (`mapping.py`)
 
 Un **profil** traduit les événements en actions. Les profils forment une
-**bibliothèque** dans le Core, et chaque poste en choisit un (ADR 0016). Ils
+**bibliothèque** dans le Core (page Profiles, `/api/input-profiles`), et
+chaque poste en choisit un, avec la sortie suivie par sa manette (page
+Stations, `/api/stations/{id}/control`) ; sans choix, l'agent garde son
+profil intégré (ADR 0016). Ils
 s'éditent sur un **dessin de la manette** : on clique sur un contrôle, puis
 on lui choisit une fonction.
 - Axes : fonction (pan, tilt, zoom, focus), zone morte, courbe, inversion,
@@ -124,7 +127,7 @@ tout le JSON ; profil DS4 intégré : `control/profiles.py`) :
   "label": "DualShock 4 (default)",
   "match": {"input": "evdev", "usb_ids": ["054c:05c4", "054c:09cc"]},
   "long_press_s": 1.5,
-  "rumble": false,
+  "rumble": {"camera_error": false, "preset_store": false, "preset_recall": false},
   "axes": {
     "ABS_X":  {"action": "pan",  "deadzone": 0.15, "curve": 2.0},
     "ABS_Y":  {"action": "tilt", "deadzone": 0.15, "curve": 2.0, "invert": true},
@@ -150,8 +153,13 @@ tout le JSON ; profil DS4 intégré : `control/profiles.py`) :
   max, arrondie au centième. Plusieurs contrôles sur le même axe
   s'additionnent (L2 + R2 pour le focus). Une vitesse n'est envoyée que si
   elle change.
-- `rumble` : vibration sur preset et erreur caméra, **désactivée par défaut**,
-  activable par profil dans le Core (choix du 2026-11-28).
+- `rumble` : vibration choisie **séparément** pour trois évènements —
+  erreur caméra (`camera_error`), preset mémorisé (`preset_store`), preset
+  rappelé (`preset_recall`) — tous **désactivés par défaut**, activables par
+  profil dans le Core (choix du 2026-11-28).
+- Axe `select_camera` (la croix) : côté négatif = caméra précédente, côté
+  positif = suivante (`invert` les échange), une fois par appui. Profil par
+  défaut : croix ← → (et L1 / R1).
 - Bouton : `speed` (`axis`, `value`, tant qu'il est tenu), `preset`
   (`number`), `select_camera` (`target` : `previous`, `next` ou un numéro),
   `stop`, `autofocus` (`on`).
@@ -300,8 +308,8 @@ montrer les ignore. `control/feedback.py` décide quoi montrer ; le module
   du pilote noyau `hid-playstation` (`/sys/class/input/eventN/device/device/leds/inputM:red|green|blue`),
   qui appartiennent à root : règle udev `osmiracam/agent/udev/` (groupe
   `input`).
-- **Vibration**, seulement si le profil l'active (`rumble`, désactivée par
-  défaut) ; effet `FF_RUMBLE` d'evdev, accessible au groupe `input` :
+- **Vibration**, seulement pour les évènements que le profil active
+  (`rumble`, tous désactivés par défaut) ; effet `FF_RUMBLE` d'evdev, accessible au groupe `input` :
   une impulsion courte = preset rappelé, deux = preset mémorisé, une longue
   et forte = la caméra a refusé ou manqué une commande (une fois par
   problème, pas à chaque nouvel essai).

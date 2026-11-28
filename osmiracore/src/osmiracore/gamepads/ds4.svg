@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 300" class="gamepad" role="img" aria-label="Sony DualShock 4">
+  <!-- Shoulder: triggers (analog) above bumpers. -->
+  <g class="ctl" data-code="ABS_Z"><rect x="62" y="6" width="84" height="26" rx="10"/><text x="104" y="24">L2</text></g>
+  <g class="ctl small" data-code="BTN_TL2"><rect x="150" y="10" width="34" height="18" rx="5"/><text x="167" y="23">L2●</text></g>
+  <g class="ctl" data-code="ABS_RZ"><rect x="294" y="6" width="84" height="26" rx="10"/><text x="336" y="24">R2</text></g>
+  <g class="ctl small" data-code="BTN_TR2"><rect x="256" y="10" width="34" height="18" rx="5"/><text x="273" y="23">R2●</text></g>
+  <g class="ctl" data-code="BTN_TL"><rect x="62" y="38" width="84" height="18" rx="6"/><text x="104" y="51">L1</text></g>
+  <g class="ctl" data-code="BTN_TR"><rect x="294" y="38" width="84" height="18" rx="6"/><text x="336" y="51">R1</text></g>
+
+  <!-- Body. -->
+  <path class="pad-body" d="M70 66 H370 C405 66 420 95 426 135 L436 225 C440 262 410 286 384 270 L332 226 C322 218 310 214 298 214 H142 C130 214 118 218 108 226 L56 270 C30 286 0 262 4 225 L14 135 C20 95 35 66 70 66 Z"/>
+  <rect class="pad-touch" x="160" y="74" width="120" height="62" rx="8"/>
+  <text class="pad-note" x="220" y="110">touchpad</text>
+
+  <!-- D-pad. -->
+  <g class="ctl" data-code="ABS_HAT0Y">
+    <rect x="86" y="88" width="24" height="30" rx="4"/><rect x="86" y="140" width="24" height="30" rx="4"/>
+    <text x="98" y="108">▲</text><text x="98" y="160">▼</text>
+  </g>
+  <g class="ctl" data-code="ABS_HAT0X">
+    <rect x="54" y="117" width="32" height="24" rx="4"/><rect x="110" y="117" width="32" height="24" rx="4"/>
+    <text x="70" y="134">◀</text><text x="126" y="134">▶</text>
+  </g>
+
+  <!-- Face buttons. -->
+  <g class="ctl" data-code="BTN_NORTH"><circle cx="342" cy="98" r="15"/><text x="342" y="103">△</text></g>
+  <g class="ctl" data-code="BTN_EAST"><circle cx="374" cy="129" r="15"/><text x="374" y="134">○</text></g>
+  <g class="ctl" data-code="BTN_SOUTH"><circle cx="342" cy="160" r="15"/><text x="342" y="165">✕</text></g>
+  <g class="ctl" data-code="BTN_WEST"><circle cx="310" cy="129" r="15"/><text x="310" y="134">□</text></g>
+
+  <!-- Share, Options, PS. -->
+  <g class="ctl small" data-code="BTN_SELECT"><rect x="128" y="76" width="26" height="14" rx="6"/><text x="141" y="87">Sh</text></g>
+  <g class="ctl small" data-code="BTN_START"><rect x="286" y="76" width="26" height="14" rx="6"/><text x="299" y="87">Op</text></g>
+  <g class="ctl small" data-code="BTN_MODE"><circle cx="220" cy="176" r="11"/><text x="220" y="180">PS</text></g>
+
+  <!-- Left stick: axes around it, L3 = the stick pressed. -->
+  <g class="ctl" data-code="ABS_X">
+    <path d="M110 192 l12 -9 v18 z"/><path d="M190 192 l-12 -9 v18 z"/>
+    <text x="150" y="258">↔ X</text>
+  </g>
+  <g class="ctl" data-code="ABS_Y">
+    <path d="M150 152 l-9 12 h18 z"/><path d="M150 232 l-9 -12 h18 z"/>
+    <text x="196" y="236">↕ Y</text>
+  </g>
+  <g class="ctl stick" data-code="BTN_THUMBL"><circle cx="150" cy="192" r="24"/><text x="150" y="197">L3</text></g>
+
+  <!-- Right stick. -->
+  <g class="ctl" data-code="ABS_RX">
+    <path d="M250 192 l12 -9 v18 z"/><path d="M330 192 l-12 -9 v18 z"/>
+    <text x="290" y="258">↔ X</text>
+  </g>
+  <g class="ctl" data-code="ABS_RY">
+    <path d="M290 152 l-9 12 h18 z"/><path d="M290 232 l-9 -12 h18 z"/>
+    <text x="244" y="236">↕ Y</text>
+  </g>
+  <g class="ctl stick" data-code="BTN_THUMBR"><circle cx="290" cy="192" r="24"/><text x="290" y="197">R3</text></g>
+</svg>

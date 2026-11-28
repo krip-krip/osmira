@@ -83,10 +83,11 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - [x] Agent : retour manette (barre lumineuse bleu/orange, vibration sur preset
   et erreur, désactivée par défaut, `rumble` dans le profil ; règle udev pour
   les LED). Rouge/vert avec le tally : plus tard.
-- [ ] Core : bibliothèque de profils et éditeur graphique de la DS4 (dont la
-  sensibilité des axes et l'activation de la vibration), profil et
-  sortie suivie par poste, bloc `control` dans la config des postes,
-  catalogue remonté et menu des pilotes.
+- [x] Core : bibliothèque de profils et éditeur sur le dessin de la DS4
+  (sensibilité des axes, vibration), profil et sortie suivie par poste, blocs
+  `control` et `input` dans la config des postes.
+- [ ] Core : catalogue remonté par les agents (pilotes, manettes) et menu des
+  pilotes sur la page Caméras (PR D2).
 - [ ] Agent : branchement dans l'agent ; bascule à la manette remontée au Core.
 - [x] Premier essai d'une AW-UE150 depuis le PC (`osmiracam-ptz`) : sens des
   axes, latence d'une commande 24–53 ms, stop sur Ctrl+C

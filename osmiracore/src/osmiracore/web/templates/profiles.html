@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Profiles{% endblock %}
+{% block content %}
+<div class="title-row">
+  <h1>Gamepad profiles</h1>
+  {% for gamepad in gamepads.values() %}
+    <a class="button primary" href="/profiles/new?gamepad={{ gamepad.id }}">New {{ gamepad.label }} profile</a>
+  {% endfor %}
+</div>
+<p class="hint">
+  A profile maps the controls of a gamepad to camera functions: sensitivity of
+  each axis, presets, camera switching, rumble. Each station chooses one
+  (Stations page); without one, the agent uses its built-in profile.
+</p>
+{% if profiles %}
+<table class="list">
+  <thead><tr><th>Id</th><th>Label</th><th>Gamepad</th><th>Rumble</th><th>Stations</th><th></th></tr></thead>
+  <tbody>
+  {% for p in profiles %}
+    <tr>
+      <td class="station-id"><a href="/profiles/{{ p.id }}">{{ p.id }}</a></td>
+      <td>{{ p.label }}</td>
+      <td>{{ gamepads[p.gamepad].label if p.gamepad in gamepads else p.gamepad }}</td>
+      <td>{% set on = [] %}{% if p.data.rumble.camera_error %}{% set _ = on.append("error") %}{% endif %}{% if p.data.rumble.preset_store %}{% set _ = on.append("store") %}{% endif %}{% if p.data.rumble.preset_recall %}{% set _ = on.append("recall") %}{% endif %}{{ on | join(", ") if on else "off" }}</td>
+      <td>{% for s in p.stations %}<a class="station-id" href="/stations/{{ s }}">{{ s }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</td>
+      <td><a class="button" href="/profiles/new?copy_of={{ p.id }}">Duplicate</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">No profile yet: the stations use the agent's built-in profile.</p>
+{% endif %}
+{% endblock %}

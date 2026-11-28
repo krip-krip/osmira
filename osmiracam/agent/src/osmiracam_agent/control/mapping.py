@@ -4,22 +4,27 @@ A profile is plain JSON (the Core will keep a library of them):
 
     {"id": "ds4-default", "label": "DualShock 4 (default)",
      "match": {"input": "evdev", "usb_ids": ["054c:05c4", "054c:09cc"]},
-     "long_press_s": 1.5, "rumble": false,
+     "long_press_s": 1.5,
+     "rumble": {"camera_error": false, "preset_store": false, "preset_recall": false},
      "axes": {"ABS_X": {"action": "pan", "deadzone": 0.15, "curve": 2.0},
-              "ABS_Z": {"action": "focus", "range": "trigger", "direction": -1}},
+              "ABS_Z": {"action": "focus", "range": "trigger", "direction": -1},
+              "ABS_HAT0X": {"action": "select_camera"}},
      "buttons": {"BTN_SOUTH": {"action": "preset", "number": 1},
                  "BTN_TL": {"action": "select_camera", "target": "previous"}}}
 
 Axes: pan, tilt, zoom or focus, with a dead zone, a curve (exponent), an
 inversion and a maximum speed. A "trigger" rests at -1 and gives 0..1, signed
 by "direction". Several controls on the same axis of one device add up (L2 =
-focus near, R2 = focus far).
+focus near, R2 = focus far). An axis can also switch cameras
+("select_camera", the D-pad): pushed to the negative side = previous camera,
+to the positive side = next ("invert" swaps them), once per push.
 
 Buttons: "speed" (an axis at a speed while held), "preset" (short press =
 recall on release, held `long_press_s` = store), "select_camera", "stop",
 "autofocus".
 
-"rumble": the device vibrates on presets and camera errors (off by default).
+"rumble": the device vibrates on a camera error, a preset stored, a preset
+recalled, each chosen separately (all off by default).
 
 Safety stays in the controller: a lost device is passed on to it.
 """
@@ -86,6 +91,30 @@ class AxisMap:
 
 
 @dataclass(frozen=True)
+class SelectAxis:
+    """An axis that switches cameras: negative = previous, positive = next."""
+
+    invert: bool = False
+    threshold: float = 0.5
+
+    def direction(self, value: float) -> int:
+        """-1 (previous), 0 (at rest) or +1 (next)."""
+        if abs(value) < self.threshold:
+            return 0
+        sign = 1 if value > 0 else -1
+        return -sign if self.invert else sign
+
+
+@dataclass(frozen=True)
+class Rumble:
+    """When the device vibrates; all off by default."""
+
+    camera_error: bool = False
+    preset_store: bool = False
+    preset_recall: bool = False
+
+
+@dataclass(frozen=True)
 class SpeedButton:
     axis: Axis
     value: float
@@ -110,10 +139,10 @@ class Profile:
     label: str
     input: str  # input module name, e.g. "evdev"
     usb_ids: tuple[str, ...]  # empty: any device of that input
-    axes: Mapping[str, AxisMap] = field(default_factory=dict)
+    axes: Mapping[str, AxisMap | SelectAxis] = field(default_factory=dict)
     buttons: Mapping[str, ButtonMap] = field(default_factory=dict)
     long_press_s: float = 1.5
-    rumble: bool = False  # vibrate on presets and camera errors
+    rumble: Rumble = Rumble()
 
     def matches(self, input_name: str, usb_id: str) -> bool:
         return self.input == input_name and (not self.usb_ids or usb_id in self.usb_ids)
@@ -131,9 +160,7 @@ class Profile:
         if not isinstance(usb_ids, list) or not all(isinstance(u, str) for u in usb_ids):
             raise ProfileError(f"{where}: 'match.usb_ids' must be a list of 'vvvv:pppp'")
         long_press_s = _number(data, "long_press_s", where, 1.5, 0.2, 10.0)
-        rumble = data.get("rumble", False)
-        if not isinstance(rumble, bool):
-            raise ProfileError(f"{where}: 'rumble' must be true or false")
+        rumble = _rumble(data.get("rumble", {}), where)
         axes = data.get("axes", {})
         buttons = data.get("buttons", {})
         if not isinstance(axes, Mapping) or not isinstance(buttons, Mapping):
@@ -187,9 +214,27 @@ def _axis(value: object, where: str) -> Axis:
         raise ProfileError(f"{where}: unknown axis {value!r} (one of {choices})") from None
 
 
-def _axis_map(spec: object, where: str) -> AxisMap:
+def _rumble(spec: object, where: str) -> Rumble:
+    if not isinstance(spec, Mapping):
+        raise ProfileError(f"{where}: 'rumble' must be an object (camera_error, ...)")
+    known = {f for f in Rumble.__dataclass_fields__}
+    unknown = set(spec) - known
+    if unknown:
+        raise ProfileError(f"{where}: unknown rumble setting {sorted(unknown)[0]!r}")
+    for key, value in spec.items():
+        if not isinstance(value, bool):
+            raise ProfileError(f"{where}: 'rumble.{key}' must be true or false")
+    return Rumble(**spec)
+
+
+def _axis_map(spec: object, where: str) -> AxisMap | SelectAxis:
     if not isinstance(spec, Mapping):
         raise ProfileError(f"{where}: must be an object")
+    if spec.get("action") == "select_camera":
+        invert = spec.get("invert", False)
+        if not isinstance(invert, bool):
+            raise ProfileError(f"{where}: 'invert' must be true or false")
+        return SelectAxis(invert=invert)
     range_ = spec.get("range", "stick")
     if range_ not in ("stick", "trigger"):
         raise ProfileError(f"{where}: 'range' must be 'stick' or 'trigger'")
@@ -255,6 +300,7 @@ class _Device:
     contributions: dict[str, tuple[Axis, float]] = field(default_factory=dict)  # code -> speed
     sent: dict[Axis, float] = field(default_factory=dict)  # last speed emitted per axis
     held: dict[str, asyncio.Task[None] | None] = field(default_factory=dict)  # preset buttons
+    pushed: dict[str, int] = field(default_factory=dict)  # select_camera axes: -1, 0, +1
 
 
 class Mapper:
@@ -293,7 +339,11 @@ class Mapper:
             case base.Axis(source=source, code=code, value=value):
                 device = self._devices.get(source)
                 axis_map = device.profile.axes.get(code) if device else None
-                if device is not None and axis_map is not None:
+                if device is None or axis_map is None:
+                    return
+                if isinstance(axis_map, SelectAxis):
+                    await self._select(source, device, code, axis_map.direction(value))
+                else:
                     await self._contribute(
                         source, device, code, axis_map.axis, axis_map.speed(value)
                     )
@@ -330,6 +380,13 @@ class Mapper:
         if device.sent.get(axis, 0.0) != total:
             device.sent[axis] = total
             await self._emit(source, Speed(axis, total))
+
+    async def _select(self, source: str, device: _Device, code: str, direction: int) -> None:
+        """One camera switch per push: back to rest before the next one."""
+        before = device.pushed.get(code, 0)
+        device.pushed[code] = direction
+        if direction != 0 and before == 0:
+            await self._emit(source, SelectCamera("next" if direction > 0 else "previous"))
 
     async def _button(
         self, source: str, device: _Device, code: str, button: ButtonMap, pressed: bool

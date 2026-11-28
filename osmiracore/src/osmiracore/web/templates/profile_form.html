@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}{{ "New profile" if is_new else values.id }}{% endblock %}
+{% block head %}<script src="/static/profile_editor.js" defer></script>{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/profiles">Profiles</a> /</p>
+<h1>{{ "New " ~ model.label ~ " profile" if is_new else "Profile " ~ values.id }}</h1>
+{% include "_errors.html" %}
+{% if users %}<p class="hint">Used by: {% for s in users %}<span class="station-id">{{ s }}</span>{% if not loop.last %}, {% endif %}{% endfor %}. Saving sends it to them at once.</p>{% endif %}
+<form method="post" class="form profile-editor">
+  <input type="hidden" name="gamepad" value="{{ model.id }}">
+  <fieldset>
+    <legend>Profile</legend>
+    <label>Id
+      {% if is_new %}
+        <input name="id" value="{{ values.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" placeholder="ds4-soft">
+      {% else %}
+        <input value="{{ values.id }}" disabled>
+      {% endif %}
+    </label>
+    <label>Label <input name="label" value="{{ values.label }}" required maxlength="64" placeholder="DS4, slow pan"></label>
+    <label>Long press (s)
+      <input name="long_press_s" value="{{ values.long_press_s }}" type="number" step="0.1" min="0.2" max="10">
+      <small>Holding a preset button this long stores the preset.</small>
+    </label>
+    <div class="rumble">
+      <span>Rumble on</span>
+      {% for event, text in rumble_events %}
+        <label class="check"><input type="checkbox" name="rumble.{{ event }}" {% if values.get('rumble.' ~ event) %}checked{% endif %}> {{ text }}</label>
+      {% endfor %}
+    </div>
+  </fieldset>
+
+  <div class="editor">
+    <div class="drawing">
+      {{ svg }}
+      <p class="hint">Click a control to set it. Highlighted: assigned.</p>
+    </div>
+    <div class="controls-scroll">
+    <table class="list controls">
+      <thead><tr><th>Control</th><th>Function</th><th>Settings</th></tr></thead>
+      <tbody>
+      {% for c in model.controls %}
+        {% set k = c.code %}
+        {% set action = values.get(k ~ ".action", "") %}
+        <tr data-code="{{ k }}">
+          <td><span class="control-label">{{ c.label }}</span><br><code class="muted">{{ k }}</code></td>
+          <td>
+            <select name="{{ k }}.action" class="action">
+              <option value="">—</option>
+              {% if c.is_axis %}
+                {% for a, text in axis_functions %}<option value="{{ a }}" {% if action == a %}selected{% endif %}>{{ text }}</option>{% endfor %}
+              {% else %}
+                {% for a, text in button_actions %}<option value="{{ a }}" {% if action == a %}selected{% endif %}>{{ text }}</option>{% endfor %}
+              {% endif %}
+            </select>
+          </td>
+          <td class="settings">
+            {% if c.is_axis %}
+              <span data-show="pan tilt zoom focus">
+                <label>Sensitivity <input name="{{ k }}.max_speed" value="{{ values.get(k ~ '.max_speed', '1.0') }}" type="number" step="0.05" min="0" max="1" title="Speed at the end of the travel (0 to 1)"></label>
+                <label>Dead zone <input name="{{ k }}.deadzone" value="{{ values.get(k ~ '.deadzone', '0.1') }}" type="number" step="0.01" min="0" max="0.9"></label>
+                <label>Curve <input name="{{ k }}.curve" value="{{ values.get(k ~ '.curve', '1.0') }}" type="number" step="0.1" min="0.2" max="5" title="1 = linear, 2 = finer near the centre"></label>
+                {% if c.kind == "trigger" %}
+                  <input type="hidden" name="{{ k }}.range" value="trigger">
+                  <label>Direction
+                    <select name="{{ k }}.direction">
+                      <option value="1" {% if values.get(k ~ '.direction') != '-1' %}selected{% endif %}>+ (right, up, tele, far)</option>
+                      <option value="-1" {% if values.get(k ~ '.direction') == '-1' %}selected{% endif %}>− (left, down, wide, near)</option>
+                    </select>
+                  </label>
+                {% endif %}
+              </span>
+              <span data-show="pan tilt zoom focus select_camera">
+                <label class="check"><input type="checkbox" name="{{ k }}.invert" {% if values.get(k ~ '.invert') %}checked{% endif %}> Invert</label>
+              </span>
+              <span data-show="select_camera" class="muted">← / ↑ = previous, → / ↓ = next</span>
+            {% else %}
+              <span data-show="preset select_number">
+                <label>N° <input name="{{ k }}.number" value="{{ values.get(k ~ '.number', '') }}" type="number" min="1" max="100"></label>
+              </span>
+              <span data-show="speed">
+                <label>Axis
+                  <select name="{{ k }}.axis">
+                    {% for a in axis_actions %}<option value="{{ a }}" {% if values.get(k ~ '.axis') == a %}selected{% endif %}>{{ a | capitalize }}</option>{% endfor %}
+                  </select>
+                </label>
+                <label>Speed <input name="{{ k }}.value" value="{{ values.get(k ~ '.value', '0.5') }}" type="number" step="0.05" min="-1" max="1"></label>
+              </span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="buttons">
+    <button type="submit" class="primary">{{ "Create" if is_new else "Save" }}</button>
+    <a class="button" href="/profiles">Cancel</a>
+  </div>
+</form>
+
+{% if not is_new %}
+<form method="post" action="/profiles/{{ values.id }}/delete" class="danger-zone"
+      onsubmit="return confirm('Delete profile {{ values.id }}? Stations using it go back to the built-in profile.')">
+  <button type="submit" class="danger">Delete this profile</button>
+</form>
+{% endif %}
+{% endblock %}

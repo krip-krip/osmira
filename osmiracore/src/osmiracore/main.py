@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import sessionmaker
 
 from osmiracore import __version__
-from osmiracore.api import cameras, links, matrix, media_servers, srt, stations
+from osmiracore.api import cameras, input_profiles, links, matrix, media_servers, srt, stations
 from osmiracore.db import init_db, make_engine
 from osmiracore.services.errors import ConflictError, NotFoundError
 from osmiracore.services.events import EventBus
@@ -26,6 +26,7 @@ from osmiracore.services.srt import SrtCollector
 from osmiracore.settings import Settings, load_settings
 from osmiracore.web import admin, media
 from osmiracore.web import links as links_web
+from osmiracore.web import profiles as profiles_web
 from osmiracore.web import routes as web
 
 
@@ -104,12 +105,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(cameras.router)
     app.include_router(stations.router)
+    app.include_router(input_profiles.router)
     app.include_router(matrix.router)
     app.include_router(media_servers.router)
     app.include_router(srt.router)
     app.include_router(links.router)
     app.include_router(web.router)
     app.include_router(admin.router)
+    app.include_router(profiles_web.router)
     app.include_router(media.router)
     app.include_router(links_web.router)
     app.mount("/static", StaticFiles(directory=web.STATIC_DIR), name="static")
