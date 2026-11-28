@@ -55,6 +55,10 @@ th.dest span.station-id { white-space: nowrap; }
 th.dest .dot { display: inline-block; }
 .station-id { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.9rem; }
 .output, .camera-id, .station-label { color: var(--muted); font-weight: 400; font-size: 0.8rem; }
+/* Output state reported by the station: screen, camera actually shown. */
+th.dest .screen { font-weight: 400; font-size: 0.75rem; white-space: nowrap; }
+.output-state { display: block; white-space: nowrap; }
+.output-state .sub { display: inline; }
 
 .cell {
   display: block; width: 100%; min-width: 5.5rem; min-height: 2.6rem;

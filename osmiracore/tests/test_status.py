@@ -138,6 +138,96 @@ def test_stations_page_shows_status_and_hardware(setup):
     assert 'hx-trigger="every 5s"' in table
 
 
+def two_output_body() -> dict:
+    """Station with 2 outputs: output 1 on a screen showing cam1, output 2
+    without a screen keeping cam2 (chosen by the Core)."""
+    body = status_body()
+    body["player"]["outputs"] = [
+        {
+            "output": 1,
+            "connected": True,
+            "screen": "HDMI-A-1 1920x1080@50",
+            "selected_camera": "cam1",
+            "shown_camera": "cam1",
+        },
+        {
+            "output": 2,
+            "connected": False,
+            "screen": None,
+            "selected_camera": "cam2",
+            "shown_camera": "cam2",
+        },
+    ]
+    return body
+
+
+@pytest.fixture
+def two_outputs(setup):
+    setup.put(
+        "/api/stations/panelTest", json={"label": "Cadreur 1", "max_decoders": 4, "outputs": 2}
+    )
+    setup.post(
+        "/api/cameras", json={"id": "cam2", "label": "CAM 2", "media": {"srt_url": "srt://m"}}
+    )
+    setup.put(
+        "/api/stations/panelTest/rights/cam2", json={"position": 2, "decode": True, "view": True}
+    )
+    return setup
+
+
+def test_output_states_are_kept(two_outputs):
+    post_status(two_outputs, two_output_body())
+
+    st = two_outputs.get("/api/stations/panelTest/status").json()
+
+    outputs = st["status"]["player"]["outputs"]
+    assert [(o["output"], o["connected"], o["screen"]) for o in outputs] == [
+        (1, True, "HDMI-A-1 1920x1080@50"),
+        (2, False, None),
+    ]
+
+
+def test_matrix_shows_what_each_output_reports(two_outputs):
+    two_outputs.put("/api/stations/panelTest/outputs/1/selection", json={"camera_id": "cam2"})
+    post_status(two_outputs, two_output_body())  # output 1 still shows cam1
+
+    dest = two_outputs.get("/api/matrix").json()["destinations"]
+
+    assert [(d["connected"], d["screen"], d["shown"]) for d in dest] == [
+        (True, "HDMI-A-1 1920x1080@50", "cam1"),
+        (False, None, "cam2"),
+    ]
+    grid = two_outputs.get("/matrix/grid").text
+    assert "▣ HDMI-A-1 1920x1080@50" in grid
+    assert "no screen" in grid
+    assert "showing cam1" in grid  # chosen cam2, the screen still shows cam1
+
+
+def test_offline_station_reports_nothing(two_outputs):
+    post_status(two_outputs, two_output_body())
+    with two_outputs.app.state.session_factory() as session:
+        late = heartbeat.output_states(session, timeout_s=15, now=time.time() + 20)
+
+    assert late == {}
+
+
+def test_older_agent_gives_output_1_only(setup):
+    post_status(setup, status_body())  # no player.outputs
+
+    dest = setup.get("/api/matrix").json()["destinations"][0]
+
+    assert (dest["connected"], dest["screen"], dest["shown"]) == (None, None, "cam1")
+
+
+def test_stations_page_lists_each_output(two_outputs):
+    post_status(two_outputs, two_output_body())
+
+    table = two_outputs.get("/stations/table").text
+
+    assert "out 1 :" in table and "HDMI-A-1 1920x1080@50" in table
+    assert "out 2 :" in table and "no screen" in table and "(cam2 kept)" in table
+
+
 def test_status_is_deleted_with_its_station(setup):
     post_status(setup, status_body())
 

@@ -102,6 +102,10 @@ def test_removing_an_output_clears_its_selection(setup):
     assert outputs(setup)[1] == {"output": 2, "camera_id": None}
 
 
+# Output state of a station that is offline (or never seen).
+NOTHING_REPORTED = {"connected": None, "screen": None, "shown": None}
+
+
 def test_matrix(setup):
     setup.post("/api/stations", json={"id": "other", "label": "Cadreur 2"})
     select(setup, 2, "cam3")
@@ -117,6 +121,7 @@ def test_matrix(setup):
             "selected": None,
             "allowed": ["cam1", "cam2", "cam3"],
             "online": False,
+            **NOTHING_REPORTED,
         },
         {
             "station_id": "panelTest",
@@ -125,6 +130,7 @@ def test_matrix(setup):
             "selected": "cam3",
             "allowed": ["cam1", "cam2", "cam3"],
             "online": False,
+            **NOTHING_REPORTED,
         },
         {
             "station_id": "other",
@@ -133,5 +139,6 @@ def test_matrix(setup):
             "selected": None,
             "allowed": [],
             "online": False,
+            **NOTHING_REPORTED,
         },
     ]
