@@ -147,9 +147,12 @@ class Controller:
 
     async def start(self) -> None:
         """Stop every controllable camera: a previous run may have crashed
-        while a camera was moving."""
+        while a camera was moving. The stops are queued before the first
+        await: any command given after start() was called goes after them."""
+        for driver in self._drivers.values():
+            driver.request_stop()
         results = await asyncio.gather(
-            *(d.stop(self._stop_timeout_s) for d in self._drivers.values())
+            *(d.wait_stopped(self._stop_timeout_s) for d in self._drivers.values())
         )
         for camera_id, ok in zip(self._drivers, results, strict=True):
             if not ok:

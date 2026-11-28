@@ -234,23 +234,28 @@ async def drive(
             await operator.on_action(source, action)
 
     async def lost(source: str) -> None:
-        print(f"- {source} lost: stop")
         await controller.device_lost(source)
 
     mapper = Mapper(loaded, emit, lost, allow_store=allow_store)
 
     async def on_event(event: inputs.base.InputEvent) -> None:
+        if isinstance(event, inputs.base.DeviceLost) and not event.closed:
+            print(f"- {event.source} lost: stop")
         if operator is not None:
             await operator.on_event(event)
         await mapper.handle(event)
 
     refresher = asyncio.create_task(operator.run()) if operator is not None else None
+    # The start-up stop is sent first by the driver (priority); gamepads are
+    # read meanwhile, so that they show the camera state from the start.
+    starting = asyncio.create_task(controller.start())
+    await asyncio.sleep(0)  # let start() queue the stop before the first gamepad event
     try:
-        await controller.start()
         await module.run(on_event)
     finally:
-        if refresher is not None:
-            refresher.cancel()
+        for task in (refresher, starting):
+            if task is not None:
+                task.cancel()
         await controller.close()  # stop confirmed (or logged), then close
     return 0
 

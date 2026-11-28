@@ -7,7 +7,8 @@ does what is the same for every brand:
   skipped, never queued;
 - one-shot commands (presets, autofocus) are sent in order;
 - stop goes before anything else and is retried until the camera takes it;
-- errors are logged once and kept in `last_error`.
+- errors are kept in `last_error`; a warning is logged when a problem starts
+  (not at every retry, even if the reason changes), then "answers again".
 """
 
 import asyncio
@@ -151,6 +152,11 @@ class CameraDriver(ABC):
     async def stop(self, timeout: float | None = None) -> bool:
         """Stop and wait until the camera took it. False if timeout was reached."""
         self.request_stop()
+        return await self.wait_stopped(timeout)
+
+    async def wait_stopped(self, timeout: float | None = None) -> bool:
+        """Wait until the stop already requested was taken by the camera,
+        without asking a new one (speeds given meanwhile are kept)."""
         try:
             await asyncio.wait_for(self._stopped.wait(), timeout)
         except TimeoutError:
@@ -253,8 +259,10 @@ class CameraDriver(ABC):
 
     def _error(self, exc: CameraError) -> None:
         self.error_count += 1
-        if str(exc) != self.last_error:  # log each new problem once
+        if self.last_error is None:  # a problem starts: say it once
             log.warning("%s %s: %s", self.name, self.params.host, exc)
+        elif str(exc) != self.last_error:
+            log.debug("%s %s: %s", self.name, self.params.host, exc)
         self.last_error = str(exc)
 
     def _ok(self) -> None:

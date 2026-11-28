@@ -53,9 +53,11 @@ class Button:
 
 @dataclass(frozen=True)
 class DeviceLost:
-    """Unplugged or unreadable: the controller stops what it was moving."""
+    """Unplugged or unreadable, or the module stopped: the controller stops
+    what it was moving."""
 
     source: str
+    closed: bool = False  # True: the module was stopped, the device is still there
 
 
 InputEvent = DeviceAdded | Axis | Button | DeviceLost

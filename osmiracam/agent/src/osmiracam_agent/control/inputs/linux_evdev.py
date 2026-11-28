@@ -6,7 +6,8 @@
 - Axes are normalised to -1..1 from their kernel range (absinfo); buttons
   give pressed/released, key repeats are dropped.
 - A read error (unplugged) emits DeviceLost; the device is forgotten until
-  it comes back.
+  it comes back. Stopping the module also emits it (closed=True), so that
+  nothing keeps moving.
 - Source id: "evdev:<vendor>:<product>:<id>", where <id> is the device's
   unique number when it has one (a DualShock 4 gives its Bluetooth address,
   also over USB: same id on any port), else its USB port (phys, or the
@@ -391,4 +392,4 @@ class EvdevInput(InputModule):
                 device.close()
             self._tasks.pop(device.path, None)
             self._seen.discard(device.path)
-            await emit(DeviceLost(reader.source))
+            await emit(DeviceLost(reader.source, closed=not lost))

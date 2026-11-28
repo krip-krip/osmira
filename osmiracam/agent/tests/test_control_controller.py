@@ -181,6 +181,21 @@ async def test_start_and_close_stop_every_camera():
     assert cameras[0].commands("pan_tilt")[-1] == STOP
 
 
+async def test_a_move_during_the_start_up_stop_goes_after_it():
+    ctl = Controller(stop_timeout_s=0.5)
+    await ctl.set_cameras({"cam1": FAKE})
+    await ctl.set_target("cam1")
+
+    starting = asyncio.create_task(ctl.start())
+    await asyncio.sleep(0)  # start() queued its stop
+    await ctl.handle("pad", Speed(Axis.PAN, 1.0))  # the operator already moves
+    await starting
+    await settle()
+
+    assert cam(ctl, "cam1").commands("pan_tilt") == [STOP, (1.0, 0.0)]  # not lost
+    await ctl.close()
+
+
 async def test_select_camera_is_passed_on():
     asked: list[SelectCamera] = []
 

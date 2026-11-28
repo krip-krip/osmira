@@ -278,7 +278,7 @@ async def test_unplugged_then_plugged_again():
         pad.unplug()
         del bench.devices[pad.path]
         await settle()
-        assert isinstance(bench.events[-1], DeviceLost)
+        assert bench.events[-1] == DeviceLost(bench.events[0].source, closed=False)
         assert pad.closed
 
         again = gamepad()
@@ -294,7 +294,7 @@ async def test_stopping_the_module_reports_the_device_lost():
     async with Bench(pad) as bench:
         pass
 
-    assert isinstance(bench.events[-1], DeviceLost)
+    assert bench.events[-1] == DeviceLost(bench.events[0].source, closed=True)
 
 
 async def test_grab_is_off_by_default():
