@@ -69,12 +69,15 @@ class CameraDriver(ABC):
     label: ClassVar[str]  # shown in the Core's list
     capabilities: ClassVar[Capabilities] = Capabilities()
     options: ClassVar[tuple[OptionSpec, ...]] = ()
-    min_interval_s: ClassVar[float] = 0.05  # between two commands, set by the brand
+    # Between two commands, set by the brand; a driver may set it per camera
+    # (instance attribute, e.g. from an option).
+    min_interval_s: float = 0.05
     retry_s: ClassVar[float] = 0.5  # wait after a failed command
 
     def __init__(self, params: ControlParams) -> None:
         self.params = params
         self.last_error: str | None = None
+        self.error_count = 0  # commands refused or lost since the start
         self._wanted: dict[Axis, float] = dict.fromkeys(Axis, 0.0)
         # Assumed stopped at first; the controller sends an explicit stop at start-up.
         self._sent: dict[Axis, float] = dict.fromkeys(Axis, 0.0)
@@ -82,6 +85,8 @@ class CameraDriver(ABC):
         self._stop_pending = False
         self._stopped = asyncio.Event()
         self._wake = asyncio.Event()
+        self._idle = asyncio.Event()  # set when nothing is left to send
+        self._idle.set()
         self._last_send = float("-inf")
         self._task: asyncio.Task[None] | None = None
 
@@ -125,7 +130,7 @@ class CameraDriver(ABC):
         """Wanted speed of some axes; does not wait. Only the latest is sent."""
         for axis, value in speeds.items():
             self._wanted[axis] = clamp(value)
-        self._wake.set()
+        self._kick()
 
     def preset_recall(self, number: int) -> None:
         self._oneshot(lambda: self._send_preset_recall(number))
@@ -141,7 +146,7 @@ class CameraDriver(ABC):
         self._wanted = dict.fromkeys(Axis, 0.0)
         self._stop_pending = True
         self._stopped.clear()
-        self._wake.set()
+        self._kick()
 
     async def stop(self, timeout: float | None = None) -> bool:
         """Stop and wait until the camera took it. False if timeout was reached."""
@@ -152,9 +157,18 @@ class CameraDriver(ABC):
             return False
         return True
 
-    async def close(self, timeout: float = 2.0) -> None:
-        """Stop the camera (waiting at most `timeout`), then end the driver."""
-        if self._task is not None and not await self.stop(timeout):
+    async def flush(self, timeout: float | None = None) -> bool:
+        """Wait until every pending command was sent (or failed)."""
+        try:
+            await asyncio.wait_for(self._idle.wait(), timeout)
+        except TimeoutError:
+            return False
+        return True
+
+    async def close(self, timeout: float = 2.0, stop: bool = True) -> None:
+        """Stop the camera (waiting at most `timeout`), then end the driver.
+        stop=False only for tools that must not interrupt a preset move."""
+        if stop and self._task is not None and not await self.stop(timeout):
             log.warning("%s %s: stop not confirmed before closing", self.name, self.params.host)
         if self._task is not None:
             self._task.cancel()
@@ -166,6 +180,10 @@ class CameraDriver(ABC):
 
     def _oneshot(self, command: Callable[[], Awaitable[None]]) -> None:
         self._oneshots.append(command)
+        self._kick()
+
+    def _kick(self) -> None:
+        self._idle.clear()
         self._wake.set()
 
     async def _paced(self) -> None:
@@ -195,6 +213,8 @@ class CameraDriver(ABC):
             while True:
                 try:
                     if not await self._send_next():
+                        if not self._wake.is_set():
+                            self._idle.set()
                         break
                 except CameraError as exc:
                     self._error(exc)
@@ -232,6 +252,7 @@ class CameraDriver(ABC):
         return True
 
     def _error(self, exc: CameraError) -> None:
+        self.error_count += 1
         if str(exc) != self.last_error:  # log each new problem once
             log.warning("%s %s: %s", self.name, self.params.host, exc)
         self.last_error = str(exc)

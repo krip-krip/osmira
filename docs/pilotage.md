@@ -254,18 +254,26 @@ L'architecture prévoit deux usages, à étudier plus tard :
 
 ## Notes Panasonic AW-UE150 (`PTZ_manuals/`)
 
+Pilote : `control/drivers/panasonic_aw.py` (`panasonic_aw`). Options :
+`min_interval_ms` (40), `timeout_ms` (1000), `auth` (`digest` | `basic`).
+
+
 - HTTP CGI : `GET /cgi-bin/aw_ptz?cmd=%23PTS5050&res=1` pour le PTZ,
   `/cgi-bin/aw_cam?cmd=…&res=1` pour les réglages caméra. Réponse `200` avec
-  l'écho de la commande, ou `ER1`/`ER2`/`ER3`.
+  l'écho de la commande (`pTS5050`, `zS50`, `s00`…), ou `eR1` (commande non
+  gérée), `eR2` (occupée, en veille), `eR3` (valeur hors plage).
 - Vitesses de 01 à 99, 50 = arrêt : `#PTS[pan][tilt]` (pan 01 = gauche max,
   99 = droite max ; tilt 01 = bas max, 99 = haut max), `#Z` (01 grand angle,
   99 télé), `#F` (01 près, 99 loin). Conversion : `50 + round(v × 49)`.
-- Presets : `#R[nn]` rappel, `#M[nn]` mémorisation.
+- Presets : `#R[nn]` rappel, `#M[nn]` mémorisation ; `00` = preset 1 …
+  `99` = preset 100.
+- Mise au point : `#D11` auto, `#D10` manuelle.
 - **40 ms au minimum** entre deux commandes PTZ. Pas de keep-alive : une
   connexion TCP par commande.
 - Contrôle « Live » sans identifiant tant que l'authentification utilisateur
   de la caméra est désactivée (réglage d'usine). Sinon, identifiant de
-  contrôle requis.
+  contrôle requis. Le type (Digest ou Basic) n'est pas dans le manuel : c'est
+  l'option `auth`, à vérifier sur la caméra.
 - Notifications d'état poussées par la caméra en TCP
   (`/cgi-bin/event?connect=start&my_port=…`), utiles pour la cohabitation.
 - À mesurer : la caméra s'arrête-t-elle seule si elle ne reçoit plus rien ?
