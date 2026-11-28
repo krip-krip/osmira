@@ -88,12 +88,14 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
   `control` et `input` dans la config des postes.
 - [ ] Core : catalogue remonté par les agents (pilotes, manettes) et menu des
   pilotes sur la page Caméras (PR D2).
-- [ ] Agent : branchement dans l'agent ; bascule à la manette remontée au Core.
+- [x] Agent : branchement dans l'agent (`pilot.py`) ; bascule à la manette
+  remontée au Core, gardée si le Core est injoignable.
 - [x] Premier essai d'une AW-UE150 depuis le PC (`osmiracam-ptz`) : sens des
   axes, latence d'une commande 24–53 ms, stop sur Ctrl+C
   (`mesures/2026-11-28-ue150-pilotage.md`).
-- [ ] Banc : essai Pi + AW-UE150 + manette, mesures (latence de commande, arrêt
-  sur coupure) dans `mesures/`.
+- [x] Banc en conditions réelles : Core (PC) + panelTest + DS4 + UE150, pilotage
+  par l'agent, bascule à la croix suivie par la matrice, Core arrêté sans
+  effet sur le pilotage (`mesures/2026-11-28-pilotage-agent.md`).
 
 ## Ensuite
 - [ ] Pilotes Sony FR7, Canon.

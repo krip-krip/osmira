@@ -8,8 +8,8 @@ Knows no device and no camera brand. It keeps:
 
 Dead-man safety (docs/pilotage.md): a stop is sent when a device is lost,
 when the target changes (to the old camera), when a camera is no longer
-controllable, when the controller starts (covers a previous crash) and when
-it closes.
+controllable, when the controller starts or a camera becomes controllable
+(covers a previous crash) and when it closes.
 """
 
 import asyncio
@@ -49,6 +49,7 @@ class Controller:
         self._drivers: dict[str, CameraDriver] = {}
         self._target: str | None = None
         self._axes: dict[Axis, tuple[float, str]] = {}  # axis -> (speed, source)
+        self._started = False
 
     @property
     def target(self) -> str | None:
@@ -79,6 +80,10 @@ class Controller:
                 log.warning("camera %s: %s, not controllable", camera_id, exc)
                 continue
             driver.start()
+            if self._started:
+                # Became controllable while running: stopped first, like at start-up
+                # (a previous run may have left it moving).
+                driver.request_stop()
             self._drivers[camera_id] = driver
             self._params[camera_id] = params
 
@@ -149,6 +154,7 @@ class Controller:
         """Stop every controllable camera: a previous run may have crashed
         while a camera was moving. The stops are queued before the first
         await: any command given after start() was called goes after them."""
+        self._started = True
         for driver in self._drivers.values():
             driver.request_stop()
         results = await asyncio.gather(
