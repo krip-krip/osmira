@@ -34,6 +34,7 @@ Règles :
 | [0012](0012-contournement-libsrt-cleanup.md) | Contournement du décompte srt_startup/srt_cleanup de libsrt 1.5.4 | Accepté |
 | [0013](0013-stats-srt-lues-dans-ptzview.md) | Statistiques SRT côté réception lues dans ptzview | Accepté |
 | [0014](0014-ptzview-en-modules-independant-du-materiel.md) | `ptzview` découpé en modules, en C, indépendant du matériel | Accepté |
+| [0015](0015-architecture-pilotage.md) | Architecture du pilotage : entrées, mappage, contrôleur, pilotes, catalogue remonté | Accepté |
 
 ## Modèle
 

@@ -62,14 +62,23 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
   2026-11-28).
 - [ ] Tally/UMD par SSE.
 
-## Étape 4 — Pilotage PTZ (plus tard ; prévu dans le modèle)
-- [ ] Interface des pilotes caméras + fausse caméra pour les tests.
-- [ ] Pilote Panasonic (AW-UE150).
-- [ ] Entrée manette PS4 USB (`evdev`) + profils de mappage.
-- [ ] Sécurité « homme mort ».
+## Étape 4 — Pilotage PTZ (conception : `pilotage.md`, ADR 0015)
+- [x] Architecture du pilotage : entrées, mappage, contrôleur, pilotes, catalogue.
+- [ ] Agent : actions génériques, interface `CameraDriver` et base à débit
+  limité, registre, pilote `fake`, contrôleur avec sécurité « homme mort »
+  (tests seuls).
+- [ ] Agent : pilote Panasonic (AW-UE150), testé contre un faux serveur HTTP ;
+  outil en ligne de commande pour l'essayer sur une vraie caméra.
+- [ ] Agent : entrée `evdev` (manette PS4, clavier) et mappage par profil
+  (nouvelle dépendance `evdev`).
+- [ ] Core : catalogue remonté par les postes, menu des pilotes et formulaire
+  d'options, bloc `control` dans la config des postes, profils d'entrée.
+- [ ] Banc : essai Pi + AW-UE150, mesures (latence de commande, arrêt sur
+  coupure) dans `mesures/`.
 
 ## Ensuite
 - [ ] Pilotes Sony FR7, Canon.
+- [ ] Pupitre du fabricant (AW-RP150…) : comme entrée d'Osmira ou en cohabitation.
 - [ ] Modules de tally (mélangeur…).
 - [ ] Plusieurs sites, relais local.
 - [ ] Déploiement : Docker pour le Core, services systemd sur les Pi, CD.
