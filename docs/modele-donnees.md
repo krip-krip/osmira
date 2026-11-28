@@ -15,7 +15,7 @@ Conventions :
 
 ```
 Site 1───* Camera                Station 1───* Right *───1 Camera
-Site 1───* Station               Station *───1 GamepadProfile
+Site 1───* Station               Station *───* InputProfile
 Camera 1───1 CameraState (tally, UMD)
 ```
 
@@ -142,9 +142,14 @@ avec les autres relevés (7 jours).
 ## Prévu, hors incrément 1
 
 - **Site** : `id`, `label`, adresse du MediaMTX, réseau caméras.
-- **GamepadProfile** : `id`, type de manette (identifiant USB
-  fabricant/modèle), mappage (zone morte, courbe, inversion, affectation des
-  boutons → actions).
+- **InputProfile** (profil d'entrée, ex-« profil de manette », ADR 0015) :
+  `id`, `label`, `match` (module d'entrée et périphérique : identifiant USB
+  fabricant/modèle, ou type comme « clavier »), mappage (zone morte, courbe,
+  inversion, axes et boutons → actions génériques). Exemples :
+  `pilotage.md`.
+- **Catalogue d'un poste** : dernier catalogue annoncé par l'agent dans son
+  signal de vie (pilotes : nom, libellé, capacités, options ; types d'entrée).
+  Sert au menu « pilote » de la page Caméras.
 - **CameraState** : `tally` (`off` \| `pvw` \| `pgm`), `umd` (texte). Modifié
   par l'interface web ou un module (mélangeur) via `POST /api/tally`, poussé
   aux postes par SSE. Ne fait **pas** partie de la configuration versionnée.

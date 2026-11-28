@@ -5,12 +5,12 @@
 | Chemin | Trajet | Exigence | Si OsmiraCore tombe |
 |---|---|---|---|
 | **Vidéo** | caméras → MediaMTX → Pi (SRT) | latence minimale | continue |
-| **PTZ** | manette → Pi → caméra, en direct | latence minimale | continue |
+| **PTZ** | périphérique (manette, clavier…) → Pi → caméra, en direct | latence minimale | continue |
 | **Contrôle** | OsmiraCore ↔ Pi (REST + SSE) | fiabilité, pas de temps réel | le Pi garde sa dernière config ; tally/UMD figés |
 
 ```
                  ┌──────────────── OsmiraCore (Linux, VPS ou autre) ───────────────┐
-                 │ Modèle : caméras, sites, postes, droits, profils manette        │
+                 │ Modèle : caméras, sites, postes, droits, profils d'entrée       │
                  │ Interface web · API REST · flux d'événements SSE                │
                  └──────────────┬───────────────────────────────▲──────────────────┘
           config, tally, UMD    │ SSE (poussé)                  │ REST (état, signal de vie)
@@ -18,7 +18,7 @@
    ┌──────────────────────── Poste OsmiraCam (Raspberry Pi) ────┴───────┐
    │  agent (Python)                                                    │
    │   ├─ connecteur OsmiraCore (config enregistrée en local)           │
-   │   ├─ entrées : manettes (evdev) → événements génériques            │
+   │   ├─ entrées : manette, clavier → événements génériques            │
    │   ├─ mappage : événements → actions (profil venant du Core)        │
    │   ├─ pilotes caméras : Panasonic, Sony, Canon…  ──────────────► caméras PTZ
    │   └─ pilote ptzview en HTTP local                                  │
@@ -49,15 +49,22 @@
 ### agent OsmiraCam (Python)
 - **Connecteur Core** : récupère la configuration complète (versionnée), l'enregistre
   en local, écoute le flux SSE, envoie son état (signal de vie).
-- **Entrées** : lit les manettes via `evdev`, reconnues par identifiant USB
-  (fabricant/modèle) ; produit des événements génériques (axe, bouton).
-- **Mappage** : profil défini dans OsmiraCore (zone morte, courbe, inversion,
-  affectation des boutons) → actions (vitesse pan/tilt/zoom, focus, presets,
-  choix de caméra…).
-- **Pilotes caméras** : interface commune, une implémentation par marque. Gère
-  le protocole, les vitesses, l'intervalle minimal entre commandes, la reconnexion.
-- **Sécurité « homme mort »** : stop envoyé à la caméra si la manette disparaît,
-  si l'agent s'arrête, ou en l'absence d'entrée récente.
+- **Pilotage** (détail : `pilotage.md`, ADR 0015), quatre couches :
+  - **entrées** : un module par famille de périphériques (`evdev` : manettes et
+    claviers, reconnus par identifiant USB ; plus tard MIDI, pupitre) →
+    événements génériques (axe, bouton, périphérique perdu) ;
+  - **mappage** : profil d'entrée défini dans OsmiraCore (zone morte, courbe,
+    inversion, affectation des boutons) → actions génériques (vitesse
+    pan/tilt/zoom, focus, presets, choix de caméra…) ;
+  - **contrôleur** : caméra pilotée, fusion des entrées, sécurité « homme
+    mort » (stop si le périphérique disparaît, si la caméra pilotée change, si
+    l'agent s'arrête ou redémarre) ;
+  - **pilotes caméras** : interface commune, une implémentation par marque,
+    choisie par `control.driver`. Une base commune gère l'intervalle minimal
+    entre commandes (seule la dernière valeur part), le stop prioritaire et la
+    reconnexion.
+  - L'agent annonce son **catalogue** (pilotes, types d'entrée) dans son signal
+    de vie ; le Core s'en sert pour le menu des pilotes.
 - Pilote `ptzview` (bascule, tally, UMD).
 
 ### OsmiraCore (Python, FastAPI)
@@ -67,7 +74,8 @@
     cadence), bloc **contrôle** (pilote, adresse, port, identifiants, options).
   - **Poste** : un Pi OsmiraCam, identifiant fixe, site, capacités (nombre de
     décodages possibles).
-  - **Profil de manette** : type de manette + mappage.
+  - **Profil d'entrée** : type de périphérique (manette, clavier…) + mappage.
+  - **Catalogue** : pilotes et types d'entrée annoncés par chaque poste.
   - **Droits** : par poste et par caméra : voir, décoder, piloter.
   - **État** : tally et UMD par caméra.
 - Calcule pour chaque poste sa configuration (adresses média et contrôle selon
