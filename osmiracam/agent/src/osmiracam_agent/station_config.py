@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from osmiracam_agent.control.drivers.base import ControlParams
+
 log = logging.getLogger(__name__)
 
 
@@ -19,6 +21,8 @@ class Camera:
     view: bool
     srt_url: str
     latency_ms: int
+    # How to drive it: only for cameras with the "control" right (None otherwise).
+    control: ControlParams | None = None
 
 
 @dataclass(frozen=True)
@@ -27,6 +31,10 @@ class StationConfig:
     station_id: str
     outputs: int
     cameras: list[Camera]  # sorted by position, as sent by the Core
+    # Gamepad: the output whose camera it drives, and the profile from the
+    # Core (None: the built-in one). Older configurations have neither.
+    input_output: int = 1
+    input_profile: dict[str, Any] | None = None
 
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> "StationConfig":
@@ -38,15 +46,32 @@ class StationConfig:
                 view=c["rights"]["view"],
                 srt_url=c["media"]["srt_url"],
                 latency_ms=c["media"]["latency_ms"],
+                control=_control(c.get("control")),
             )
             for c in data["cameras"]
         ]
+        gamepad = data.get("input") or {}
         return cls(
             version=data["version"],
             station_id=data["station"]["id"],
             outputs=data["station"].get("outputs", 1),
             cameras=sorted(cameras, key=lambda c: c.position),
+            input_output=int(gamepad.get("output", 1)),
+            input_profile=gamepad.get("profile"),
         )
+
+
+def _control(block: dict[str, Any] | None) -> ControlParams | None:
+    if not block:
+        return None
+    return ControlParams(
+        driver=block["driver"],
+        host=block.get("host"),
+        port=block.get("port"),
+        username=block.get("username"),
+        password=block.get("password"),
+        options=dict(block.get("options") or {}),
+    )
 
 
 class ConfigStore:

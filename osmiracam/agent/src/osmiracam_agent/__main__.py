@@ -11,6 +11,7 @@ import httpx2
 from osmiracam_agent import __version__
 from osmiracam_agent.agent import Agent
 from osmiracam_agent.core_client import CoreClient
+from osmiracam_agent.pilot import Pilot
 from osmiracam_agent.ptzview_client import PtzviewClient
 from osmiracam_agent.settings import Settings, load_settings
 from osmiracam_agent.station_config import ConfigStore, SelectionStore
@@ -43,6 +44,11 @@ async def run(settings: Settings) -> None:
             supervisor,
             PtzviewClient(local),
             SelectionStore(settings.state_dir),
+            pilot=(
+                Pilot(allow_store=settings.control.allow_preset_store)
+                if settings.control.enabled
+                else None
+            ),
         )
         await agent.run(stop)
 
@@ -60,10 +66,15 @@ def main() -> None:
     logging.getLogger("httpx2").setLevel(logging.WARNING)
     settings = load_settings(args.config)
     logging.getLogger(__name__).info(
-        "osmiracam-agent %s, station %s, Core %s",
+        "osmiracam-agent %s, station %s, Core %s, camera control %s",
         __version__,
         settings.station_id,
         settings.core_url,
+        (
+            ("on" if settings.control.allow_preset_store else "on, preset store disabled")
+            if settings.control.enabled
+            else "off"
+        ),
     )
     asyncio.run(run(settings))
 

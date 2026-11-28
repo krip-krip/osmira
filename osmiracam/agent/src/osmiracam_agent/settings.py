@@ -30,6 +30,16 @@ class PtzviewSettings:
 
 
 @dataclass(frozen=True)
+class ControlSettings:
+    """[control]: camera control with a gamepad (ADR 0015, 0016)."""
+
+    enabled: bool = True
+    # A long press on a preset button stores the preset (overwrites the
+    # camera's). Set to false for tests on cameras whose presets must stay.
+    allow_preset_store: bool = True
+
+
+@dataclass(frozen=True)
 class Settings:
     core_url: str
     station_id: str
@@ -44,6 +54,7 @@ class Settings:
     status_interval_s: float = 5.0
     # Sign SRT connections with station=<id> in the MediaMTX streamid (ADR 0010).
     tag_srt_streamid: bool = True
+    control: ControlSettings = field(default_factory=ControlSettings)
 
 
 def load_settings(path: Path) -> Settings:
@@ -85,4 +96,8 @@ def load_settings(path: Path) -> Settings:
         events_retry_s=float(data.get("events_retry_s", 2.0)),
         status_interval_s=float(data.get("status_interval_s", 5.0)),
         tag_srt_streamid=bool(data.get("tag_srt_streamid", True)),
+        control=ControlSettings(
+            enabled=bool(data.get("control", {}).get("enabled", True)),
+            allow_preset_store=bool(data.get("control", {}).get("allow_preset_store", True)),
+        ),
     )

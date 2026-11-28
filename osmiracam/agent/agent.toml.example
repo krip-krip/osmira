@@ -17,6 +17,14 @@ status_interval_s = 5
 # OsmiraCore can attribute SRT statistics to this station (ADR 0010).
 tag_srt_streamid = true
 
+[control]
+# Drive the camera shown on the output chosen in the Core with a gamepad
+# (profile and followed output: Stations page of the Core).
+enabled = true
+# A long press on a preset button stores the preset: it OVERWRITES the
+# camera's preset. Set to false on cameras whose presets must not change.
+allow_preset_store = true
+
 [ptzview]
 binary = "../player/ptzview"
 conf_path = "state/ptzview.conf"

@@ -16,6 +16,10 @@ class CoreUnavailable(Exception):
     """The Core could not be reached or gave an unusable answer."""
 
 
+class CoreRefused(Exception):
+    """The Core answered, but refused the request (e.g. a camera not viewable)."""
+
+
 @dataclass(frozen=True)
 class CoreEvent:
     name: str  # "state" | "select" | "config_changed"
@@ -61,6 +65,24 @@ class CoreClient:
             raise CoreUnavailable(
                 f"Core refused the status ({response.status_code}): {response.text[:200]}"
             )
+
+    async def put_selection(self, output: int, camera_id: str) -> None:
+        """Tell the Core which camera this station shows on an output (a
+        switch made on the station, with the gamepad: ADR 0016 §7)."""
+        try:
+            response = await self._http.put(
+                f"/api/stations/{self._station_id}/outputs/{output}/selection",
+                json={"camera_id": camera_id},
+            )
+        except httpx2.HTTPError as exc:
+            raise CoreUnavailable(f"cannot reach the Core: {exc!r}") from exc
+        if 400 <= response.status_code < 500:
+            raise CoreRefused(
+                f"Core refused output {output} = {camera_id} "
+                f"({response.status_code}): {response.text[:200]}"
+            )
+        if response.status_code >= 300:
+            raise CoreUnavailable(f"Core answered {response.status_code}: {response.text[:200]}")
 
     async def events(self) -> AsyncIterator[CoreEvent]:
         """Server-Sent Events of this station, until the connection ends.

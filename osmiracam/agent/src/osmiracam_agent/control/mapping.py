@@ -113,6 +113,13 @@ class Rumble:
     preset_store: bool = False
     preset_recall: bool = False
 
+    def wanted(self, pulse: base.Pulse) -> bool:
+        return {
+            base.Pulse.ERROR: self.camera_error,
+            base.Pulse.STORED: self.preset_store,
+            base.Pulse.CONFIRM: self.preset_recall,
+        }[pulse]
+
 
 @dataclass(frozen=True)
 class SpeedButton:
@@ -297,6 +304,7 @@ def _button_map(spec: object, where: str) -> ButtonMap:
 @dataclass
 class _Device:
     profile: Profile
+    info: base.DeviceInfo
     contributions: dict[str, tuple[Axis, float]] = field(default_factory=dict)  # code -> speed
     sent: dict[Axis, float] = field(default_factory=dict)  # last speed emitted per axis
     held: dict[str, asyncio.Task[None] | None] = field(default_factory=dict)  # preset buttons
@@ -324,6 +332,11 @@ class Mapper:
         self._device_lost = device_lost
         self.allow_store = allow_store
         self._devices: dict[str, _Device] = {}
+
+    @property
+    def sources(self) -> list[str]:
+        """Connected devices that have a profile."""
+        return list(self._devices)
 
     def profile(self, source: str) -> Profile | None:
         """Profile of a connected device (None: unknown or ignored)."""
@@ -362,7 +375,17 @@ class Mapper:
             log.warning("%s (%s): no profile, device ignored", info.name, info.usb_id)
             return
         log.info("%s (%s): profile %s", info.name, info.usb_id, profile.id)
-        self._devices[source] = _Device(profile)
+        self._devices[source] = _Device(profile, info)
+
+    async def set_profiles(self, profiles: Sequence[Profile]) -> None:
+        """New profiles (e.g. from the Core). Connected devices whose profile
+        changes are stopped, then start again from a clean state."""
+        self._profiles = profiles
+        for source, device in list(self._devices.items()):
+            input_name = source.split(":", 1)[0]
+            if match_profile(profiles, input_name, device.info.usb_id) != device.profile:
+                await self._lost(source)  # stops what it was moving
+                await self._added(source, device.info)
 
     async def _lost(self, source: str) -> None:
         device = self._devices.pop(source, None)
