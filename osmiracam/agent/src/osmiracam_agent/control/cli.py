@@ -31,6 +31,7 @@ from osmiracam_agent.control import controllers, drivers, inputs, profiles
 from osmiracam_agent.control.actions import Action, Axis, SelectCamera, Speed
 from osmiracam_agent.control.controller import Controller
 from osmiracam_agent.control.drivers.base import CameraDriver, ControlParams
+from osmiracam_agent.control.feedback import Feedback
 from osmiracam_agent.control.mapping import Mapper, Profile, ProfileError
 
 STOP_TIMEOUT_S = 3.0
@@ -93,6 +94,9 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help="a long press on a preset button stores it (overwrites the camera's preset)",
     )
+    drive.add_argument(
+        "--no-feedback", action="store_true", help="leave the light bar and the rumble alone"
+    )
     return p
 
 
@@ -121,7 +125,7 @@ async def run(args: argparse.Namespace) -> int:
         options=dict(args.option),
     )
     if args.command == "drive":
-        return await drive(params, args.profile, args.allow_store)
+        return await drive(params, args.profile, args.allow_store, feedback=not args.no_feedback)
     try:
         driver = drivers.create(params)
     except (drivers.UnknownDriver, ValueError) as exc:
@@ -196,9 +200,12 @@ async def drive(
     profile_path: Path | None,
     allow_store: bool,
     input_module: inputs.base.InputModule | None = None,
+    feedback: bool = True,
 ) -> int:
     """Gamepad → mapping → controller → camera, until Ctrl+C. The camera is
-    stopped at start (a previous run may have crashed) and on the way out."""
+    stopped at start (a previous run may have crashed) and on the way out.
+    Feedback: light bar (blue = ready, blinking orange = camera in error) and
+    rumble (preset recalled or stored, camera error)."""
     try:
         loaded = load_profiles(profile_path)
     except (OSError, ValueError) as exc:  # ProfileError and bad JSON are ValueErrors
@@ -217,20 +224,33 @@ async def drive(
         print("presets: short press = recall; storing is disabled (--allow-store to enable)")
     print(f"profiles: {', '.join(p.id for p in loaded)}; waiting for gamepads (Ctrl+C to quit)")
 
+    module = input_module if input_module is not None else _evdev()
+    operator = Feedback(controller, module) if feedback else None
+
     async def emit(source: str, action: Action) -> None:
         print(f"  {describe(action)}")
         await controller.handle(source, action)
+        if operator is not None:
+            await operator.on_action(source, action)
 
     async def lost(source: str) -> None:
         print(f"- {source} lost: stop")
         await controller.device_lost(source)
 
     mapper = Mapper(loaded, emit, lost, allow_store=allow_store)
-    module = input_module if input_module is not None else _evdev()
+
+    async def on_event(event: inputs.base.InputEvent) -> None:
+        if operator is not None:
+            await operator.on_event(event)
+        await mapper.handle(event)
+
+    refresher = asyncio.create_task(operator.run()) if operator is not None else None
     try:
         await controller.start()
-        await module.run(mapper.handle)
+        await module.run(on_event)
     finally:
+        if refresher is not None:
+            refresher.cancel()
         await controller.close()  # stop confirmed (or logged), then close
     return 0
 

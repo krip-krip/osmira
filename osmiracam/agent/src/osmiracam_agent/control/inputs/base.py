@@ -3,11 +3,16 @@
 An input module finds its devices and turns what they send into these
 events. Codes are evdev-style names ("ABS_X", "BTN_SOUTH") whatever the
 module, so that profiles never depend on how a device is read.
+
+Feedback to the operator goes the other way: a state to show (Indicator, the
+light bar of a DualShock 4) and short signals (Pulse, a rumble). A module
+that cannot show them ignores them.
 """
 
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import ClassVar, Literal
 
 Kind = Literal["gamepad", "keyboard", "other"]
@@ -57,6 +62,24 @@ InputEvent = DeviceAdded | Axis | Button | DeviceLost
 Emit = Callable[[InputEvent], Awaitable[None]]
 
 
+class Indicator(StrEnum):
+    """State shown on the device (light bar)."""
+
+    READY = "ready"  # controlling a camera that answers
+    WARNING = "warning"  # no camera to control, or it does not answer
+    PGM = "pgm"  # controlled camera on air (tally, later)
+    PVW = "pvw"  # controlled camera in preview (tally, later)
+    OFF = "off"
+
+
+class Pulse(StrEnum):
+    """Short signal felt by the operator (rumble)."""
+
+    CONFIRM = "confirm"  # preset recalled
+    STORED = "stored"  # preset stored
+    ERROR = "error"  # the camera refused or missed a command
+
+
 class InputModule(ABC):
     name: ClassVar[str]  # "evdev"...
     label: ClassVar[str]
@@ -66,3 +89,9 @@ class InputModule(ABC):
         """Find devices and emit their events until cancelled. A device is
         always announced (DeviceAdded) before its events, and DeviceLost is
         emitted when it goes away."""
+
+    def set_indicator(self, source: str, indicator: Indicator) -> None:  # noqa: B027
+        """Show a state on the device; ignored by modules that cannot."""
+
+    def pulse(self, source: str, pulse: Pulse) -> None:  # noqa: B027
+        """Give a short signal on the device; ignored by modules that cannot."""

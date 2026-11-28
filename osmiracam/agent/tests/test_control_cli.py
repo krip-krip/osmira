@@ -9,7 +9,15 @@ import pytest
 from osmiracam_agent.control import cli, drivers
 from osmiracam_agent.control.drivers.base import ControlParams
 from osmiracam_agent.control.drivers.fake import FakeCamera
-from osmiracam_agent.control.inputs.base import Axis, Button, DeviceAdded, DeviceInfo, DeviceLost
+from osmiracam_agent.control.inputs.base import (
+    Axis,
+    Button,
+    DeviceAdded,
+    DeviceInfo,
+    DeviceLost,
+    Indicator,
+    Pulse,
+)
 from osmiracam_agent.control.inputs.fake import FakeInput
 
 
@@ -74,18 +82,21 @@ PAD = "evdev:054c:05c4:90:fb:a6:b8:c3:00"
 DS4 = DeviceInfo("Wireless Controller", 0x054C, 0x05C4, "gamepad")
 
 
-async def run_drive(*events, later=(), allow_store=False, profile=None, wait=0.15):
+async def run_drive(*events, later=(), allow_store=False, profile=None, wait=0.15, feedback=True):
     """drive() with a fake input sending `events` (then `later` after 50 ms),
     stopped like Ctrl+C."""
     pad = FakeInput()
     pad.send(DeviceAdded(PAD, DS4), *events)
     asyncio.get_running_loop().call_later(0.05, pad.send, *later)
     params = ControlParams(driver="fake", options={})
-    task = asyncio.create_task(cli.drive(params, profile, allow_store, input_module=pad))
+    task = asyncio.create_task(
+        cli.drive(params, profile, allow_store, input_module=pad, feedback=feedback)
+    )
     await asyncio.sleep(wait)
     task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await task
+    return pad
 
 
 @pytest.mark.anyio
@@ -136,3 +147,21 @@ def test_profile_prints_an_editable_builtin_profile(capsys, tmp_path):
 
     [loaded] = cli.load_profiles(printed)
     assert loaded.id == "ds4-default"
+
+
+@pytest.mark.anyio
+async def test_drive_feedback(created):
+    pad = await run_drive(Button(PAD, "BTN_EAST", True), Button(PAD, "BTN_EAST", False))
+
+    assert pad.indicators[0] == (PAD, Indicator.READY)
+    assert pad.pulses == [(PAD, Pulse.CONFIRM)]  # preset 2 recalled
+    assert created[0].commands("preset_recall") == [(2,)]
+
+
+@pytest.mark.anyio
+async def test_drive_without_feedback(created):
+    pad = await run_drive(
+        Button(PAD, "BTN_EAST", True), Button(PAD, "BTN_EAST", False), feedback=False
+    )
+
+    assert pad.indicators == [] and pad.pulses == []
