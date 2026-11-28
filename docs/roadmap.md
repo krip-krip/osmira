@@ -79,8 +79,11 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
   sortie suivie par poste, bloc `control` dans la config des postes,
   catalogue remonté et menu des pilotes.
 - [ ] Agent : branchement dans l'agent ; bascule à la manette remontée au Core.
-- [ ] Banc : essai Pi + AW-UE150, mesures (latence de commande, arrêt sur
-  coupure) dans `mesures/`.
+- [x] Premier essai d'une AW-UE150 depuis le PC (`osmiracam-ptz`) : sens des
+  axes, latence d'une commande 24–53 ms, stop sur Ctrl+C
+  (`mesures/2026-11-28-ue150-pilotage.md`).
+- [ ] Banc : essai Pi + AW-UE150 + manette, mesures (latence de commande, arrêt
+  sur coupure) dans `mesures/`.
 
 ## Ensuite
 - [ ] Pilotes Sony FR7, Canon.
@@ -104,5 +107,5 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - Comportement de chaque marque de caméra si elle ne reçoit plus de commandes.
 - Codes evdev réels de la DualShock 4 (`osmiracam-ptz monitor`).
 - Panasonic AW-UE150 : type d'authentification quand « User auth » est activé
-  (Digest ou Basic) ; latence d'une commande (`osmiracam-ptz -v`).
+  (Digest ou Basic) ; « User auth » est désactivé sur la caméra de test.
 - Nom définitif du moteur vidéo (`ptzview` aujourd'hui).
