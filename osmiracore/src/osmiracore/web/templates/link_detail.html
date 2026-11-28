@@ -29,7 +29,11 @@
   {% if x.packets is not none %}
   <div class="card {{ 'warn' if x.loss_percent and x.loss_percent > 1 }}"><span>Loss{{ side }}</span><strong>{{ x.loss_percent|num(2) }} %</strong><small>{{ x.packets_lost|num }} of {{ x.packets|num }} packets</small></div>
   <div class="card"><span>Retransmitted{{ side }}</span><strong>{{ x.packets_retrans|num }}</strong><small>packets</small></div>
-  <div class="card {{ 'bad' if x.packets_dropped }}"><span>Dropped{{ side }}</span><strong>{{ x.packets_dropped|num }}</strong><small>too late to be played</small></div>
+  {% if x.kind == "camera_server" %}
+  <div class="card {{ 'bad' if x.packets_dropped }}" title="MediaMTX does not report a packet that never arrives: see the station side for the damage"><span>Too late</span><strong>{{ x.packets_dropped|num }}</strong><small>received after play time (minimum)</small></div>
+  {% else %}
+  <div class="card {{ 'bad' if x.packets_dropped }}"><span>Dropped{{ side }}</span><strong>{{ x.packets_dropped|num }}</strong><small>too late to be sent</small></div>
+  {% endif %}
   <div class="card"><span>RTT{{ side }}</span><strong>{{ x.rtt_avg_ms|num }} ms</strong><small>max {{ x.rtt_max_ms|num }} ms</small></div>
   {% endif %}
   {% if x.station_packets is not none %}

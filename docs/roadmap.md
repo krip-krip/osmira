@@ -108,7 +108,10 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - Origine des pertes SRT toutes les 12 s (VPN, relais `.252`, PC, MediaMTX ?).
   Premier relevé (2026-11-27) : 0 % caméras → MediaMTX, 7–8,5 % MediaMTX → Pi
   (via `.252`), rattrapées par les retransmissions (voir `mesures/`).
-- Latence SRT définitive : 20 ou 40 ms ?
+- Latence SRT définitive : 20 ou 40 ms ? À 20 ms, beaucoup de retransmissions
+  MediaMTX → Pi arrivent après l'heure de lecture (`belated` : 20 000–32 000
+  par entrée en 18 min environ) et quelques dizaines de paquets sont jetés
+  (`mesures/2026-11-28-srt-dropped-doublons.md`).
 - Débit réel des caméras (~16 Mb/s mesurés vs 12,8 visés).
 - Nombre de flux réels par Pi 4 : 6 mires 1080p ~43 i/s tiennent 25 s (CMA libre
   85 Mo), à confirmer en endurance à 50 i/s (voir `mesures/2026-11-28-nombre-de-cameras.md`).

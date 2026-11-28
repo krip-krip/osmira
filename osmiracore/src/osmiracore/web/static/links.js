@@ -56,7 +56,10 @@
       data: (d) => [d.fps, d.decode_errors],
     },
     dropped: {
-      series: both(series("media server dropped", C.d, "y"), series("station dropped", C.d, "y", DASH)),
+      series: both(
+        series(kind === "camera_server" ? "media server: too late" : "media server dropped", C.d, "y"),
+        series("station dropped", C.d, "y", DASH),
+      ),
       axes: [axis("packets")],
       data: (d) => both(d.dropped, d.station_dropped),
     },

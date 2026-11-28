@@ -22,6 +22,7 @@ def srt_stats(**overrides) -> dict:
         "packetsReceivedLoss": 0,
         "packetsReceivedRetrans": 0,
         "packetsReceivedDrop": 0,
+        "packetsReceivedBelated": 0,
         "msReceiveBuf": 20,
         "packetsSent": 0,
         "packetsSendLoss": 0,
@@ -200,6 +201,38 @@ def test_one_collection_stores_every_link(setup):
     assert tagged.mbps == 16.9 and tagged.packets == 2000 and tagged.rtt_ms == 6.5
     assert rows[("station", "cam1", "r2")].station_id is None  # untagged reader
     assert rows[("camera", "cam2", "p1")].camera_id == "cam2"  # camera publishing
+
+
+def test_camera_link_dropped_is_belated_not_duplicates(setup, mediamtx):
+    """MediaMTX's packetsReceivedDrop counts every received packet it ignores,
+    mostly duplicates of a retransmission: not picture damage. Seen on the
+    bench (2026-11-28): drop == received - unique, belated == 0."""
+    client, collector = setup
+    mediamtx.source = srt_stats(
+        packetsReceived=1000,
+        packetsReceivedUnique=995,
+        packetsReceivedLoss=12,
+        packetsReceivedRetrans=17,
+        packetsReceivedDrop=5,  # 5 duplicates
+        packetsReceivedBelated=0,
+    )
+    collect(client, collector, now=1000.0)
+    source = next(r for r in samples(client) if r.link == "camera" and r.path == "cam1")
+    assert source.packets_dropped == 0
+
+    # Two arrived after their play time: missing when played, picture damage.
+    mediamtx.source = {**mediamtx.source, "packetsReceivedDrop": 7, "packetsReceivedBelated": 2}
+    collect(client, collector, now=1005.0)
+    last = [r for r in samples(client) if r.link == "camera" and r.path == "cam1"][-1]
+    assert last.packets_dropped == 2
+
+
+def test_station_link_dropped_stays_the_sender_drop(setup, mediamtx):
+    client, collector = setup
+    mediamtx.reader = {**mediamtx.reader, "packetsSendDrop": 3, "packetsReceivedBelated": 9}
+    collect(client, collector, now=1000.0)
+    tagged = next(r for r in samples(client) if r.link == "station" and r.connection_id == "r1")
+    assert tagged.packets_dropped == 3
 
 
 def test_server_state_and_camera_source(setup):

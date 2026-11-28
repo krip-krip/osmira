@@ -381,7 +381,12 @@ def _sample(
         packets=_int(s.get("packetsReceived" if receiving else "packetsSent")),
         packets_lost=_int(s.get("packetsReceivedLoss" if receiving else "packetsSendLoss")),
         packets_retrans=_int(s.get("packetsReceivedRetrans" if receiving else "packetsRetrans")),
-        packets_dropped=_int(s.get("packetsReceivedDrop" if receiving else "packetsSendDrop")),
+        # Receiver side, not packetsReceivedDrop: MediaMTX's SRT library counts
+        # there every packet received but ignored, mostly duplicates of a
+        # retransmission (docs/mesures/2026-11-28-srt-dropped-doublons.md).
+        # Belated = arrived after its play time: missing at play time. A packet
+        # that never arrives is not reported by MediaMTX (minimum of the damage).
+        packets_dropped=_int(s.get("packetsReceivedBelated" if receiving else "packetsSendDrop")),
         buffer_ms=_num(s.get("msReceiveBuf" if receiving else "msSendBuf")),
     )
 

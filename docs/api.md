@@ -304,6 +304,13 @@ curl -N localhost:8000/api/stations/panelTest/events
 | `interval_s`, `loss_percent`, `retrans_per_s`, `dropped` | sur le dernier intervalle (≈ 5 s) |
 | `packets`, `packets_lost`, `packets_retrans`, `packets_dropped` | cumulés depuis le début de la connexion |
 
+`dropped` / `packets_dropped` : paquets trop tard pour être lus. Liaison
+`camera` : `packetsReceivedBelated` de MediaMTX (reçus après leur heure de
+lecture), un **minimum** : MediaMTX ne compte pas un paquet jamais arrivé, et
+son `packetsReceivedDrop` compte surtout des doublons (voir
+`mesures/2026-11-28-srt-dropped-doublons.md`). Liaison `station` :
+`packetsSendDrop` (abandonnés par l'émetteur).
+
 - `GET /api/srt/samples?since=<ISO>&until=&camera_id=&station_id=&link=&limit=` :
   relevés bruts (compteurs cumulés), du plus ancien au plus récent.
 - Les caméras ajoutent `source` : le flux tel que MediaMTX le voit (`server_id`,
