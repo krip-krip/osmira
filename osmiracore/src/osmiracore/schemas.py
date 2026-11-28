@@ -219,6 +219,10 @@ class MatrixDestination(StrictModel):
     allowed: list[str]
     # The station reported its status recently.
     online: bool = False
+    # What the station reports for this output (None: unknown, e.g. offline).
+    connected: bool | None = None
+    screen: str | None = None
+    shown: str | None = None
 
 
 class Matrix(StrictModel):
@@ -262,10 +266,22 @@ class PlayerCamera(LenientModel):
     srt: PlayerSrt | None = None  # None: not connected, or an older player
 
 
+class PlayerOutput(LenientModel):
+    """One video output of the station, as its player reports it."""
+
+    output: int
+    connected: bool | None = None  # a screen was found when the player started
+    screen: str | None = None  # "HDMI-A-1 1920x1080@50", None without a screen
+    selected_camera: str | None = None  # chosen by the Core, as the station knows it
+    shown_camera: str | None = None  # actually on this output
+
+
 class PlayerStatus(LenientModel):
     running: bool = False
-    shown_camera: str | None = None
+    shown_camera: str | None = None  # output 1
     cameras: list[PlayerCamera] = Field(default_factory=list)
+    # Empty: older agent (only shown_camera, for output 1).
+    outputs: list[PlayerOutput] = Field(default_factory=list)
 
 
 class StationStatusIn(LenientModel):

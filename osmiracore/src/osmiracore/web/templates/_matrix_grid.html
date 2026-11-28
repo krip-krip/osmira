@@ -18,6 +18,14 @@
               <span class="station-id"><span class="dot {{ 'online' if dest.online else 'offline' }}"
                     title="{{ 'online' if dest.online else 'offline' }}"></span>{{ dest.station_id }}</span>
               <span class="output">out {{ dest.output }}</span>
+              {% if dest.online and dest.connected is false %}
+                <span class="screen warn" title="no screen found when the player started; the choice is kept">no screen</span>
+              {% elif dest.online and dest.screen %}
+                <span class="screen sub" title="screen of this output">▣ {{ dest.screen }}</span>
+              {% endif %}
+              {% if dest.online and dest.connected is not false and dest.shown and dest.selected and dest.shown != dest.selected %}
+                <span class="screen warn" title="camera actually on this output">showing {{ dest.shown }}</span>
+              {% endif %}
               <span class="station-label">{{ dest.station_label }}</span>
             </th>
           {% endfor %}

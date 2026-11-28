@@ -4,7 +4,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from osmiracore.models import Camera, Right, Selection, Station
-from osmiracore.schemas import Matrix, MatrixDestination, MatrixSource, OutputSelection
+from osmiracore.schemas import (
+    Matrix,
+    MatrixDestination,
+    MatrixSource,
+    OutputSelection,
+    PlayerOutput,
+)
 from osmiracore.services import cameras, stations
 from osmiracore.services.errors import ConflictError, NotFoundError
 
@@ -37,8 +43,13 @@ def output_selections(session: Session, station: Station) -> list[OutputSelectio
     ]
 
 
-def build_matrix(session: Session, online: set[str] | None = None) -> Matrix:
-    """`online`: ids of the stations currently online (see services.status)."""
+def build_matrix(
+    session: Session,
+    online: set[str] | None = None,
+    outputs: dict[tuple[str, int], PlayerOutput] | None = None,
+) -> Matrix:
+    """`online`: ids of the stations currently online; `outputs`: what they
+    report for each output (see services.status.output_states)."""
     sources = [
         MatrixSource(camera_id=c.id, label=c.label)
         for c in session.scalars(select(Camera).order_by(Camera.id))
@@ -54,6 +65,7 @@ def build_matrix(session: Session, online: set[str] | None = None) -> Matrix:
             )
         )
         for selection in output_selections(session, station):
+            state = (outputs or {}).get((station.id, selection.output))
             destinations.append(
                 MatrixDestination(
                     station_id=station.id,
@@ -62,6 +74,9 @@ def build_matrix(session: Session, online: set[str] | None = None) -> Matrix:
                     selected=selection.camera_id,
                     allowed=allowed,
                     online=station.id in (online or set()),
+                    connected=state.connected if state else None,
+                    screen=state.screen if state else None,
+                    shown=state.shown_camera if state else None,
                 )
             )
     return Matrix(sources=sources, destinations=destinations)

@@ -8,7 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from osmiracore.models import Camera, Station, StationMetric, StationSample, StationStatus
-from osmiracore.schemas import PlayerSrt, ReceivedMedia, StationStatusIn, StationStatusOut
+from osmiracore.schemas import (
+    PlayerOutput,
+    PlayerSrt,
+    ReceivedMedia,
+    StationStatusIn,
+    StationStatusOut,
+)
 from osmiracore.services import config, stations
 
 
@@ -139,6 +145,27 @@ def online_station_ids(session: Session, timeout_s: float, now: float | None = N
     now = time.time() if now is None else now
     rows = session.execute(select(StationStatus.station_id, StationStatus.received_at)).all()
     return {station_id for station_id, at in rows if now - at <= timeout_s}
+
+
+def output_states(
+    session: Session, timeout_s: float, now: float | None = None
+) -> dict[tuple[str, int], PlayerOutput]:
+    """(station id, output) -> what an online station reports for that output.
+
+    An older agent only gives the camera on output 1 (player.shown_camera).
+    """
+    now = time.time() if now is None else now
+    found: dict[tuple[str, int], PlayerOutput] = {}
+    for row in session.scalars(select(StationStatus)):
+        if now - row.received_at > timeout_s:
+            continue
+        player = StationStatusIn.model_validate(row.payload).player
+        if not player.running:
+            continue
+        outputs = player.outputs or [PlayerOutput(output=1, shown_camera=player.shown_camera)]
+        for out in outputs:
+            found[(row.station_id, out.output)] = out
+    return found
 
 
 def received_media(

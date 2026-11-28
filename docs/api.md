@@ -185,7 +185,11 @@ curl -N localhost:8000/api/stations/panelTest/events
                  "last_error": "",
                  "srt": {"rtt_ms": 4.8, "recv_mbps": 12.2, "bandwidth_mbps": 600.0,
                          "latency_ms": 20, "buffer_ms": 1, "packets": 69041,
-                         "lost": 5218, "retrans": 5972, "dropped": 173, "belated": 1495}}]
+                         "lost": 5218, "retrans": 5972, "dropped": 173, "belated": 1495}}],
+    "outputs": [{"output": 1, "connected": true, "screen": "HDMI-A-1 1920x1080@50",
+                 "selected_camera": "cam2", "shown_camera": "cam2"},
+                {"output": 2, "connected": false, "screen": null,
+                 "selected_camera": "cam1", "shown_camera": "cam1"}]
   },
   "hardware": {"model": "Raspberry Pi 4 Model B Rev 1.5", "arch": "aarch64", "ram_mb": 905,
                "os": "Debian GNU/Linux 13 (trixie)", "kernel": "6.12…", "python": "3.13.5"},
@@ -203,7 +207,16 @@ curl -N localhost:8000/api/stations/panelTest/events
   `OSMIRACORE_ONLINE_TIMEOUT_S`, 15 s par défaut), `last_seen` (UTC),
   `seconds_since`, `config_up_to_date` (la version appliquée par le poste
   est-elle la version actuelle ?) et le dernier `status` reçu.
-- `GET /api/matrix` : chaque destination porte aussi `online`.
+- `player.outputs` : une entrée par sortie vidéo du poste. `connected` :
+  écran trouvé au démarrage du lecteur ; `screen` : connecteur et mode (`null`
+  sans écran) ; `selected_camera` : caméra choisie par le Core, telle que le
+  poste la connaît ; `shown_camera` : caméra réellement sur cette sortie.
+  Absent avec un agent ancien (seul `shown_camera`, sortie 1).
+- `GET /api/matrix` : chaque destination porte aussi `online`, et pour une
+  station en ligne ce qu'elle dit de cette sortie : `connected`, `screen`,
+  `shown` (`null` si inconnu : hors ligne, agent ancien, lecteur arrêté).
+  L'interface affiche « ▣ écran », « no screen », et « showing … » quand la
+  caméra à l'écran n'est pas celle choisie.
 - L'état contient aussi `metrics` (toutes les 5 s) : `cpu_pct`, `load1`,
   `cpu_mhz`, `temp_c`, `throttled` (drapeaux du Pi : bit 0 sous-tension, 1
   fréquence limitée, 2 bridage, 3 limite thermique ; bits 16–19 : depuis le

@@ -13,6 +13,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.db
+*.db-journal
 
 # Configurations locales et secrets (versionner seulement les *.example)
 *.local.*

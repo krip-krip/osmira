@@ -33,7 +33,14 @@
           {% else %}<span class="warn" title="{{ info.config_version }}">✗ outdated</span>{% endif %}
         </td>
         <td>
-          {% if info and info.player.running %}{{ info.player.shown_camera or "–" }}
+          {% if info and info.player.running and info.player.outputs %}
+            {% for out in info.player.outputs %}
+              <span class="output-state">out {{ out.output }} :
+              {% if out.connected is false %}<span class="warn" title="no screen found when the player started">no screen</span>{% if out.selected_camera %} <span class="sub">({{ out.selected_camera }} kept)</span>{% endif %}
+              {% else %}{{ out.shown_camera or "–" }}{% if out.screen %} <span class="sub">{{ out.screen }}</span>{% endif %}{% endif %}
+              </span>
+            {% endfor %}
+          {% elif info and info.player.running %}{{ info.player.shown_camera or "–" }}
           {% elif info %}<span class="warn">player stopped</span>
           {% else %}–{% endif %}
         </td>
