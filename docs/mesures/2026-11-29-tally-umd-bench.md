@@ -51,8 +51,12 @@ spent on the network between the Pi and the PC. Ping Pi → PC: 4–191 ms
 bench artefact (a production Core is wired or on a VPS), not changed here.
 Once the event reaches the Pi, agent and `ptzview` add only a few ms.
 
+## Checked by eye
+
+The operator, at the Pi's screen, drove the tally and UMD from the Tally
+page: red border when the shown camera is on air (PGM), green on PVW, UMD
+text as typed; all as expected.
+
 ## Not checked
 
-- Seen on the screen by an operator (border colour, UMD text): only read
-  from `ptzview`'s `/status` (nobody next to the Pi's screen this session).
 - Two stations decoding the same camera.
