@@ -19,6 +19,8 @@ monitor on the camera's SDI/HDMI output).
 
 ## Method
 
+Full procedure: `protocol-ptz-to-picture-latency.md`.
+
 For each move the script:
 1. sends `#PTS6550` (pan right, about 0.3 of full speed) or `#PTS3550`
    (back left), and stops with `#PTS5050` after 1 s;
