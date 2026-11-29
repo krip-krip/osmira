@@ -59,6 +59,9 @@ class ControlParams:
     username: str | None = None
     password: str | None = None
     options: dict[str, Any] = field(default_factory=dict)
+    # Declarative driver (ADR 0018): its definition, sent by the Core. None:
+    # a built-in driver of this agent, found by name.
+    definition: dict[str, Any] | None = None
 
 
 # Axis groups sent by one command each: pan and tilt travel together.

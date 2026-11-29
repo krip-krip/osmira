@@ -72,6 +72,7 @@ def _control(block: dict[str, Any] | None) -> ControlParams | None:
         username=block.get("username"),
         password=block.get("password"),
         options=dict(block.get("options") or {}),
+        definition=block.get("definition"),
     )
 
 

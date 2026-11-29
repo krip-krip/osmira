@@ -1,0 +1,36 @@
+{
+  "name": "panasonic_aw_http",
+  "label": "Panasonic AW (HTTP, declarative)",
+  "transport": {
+    "type": "http",
+    "port": 80,
+    "timeout_ms": 1000,
+    "min_interval_ms": 40,
+    "auth": "digest",
+    "keep_alive": false
+  },
+  "values": {
+    "speed": {"type": "scale", "min": 1, "center": 50, "max": 99, "format": "02d"},
+    "preset": {"type": "offset", "first": 1, "count": 100, "offset": -1, "format": "02d"},
+    "onoff": {"type": "bool", "true": "1", "false": "0"}
+  },
+  "commands": {
+    "pan_tilt": {"method": "GET", "path": "/cgi-bin/aw_ptz", "query": {"cmd": "#PTS{pan:speed}{tilt:speed}", "res": "1"}},
+    "zoom": {"method": "GET", "path": "/cgi-bin/aw_ptz", "query": {"cmd": "#Z{speed:speed}", "res": "1"}},
+    "focus": {"method": "GET", "path": "/cgi-bin/aw_ptz", "query": {"cmd": "#F{speed:speed}", "res": "1"}},
+    "preset_recall": {"method": "GET", "path": "/cgi-bin/aw_ptz", "query": {"cmd": "#R{number:preset}", "res": "1"}},
+    "preset_store": {"method": "GET", "path": "/cgi-bin/aw_ptz", "query": {"cmd": "#M{number:preset}", "res": "1"}},
+    "autofocus": {"method": "GET", "path": "/cgi-bin/aw_ptz", "query": {"cmd": "#D1{on:onoff}", "res": "1"}}
+  },
+  "response": {
+    "ok_status": [200],
+    "error": {
+      "match": "^[eE][rR](\\d)",
+      "messages": {
+        "1": "command not supported by the camera",
+        "2": "camera busy or in standby",
+        "3": "value out of range"
+      }
+    }
+  }
+}

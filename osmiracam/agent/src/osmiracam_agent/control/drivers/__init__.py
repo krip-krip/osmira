@@ -38,7 +38,12 @@ def driver_class(name: str) -> type[CameraDriver]:
 
 
 def create(params: ControlParams) -> CameraDriver:
-    """New, not yet started driver for one camera."""
+    """New, not yet started driver for one camera: the declarative engine when
+    the Core sent a definition (ADR 0018), else the built-in driver of that name."""
+    if params.definition is not None:
+        from osmiracam_agent.control.drivers.declarative import DeclarativeDriver
+
+        return DeclarativeDriver(params)
     return driver_class(params.driver)(params)
 
 
@@ -56,5 +61,5 @@ def catalog() -> list[dict[str, Any]]:
 
 
 for _module in pkgutil.iter_modules(__path__):
-    if _module.name != "base":
+    if _module.name not in ("base", "definition", "declarative"):
         importlib.import_module(f"{__name__}.{_module.name}")
