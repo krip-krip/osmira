@@ -10,6 +10,8 @@ DNR, image settings and presets were not touched.
 
 ## Method
 
+Full procedure: `protocol-ptz-to-picture-latency.md`.
+
 Same scripts as the previous note (`tools/ptz_latency_probe.py`, 4
 out-and-back pans per series, then `tools/ptz_latency_xcorr.py`), from the
 PC, on the SRT stream through MediaMTX (`read:cam1`). Each series gives the
