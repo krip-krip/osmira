@@ -5,15 +5,15 @@
   </p>
   {% include "_errors.html" %}
   {% if not rows %}
-    <p class="empty">No camera yet. <a href="/cameras/new">Create one</a>.</p>
+    <p class="empty">No source yet. <a href="/sources/new">Create one</a>.</p>
   {% else %}
   <div class="scroll">
     <table class="list rights">
       <thead>
-        <tr><th>Camera</th><th>Position</th><th>Decode</th><th>View</th><th>Control</th><th></th></tr>
+        <tr><th>Source</th><th>Position</th><th>Decode</th><th>View</th><th>Control</th><th></th></tr>
       </thead>
       <tbody>
-        {% for row in rows %}{% set c = row.camera %}{% set f = row.form %}
+        {% for row in rows %}{% set c = row.source %}{% set f = row.form %}
         <tr class="{{ 'on' if row.exists else 'off' }}{% if saved == c.id %} saved{% endif %}">
           <td><strong>{{ c.label }}</strong> <span class="muted">{{ c.id }}</span></td>
           <td><input name="position" type="number" min="1" value="{{ f.position }}" class="narrow" aria-label="position of {{ c.id }}"></td>

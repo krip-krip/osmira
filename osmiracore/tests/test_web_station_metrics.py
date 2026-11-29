@@ -4,14 +4,14 @@ import time
 
 import pytest
 
-from osmiracore.schemas import PlayerCamera, PlayerStatus, StationStatusIn
+from osmiracore.schemas import PlayerSource, PlayerStatus, StationStatusIn
 from osmiracore.services import status as heartbeat
 
 
 def status(cma: int, temp: float, throttled: int) -> StationStatusIn:
     return StationStatusIn(
         agent_version="0.1.0",
-        player=PlayerStatus(running=True, cameras=[PlayerCamera(camera_id="cam1", fps=50.0)]),
+        player=PlayerStatus(running=True, sources=[PlayerSource(source_id="cam1", fps=50.0)]),
         metrics={
             "cpu_pct": 40.0,
             "temp_c": temp,

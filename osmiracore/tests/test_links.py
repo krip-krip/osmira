@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import pytest
 
 from osmiracore.models import SrtSample, StationSample
-from osmiracore.schemas import PlayerCamera, PlayerStatus, StationStatusIn
+from osmiracore.schemas import PlayerSource, PlayerStatus, StationStatusIn
 from osmiracore.services import links
 from osmiracore.services import status as heartbeat
 
@@ -19,7 +19,7 @@ def srt(ts, link, path, conn, packets, lost, station=None, remote=None, **extra)
         server_id="mtx",
         link=link,
         path=path,
-        camera_id=None,
+        source_id=None,
         station_id=station,
         connection_id=conn,
         remote_addr=remote,
@@ -35,14 +35,14 @@ def srt(ts, link, path, conn, packets, lost, station=None, remote=None, **extra)
 
 
 def status(*cams: tuple[str, float, int, int]) -> StationStatusIn:
-    """cams: (camera_id, fps, connects, decode_errors)."""
+    """cams: (source_id, fps, connects, decode_errors)."""
     return StationStatusIn(
         agent_version="0.1.0",
         player=PlayerStatus(
             running=True,
-            cameras=[
-                PlayerCamera(
-                    camera_id=c,
+            sources=[
+                PlayerSource(
+                    source_id=c,
                     state="streaming",
                     fps=fps,
                     mbps=16.0,
@@ -63,7 +63,7 @@ def setup(client):
     )
     client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
     client.post(
-        "/api/cameras",
+        "/api/sources",
         json={
             "id": "cam1",
             "label": "CAM 1",
@@ -71,7 +71,7 @@ def setup(client):
         },
     )
     client.post(
-        "/api/cameras",
+        "/api/sources",
         json={
             "id": "cam5",
             "label": "CAM 5",
@@ -82,11 +82,11 @@ def setup(client):
     with factory() as session:
         session.add_all(
             [
-                # camera -> server: two connections (the camera reconnected)
-                srt(T0, "camera", "cam1", "A", 1000, 0),
-                srt(T0 + 5, "camera", "cam1", "A", 2000, 10),
-                srt(T0 + 10, "camera", "cam1", "B", 0, 0),
-                srt(T0 + 15, "camera", "cam1", "B", 500, 5),
+                # source -> server: two connections (the source reconnected)
+                srt(T0, "source", "cam1", "A", 1000, 0),
+                srt(T0 + 5, "source", "cam1", "A", 2000, 10),
+                srt(T0 + 10, "source", "cam1", "B", 0, 0),
+                srt(T0 + 15, "source", "cam1", "B", 500, 5),
                 # server -> panelTest (tagged) and an untagged reader
                 srt(T0, "station", "cam1", "r1", 1000, 0, station="panelTest", rtt=4.0),
                 srt(
@@ -126,15 +126,15 @@ def test_one_link_per_pair_of_ends(setup):
     found = summaries(setup)
 
     assert sorted(found) == [
-        "camera_server|mtx|cam1",
-        "camera_station|cam5|panelTest",
         "server_station|mtx|cam1|?10.0.0.9",
         "server_station|mtx|cam1|panelTest",
+        "source_server|mtx|cam1",
+        "source_station|cam5|panelTest",
     ]
 
 
-def test_camera_to_server_adds_up_its_connections(setup):
-    link = summaries(setup)["camera_server|mtx|cam1"]
+def test_source_to_server_adds_up_its_connections(setup):
+    link = summaries(setup)["source_server|mtx|cam1"]
 
     assert link.connections == 2
     assert link.packets == 1000 + 500
@@ -147,7 +147,7 @@ def test_camera_to_server_adds_up_its_connections(setup):
 def test_server_to_station_has_both_sides(setup):
     link = summaries(setup)["server_station|mtx|cam1|panelTest"]
 
-    assert link.camera_id == "cam1"
+    assert link.source_id == "cam1"
     assert (link.packets, link.packets_lost, link.packets_dropped) == (2000, 80, 2)
     assert link.loss_percent == 4.0
     assert (link.rtt_avg_ms, link.rtt_max_ms) == (6.0, 8.0)
@@ -155,9 +155,9 @@ def test_server_to_station_has_both_sides(setup):
 
 
 def test_direct_link_has_station_figures_only(setup):
-    link = summaries(setup)["camera_station|cam5|panelTest"]
+    link = summaries(setup)["source_station|cam5|panelTest"]
 
-    assert link.kind == "camera_station"
+    assert link.kind == "source_station"
     assert link.connections is None and link.loss_percent is None
     assert link.no_picture_s == 5.0  # one 5 s interval at 0 fps
     assert link.reconnects == 1
@@ -169,7 +169,7 @@ def test_active_and_ended_links(setup):
     recent = summaries(setup, now=T0 + 21)  # active means seen in the last 15 s
 
     assert not any(x.active for x in late.values())
-    assert recent["camera_station|cam5|panelTest"].active is True
+    assert recent["source_station|cam5|panelTest"].active is True
     assert recent["server_station|mtx|cam1|?10.0.0.9"].active is False  # last seen at T0+5
 
 
@@ -193,9 +193,9 @@ def test_period_filters_the_samples(setup):
         found = links.list_links(session, since=T0 + 9, until=T0 + 100, now=T0 + 20)
 
     assert {x.id for x in found} == {
-        "camera_server|mtx|cam1",
+        "source_server|mtx|cam1",
         "server_station|mtx|cam1|panelTest",
-        "camera_station|cam5|panelTest",
+        "source_station|cam5|panelTest",
     }
 
 
@@ -212,7 +212,7 @@ def test_api_defaults_to_since_the_core_started(setup):
     recent = setup.get("/api/links").json()
 
     assert len(old) == 4
-    assert [x["id"] for x in recent] == ["camera_station|cam5|panelTest"]
+    assert [x["id"] for x in recent] == ["source_station|cam5|panelTest"]
     assert recent[0]["active"] is True
 
 
@@ -220,7 +220,7 @@ def test_api_series(setup):
     response = setup.get(
         "/api/links/series",
         params={
-            "id": "camera_station|cam5|panelTest",
+            "id": "source_station|cam5|panelTest",
             "since": iso(T0),
             "until": iso(T0 + 10),
             "points": 10,
@@ -240,7 +240,7 @@ def test_samples_are_recorded_with_each_status(client):
     with client.app.state.session_factory() as session:
         rows = session.query(StationSample).order_by(StationSample.id).all()
 
-    assert [(r.camera_id, r.fps, r.temp_c) for r in rows] == [
+    assert [(r.source_id, r.fps, r.temp_c) for r in rows] == [
         (None, None, 52.0),
         ("cam9", 25.0, None),
     ]

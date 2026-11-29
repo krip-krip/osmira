@@ -17,12 +17,12 @@
     ticks: { stroke: C.grid },
   });
   const series = (label, stroke, scale, dash) => ({ label, stroke, width: 1.5, scale, spanGaps: false, dash });
-  // Media server side (solid) and station side (dashed) of a link: a camera ->
-  // server link has only the first, a direct camera -> station link only the
+  // Media server side (solid) and station side (dashed) of a link: a source ->
+  // server link has only the first, a direct source -> station link only the
   // second, a server -> station link both.
   const kind = root.dataset.kind;
-  const server = kind !== "camera_station";
-  const station = kind !== "camera_server";
+  const server = kind !== "source_station";
+  const station = kind !== "source_server";
   const both = (a, b) => [...(server ? [a] : []), ...(station ? [b] : [])];
   const DASH = [5, 4];
 
@@ -44,11 +44,11 @@
       ],
     },
     mbps: {
-      series: root.dataset.kind === "camera_station"
+      series: root.dataset.kind === "source_station"
         ? [series("received Mb/s", C.c, "y")]
         : [series("media server Mb/s", C.a, "y"), series("station Mb/s", C.c, "y")],
       axes: [axis("Mb/s")],
-      data: (d) => (root.dataset.kind === "camera_station" ? [d.station_mbps] : [d.mbps, d.station_mbps]),
+      data: (d) => (root.dataset.kind === "source_station" ? [d.station_mbps] : [d.mbps, d.station_mbps]),
     },
     fps: {
       series: [series("fps", C.c, "y"), series("decode errors", C.d, "e")],
@@ -57,7 +57,7 @@
     },
     dropped: {
       series: both(
-        series(kind === "camera_server" ? "media server: too late" : "media server dropped", C.d, "y"),
+        series(kind === "source_server" ? "media server: too late" : "media server dropped", C.d, "y"),
         series("station dropped", C.d, "y", DASH),
       ),
       axes: [axis("packets")],

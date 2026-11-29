@@ -1,4 +1,4 @@
-"""Pages to manage cameras, stations and station rights."""
+"""Pages to manage sources, stations and station rights."""
 
 from typing import Annotated
 
@@ -9,10 +9,10 @@ from sqlalchemy.orm import Session
 from osmiracore.api.deps import BusDep, CollectorDep, SessionDep, SettingsDep
 from osmiracore.models import Right
 from osmiracore.schemas import DriverInfo
-from osmiracore.services import cameras, catalog, input_profiles, media_servers, stations
+from osmiracore.services import catalog, input_profiles, media_servers, sources, stations
 from osmiracore.services import status as heartbeat
 from osmiracore.services.errors import ConflictError, InvalidError, NotFoundError
-from osmiracore.web.forms import CameraForm, FormError, RightForm, StationForm, preview_camera
+from osmiracore.web.forms import FormError, RightForm, SourceForm, StationForm, preview_source
 from osmiracore.web.templating import TEMPLATES
 
 router = APIRouter(include_in_schema=False)
@@ -29,32 +29,32 @@ def _done(url: str) -> RedirectResponse:
     return RedirectResponse(url, status_code=status.HTTP_303_SEE_OTHER)
 
 
-# --- cameras ------------------------------------------------------------------
+# --- sources ------------------------------------------------------------------
 
 
-@router.get("/cameras")
-def camera_list(
+@router.get("/sources")
+def source_list(
     request: Request, session: SessionDep, settings: SettingsDep, collector: CollectorDep
 ) -> HTMLResponse:
     received = heartbeat.received_media(session, settings.online_timeout_s)
     views = [
-        cameras.to_out(c, received.get(c.id), collector.server_stream(c))
-        for c in cameras.list_cameras(session)
+        sources.to_out(c, received.get(c.id), collector.server_stream(c))
+        for c in sources.list_sources(session)
     ]
     return TEMPLATES.TemplateResponse(
         request,
-        "cameras.html",
+        "sources.html",
         {
-            "active": "cameras",
-            "cameras": views,
+            "active": "sources",
+            "sources": views,
             "drivers": catalog.known_drivers(session),
             "driver_warnings": catalog.driver_warnings(session),
         },
     )
 
 
-@router.get("/cameras/new")
-def camera_new(
+@router.get("/sources/new")
+def source_new(
     request: Request,
     session: SessionDep,
     via: str | None = None,
@@ -64,25 +64,25 @@ def camera_new(
     label: str = "",
 ) -> HTMLResponse:
     """Empty form, or prefilled from a media exposed by a media server."""
-    form = CameraForm(id=id, label=label, media_server_id=media_server_id, path=path)
+    form = SourceForm(id=id, label=label, media_server_id=media_server_id, path=path)
     if via in ("media_server", "direct"):
         form.via = via
-    return _camera_form(request, session, form, is_new=True)
+    return _source_form(request, session, form, is_new=True)
 
 
-@router.post("/cameras/via")
-def camera_via(
-    request: Request, session: SessionDep, form: Annotated[CameraForm, Form()]
+@router.post("/sources/via")
+def source_via(
+    request: Request, session: SessionDep, form: Annotated[SourceForm, Form()]
 ) -> HTMLResponse:
     """The Via block alone, redrawn while the user changes it (htmx)."""
     return TEMPLATES.TemplateResponse(
-        request, "_camera_via.html", {"form": form, **_via_context(session, form)}
+        request, "_source_via.html", {"form": form, **_via_context(session, form)}
     )
 
 
-@router.post("/cameras/driver-options")
-def camera_driver_options(
-    request: Request, session: SessionDep, form: Annotated[CameraForm, Form()]
+@router.post("/sources/driver-options")
+def source_driver_options(
+    request: Request, session: SessionDep, form: Annotated[SourceForm, Form()]
 ) -> HTMLResponse:
     """The driver options alone, redrawn when another driver is chosen (htmx)."""
     return TEMPLATES.TemplateResponse(
@@ -90,85 +90,85 @@ def camera_driver_options(
     )
 
 
-@router.post("/cameras/new")
-def camera_create(
-    request: Request, session: SessionDep, bus: BusDep, form: Annotated[CameraForm, Form()]
+@router.post("/sources/new")
+def source_create(
+    request: Request, session: SessionDep, bus: BusDep, form: Annotated[SourceForm, Form()]
 ) -> Response:
     try:
-        cameras.create_camera(session, form.to_create(_driver(session, form)))
+        sources.create_source(session, form.to_create(_driver(session, form)))
     except FormErrors as exc:
         session.rollback()
-        return _camera_form(request, session, form, is_new=True, errors=_messages(exc))
+        return _source_form(request, session, form, is_new=True, errors=_messages(exc))
     bus.sync(session)
-    return _done("/cameras")
+    return _done("/sources")
 
 
-@router.get("/cameras/{camera_id}")
-def camera_edit(request: Request, session: SessionDep, camera_id: str) -> HTMLResponse:
-    camera = cameras.get_camera(session, camera_id)
-    form = CameraForm.from_camera(camera)
-    return _camera_form(
-        request, session, form, is_new=False, password_set=bool(camera.control_password)
+@router.get("/sources/{source_id}")
+def source_edit(request: Request, session: SessionDep, source_id: str) -> HTMLResponse:
+    source = sources.get_source(session, source_id)
+    form = SourceForm.from_source(source)
+    return _source_form(
+        request, session, form, is_new=False, password_set=bool(source.control_password)
     )
 
 
-@router.post("/cameras/{camera_id}")
-def camera_update(
+@router.post("/sources/{source_id}")
+def source_update(
     request: Request,
     session: SessionDep,
     bus: BusDep,
-    camera_id: str,
-    form: Annotated[CameraForm, Form()],
+    source_id: str,
+    form: Annotated[SourceForm, Form()],
 ) -> Response:
-    form.id = camera_id  # the identifier cannot change
+    form.id = source_id  # the identifier cannot change
     try:
-        cameras.update_camera(session, camera_id, form.to_update(_driver(session, form)))
+        sources.update_source(session, source_id, form.to_update(_driver(session, form)))
     except FormErrors as exc:
         session.rollback()
-        camera = cameras.get_camera(session, camera_id)
-        return _camera_form(
+        source = sources.get_source(session, source_id)
+        return _source_form(
             request,
             session,
             form,
             is_new=False,
-            password_set=bool(camera.control_password),
+            password_set=bool(source.control_password),
             errors=_messages(exc),
         )
     bus.sync(session)
-    return _done("/cameras")
+    return _done("/sources")
 
 
-@router.post("/cameras/{camera_id}/delete")
-def camera_delete(session: SessionDep, bus: BusDep, camera_id: str) -> RedirectResponse:
-    cameras.delete_camera(session, camera_id)
+@router.post("/sources/{source_id}/delete")
+def source_delete(session: SessionDep, bus: BusDep, source_id: str) -> RedirectResponse:
+    sources.delete_source(session, source_id)
     bus.sync(session)
-    return _done("/cameras")
+    return _done("/sources")
 
 
-def _driver(session: Session, form: CameraForm) -> DriverInfo | None:
+def _driver(session: Session, form: SourceForm) -> DriverInfo | None:
     """Description of the chosen driver, None if no station reported it."""
     return catalog.known_drivers(session).get(form.driver.strip())
 
 
-def _control_context(session: Session, form: CameraForm) -> dict[str, object]:
+def _control_context(session: Session, form: SourceForm) -> dict[str, object]:
     drivers = catalog.known_drivers(session)
     return {"drivers": drivers, "driver": drivers.get(form.driver.strip())}
 
 
-def _via_context(session: Session, form: CameraForm) -> dict[str, object]:
+def _via_context(session: Session, form: SourceForm) -> dict[str, object]:
     servers = media_servers.list_servers(session)
     server = next((s for s in servers if s.id == form.media_server_id), None)
     if form.via == "media_server" and server is None and servers:
         server = servers[0]
         form.media_server_id = server.id
-    computed = cameras.computed_url(preview_camera(form, server), server)
+    computed = sources.computed_url(preview_source(form, server), server)
     return {"servers": servers, "server": server, "computed": computed}
 
 
-def _camera_form(
+def _source_form(
     request: Request,
     session: Session,
-    form: CameraForm,
+    form: SourceForm,
     *,
     is_new: bool,
     password_set: bool = False,
@@ -176,9 +176,9 @@ def _camera_form(
 ) -> HTMLResponse:
     return TEMPLATES.TemplateResponse(
         request,
-        "camera_form.html",
+        "source_form.html",
         {
-            "active": "cameras",
+            "active": "sources",
             "form": form,
             "is_new": is_new,
             "password_set": password_set,
@@ -306,18 +306,18 @@ def rights_page(request: Request, session: SessionDep, station_id: str) -> HTMLR
     return _rights(request, session, station_id, "rights.html")
 
 
-@router.post("/stations/{station_id}/rights/{camera_id}")
+@router.post("/stations/{station_id}/rights/{source_id}")
 def rights_save(
     request: Request,
     session: SessionDep,
     bus: BusDep,
     station_id: str,
-    camera_id: str,
+    source_id: str,
     form: Annotated[RightForm, Form()],
 ) -> HTMLResponse:
     """Save one row (htmx): returns the whole table, with a message."""
     try:
-        stations.set_right(session, station_id, camera_id, form.to_right())
+        stations.set_right(session, station_id, source_id, form.to_right())
     except FormErrors as exc:
         session.rollback()
         return _rights(
@@ -325,20 +325,20 @@ def rights_save(
             session,
             station_id,
             "_rights_table.html",
-            errors=[f"{camera_id}: {m}" for m in _messages(exc)],
-            edited={camera_id: form},
+            errors=[f"{source_id}: {m}" for m in _messages(exc)],
+            edited={source_id: form},
         )
     bus.sync(session)
-    return _rights(request, session, station_id, "_rights_table.html", saved=camera_id)
+    return _rights(request, session, station_id, "_rights_table.html", saved=source_id)
 
 
-@router.post("/stations/{station_id}/rights/{camera_id}/delete")
+@router.post("/stations/{station_id}/rights/{source_id}/delete")
 def rights_delete(
-    request: Request, session: SessionDep, bus: BusDep, station_id: str, camera_id: str
+    request: Request, session: SessionDep, bus: BusDep, station_id: str, source_id: str
 ) -> HTMLResponse:
-    stations.delete_right(session, station_id, camera_id)
+    stations.delete_right(session, station_id, source_id)
     bus.sync(session)
-    return _rights(request, session, station_id, "_rights_table.html", saved=camera_id)
+    return _rights(request, session, station_id, "_rights_table.html", saved=source_id)
 
 
 def _rights(
@@ -352,18 +352,18 @@ def _rights(
     edited: dict[str, RightForm] | None = None,
 ) -> HTMLResponse:
     station = stations.get_station(session, station_id)
-    existing: dict[str, Right] = {r.camera_id: r for r in stations.list_rights(session, station_id)}
+    existing: dict[str, Right] = {r.source_id: r for r in stations.list_rights(session, station_id)}
     rows = []
-    for camera in cameras.list_cameras(session):
-        right = existing.get(camera.id)
-        if edited and camera.id in edited:
-            form = edited[camera.id]  # keep what the user typed after a refusal
+    for source in sources.list_sources(session):
+        right = existing.get(source.id)
+        if edited and source.id in edited:
+            form = edited[source.id]  # keep what the user typed after a refusal
         elif right is not None:
             form = RightForm.from_right(right)
         else:
             form = RightForm()
-        rows.append({"camera": camera, "form": form, "exists": right is not None})
-    rows.sort(key=lambda r: (not r["exists"], _position(r["form"]), r["camera"].id))
+        rows.append({"source": source, "form": form, "exists": right is not None})
+    rows.sort(key=lambda r: (not r["exists"], _position(r["form"]), r["source"].id))
     return TEMPLATES.TemplateResponse(
         request,
         template,

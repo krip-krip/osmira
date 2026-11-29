@@ -12,7 +12,7 @@ from osmiracore.schemas import (
     MediaServerState,
     MediaServerUpdate,
 )
-from osmiracore.services import cameras
+from osmiracore.services import sources
 from osmiracore.services.errors import ConflictError, NotFoundError
 
 NOT_POLLED = MediaServerState(reachable=None, last_ok=None, last_error=None, version=None, paths=0)
@@ -54,11 +54,11 @@ def create_server(session: Session, data: MediaServerCreate) -> MediaServer:
 
 
 def update_server(session: Session, server_id: str, data: MediaServerUpdate) -> MediaServer:
-    """Cameras reading from this server follow a change of its SRT address."""
+    """Sources reading from this server follow a change of its SRT address."""
     server = get_server(session, server_id)
     _apply(server, data)
-    for camera in cameras.cameras_of_server(session, server_id):
-        cameras.refresh_url(camera)
+    for source in sources.sources_of_server(session, server_id):
+        sources.refresh_url(source)
     session.commit()
     return server
 
@@ -66,10 +66,10 @@ def update_server(session: Session, server_id: str, data: MediaServerUpdate) -> 
 def delete_server(session: Session, server_id: str) -> None:
     """Delete an unused server; its recorded samples stay (they belong to the history)."""
     server = get_server(session, server_id)
-    users = [c.id for c in cameras.cameras_of_server(session, server_id)]
+    users = [c.id for c in sources.sources_of_server(session, server_id)]
     if users:
         raise ConflictError(
-            f"media server '{server_id}' is used by cameras {', '.join(users)}: "
+            f"media server '{server_id}' is used by sources {', '.join(users)}: "
             "change their source first"
         )
     session.delete(server)

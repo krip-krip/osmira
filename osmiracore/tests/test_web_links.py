@@ -5,7 +5,7 @@ import time
 import pytest
 
 from osmiracore.models import SrtSample
-from osmiracore.schemas import PlayerCamera, PlayerStatus, StationStatusIn
+from osmiracore.schemas import PlayerSource, PlayerStatus, StationStatusIn
 from osmiracore.services import status as heartbeat
 
 
@@ -15,7 +15,7 @@ def srt(ts, link, conn, packets, lost, dropped=0, station=None) -> SrtSample:
         server_id="mtx",
         link=link,
         path="cam1",
-        camera_id="cam1",
+        source_id="cam1",
         station_id=station,
         connection_id=conn,
         remote_addr="1.2.3.4:5",
@@ -38,7 +38,7 @@ def setup(client):
     )
     client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
     client.post(
-        "/api/cameras",
+        "/api/sources",
         json={
             "id": "cam1",
             "label": "CAM 1",
@@ -46,7 +46,7 @@ def setup(client):
         },
     )
     client.post(
-        "/api/cameras",
+        "/api/sources",
         json={
             "id": "cam5",
             "label": "CAM 5",
@@ -58,8 +58,8 @@ def setup(client):
     with client.app.state.session_factory() as session:
         session.add_all(
             [
-                srt(now - 10, "camera", "A", 1000, 0),
-                srt(now - 5, "camera", "A", 2000, 0),
+                srt(now - 10, "source", "A", 1000, 0),
+                srt(now - 5, "source", "A", 2000, 0),
                 srt(now - 10, "station", "r1", 1000, 0, station="panelTest"),
                 srt(now - 5, "station", "r1", 2000, 50, dropped=3, station="panelTest"),
             ]
@@ -73,9 +73,9 @@ def setup(client):
                     agent_version="0.1.0",
                     player=PlayerStatus(
                         running=True,
-                        cameras=[
-                            PlayerCamera(
-                                camera_id="cam5",
+                        sources=[
+                            PlayerSource(
+                                source_id="cam5",
                                 state="streaming",
                                 fps=fps,
                                 connects=1,
@@ -136,7 +136,7 @@ def test_detail_page(setup):
 
 
 def test_direct_detail_has_no_srt_charts(setup):
-    page = setup.get("/links/detail", params={"id": "camera_station|cam5|panelTest"}).text
+    page = setup.get("/links/detail", params={"id": "source_station|cam5|panelTest"}).text
 
     assert 'data-chart="fps"' in page
     assert 'data-chart="rtt"' not in page
@@ -144,7 +144,7 @@ def test_direct_detail_has_no_srt_charts(setup):
 
 
 def test_unknown_link_is_404(setup):
-    assert setup.get("/links/detail", params={"id": "camera_station|nope|x"}).status_code == 404
+    assert setup.get("/links/detail", params={"id": "source_station|nope|x"}).status_code == 404
 
 
 def test_chart_files_are_served(client):

@@ -12,8 +12,8 @@ router = APIRouter(prefix="/api/matrix", tags=["matrix"])
 
 @router.get("")
 def get_matrix(session: SessionDep, settings: SettingsDep) -> Matrix:
-    """Sources (cameras) x destinations (station outputs), with current selections
-    and, for online stations, what each output reports (screen, camera shown).
+    """Sources x destinations (station outputs), with current selections
+    and, for online stations, what each output reports (screen, source shown).
 
     To switch, PUT /api/stations/{station_id}/outputs/{output}/selection.
     """

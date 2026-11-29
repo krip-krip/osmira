@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Cameras{% endblock %}
+{% block title %}Sources{% endblock %}
 {% block content %}
 <div class="title-row">
-  <h1>Cameras</h1>
-  <a class="button primary" href="/cameras/new">New camera</a>
+  <h1>Sources</h1>
+  <a class="button primary" href="/sources/new">New source</a>
 </div>
-{% if not cameras %}
-  <p class="empty">No camera yet.</p>
+{% if not sources %}
+  <p class="empty">No source yet.</p>
 {% else %}
 <div class="scroll">
   <table class="list">
@@ -14,9 +14,9 @@
       <tr><th>Id</th><th>Label</th><th>Via</th><th>Declared</th><th>Received</th><th>Control</th><th></th></tr>
     </thead>
     <tbody>
-      {% for c in cameras %}{% set m = c.media %}{% set r = c.received %}
+      {% for c in sources %}{% set m = c.media %}{% set r = c.received %}
       <tr>
-        <td><a href="/cameras/{{ c.id }}">{{ c.id }}</a></td>
+        <td><a href="/sources/{{ c.id }}">{{ c.id }}</a></td>
         <td>{{ c.label }}</td>
         <td>
           {% if m.via == "media_server" %}via <a href="/media-servers/{{ m.media_server_id }}/media">{{ m.media_server_id }}</a> / {{ m.path or "?" }}
@@ -50,7 +50,7 @@
           {% endif %}
           {% for w in driver_warnings.get(c.id, []) %}<span class="warn sub">⚠ {{ w }}</span>{% endfor %}
         </td>
-        <td class="actions"><a href="/cameras/{{ c.id }}">Edit</a></td>
+        <td class="actions"><a href="/sources/{{ c.id }}">Edit</a></td>
       </tr>
       {% endfor %}
     </tbody>

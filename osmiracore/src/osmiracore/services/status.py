@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import Camera, Station, StationMetric, StationSample, StationStatus
+from osmiracore.models import Source, Station, StationMetric, StationSample, StationStatus
 from osmiracore.schemas import (
     PlayerOutput,
     PlayerSrt,
@@ -38,27 +38,27 @@ def record_status(
 
 
 def _store_samples(session: Session, station_id: str, data: StationStatusIn, ts: float) -> None:
-    """One sample per received camera, plus one for the station itself."""
+    """One sample per received source, plus one for the station itself."""
     system = data.system
     session.add(
         StationSample(
             ts=ts,
             station_id=station_id,
-            camera_id=None,
+            source_id=None,
             temp_c=_float(system.get("temp_c")),
             cma_free_mb=_float(system.get("cma_free_mb")),
         )
     )
-    for cam in data.player.cameras:
-        camera = session.get(Camera, cam.camera_id)
+    for cam in data.player.sources:
+        source = session.get(Source, cam.source_id)
         srt = cam.srt or PlayerSrt()
         session.add(
             StationSample(
                 ts=ts,
                 station_id=station_id,
-                camera_id=cam.camera_id,
-                via_server_id=camera.media_server_id if camera else None,
-                via_path=camera.media_path if camera else None,
+                source_id=cam.source_id,
+                via_server_id=source.media_server_id if source else None,
+                via_path=source.media_path if source else None,
                 state=cam.state,
                 fps=cam.fps,
                 mbps=cam.mbps,
@@ -155,7 +155,7 @@ def output_states(
 ) -> dict[tuple[str, int], PlayerOutput]:
     """(station id, output) -> what an online station reports for that output.
 
-    An older agent only gives the camera on output 1 (player.shown_camera).
+    An older agent only gives the source on output 1 (player.shown_source).
     """
     now = time.time() if now is None else now
     found: dict[tuple[str, int], PlayerOutput] = {}
@@ -165,7 +165,7 @@ def output_states(
         player = StationStatusIn.model_validate(row.payload).player
         if not player.running:
             continue
-        outputs = player.outputs or [PlayerOutput(output=1, shown_camera=player.shown_camera)]
+        outputs = player.outputs or [PlayerOutput(output=1, shown_source=player.shown_source)]
         for out in outputs:
             found[(row.station_id, out.output)] = out
     return found
@@ -174,7 +174,7 @@ def output_states(
 def received_media(
     session: Session, timeout_s: float, now: float | None = None
 ) -> dict[str, ReceivedMedia]:
-    """Per camera, the format an online station currently receives (freshest report)."""
+    """Per source, the format an online station currently receives (freshest report)."""
     now = time.time() if now is None else now
     found: dict[str, ReceivedMedia] = {}
     for row in session.scalars(select(StationStatus)):
@@ -182,12 +182,12 @@ def received_media(
         if since > timeout_s:
             continue
         data = StationStatusIn.model_validate(row.payload)
-        for cam in data.player.cameras:
+        for cam in data.player.sources:
             if not cam.fps:  # no picture right now
                 continue
-            previous = found.get(cam.camera_id)
+            previous = found.get(cam.source_id)
             if previous is None or since < previous.seconds_since:
-                found[cam.camera_id] = ReceivedMedia(
+                found[cam.source_id] = ReceivedMedia(
                     station_id=row.station_id,
                     width=cam.width or None,
                     height=cam.height or None,

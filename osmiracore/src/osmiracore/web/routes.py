@@ -44,11 +44,11 @@ def matrix_select(
     bus: BusDep,
     station_id: Annotated[str, Form()],
     output: Annotated[int, Form()],
-    camera_id: Annotated[str, Form()],
+    source_id: Annotated[str, Form()],
 ) -> HTMLResponse:
-    """Click on a cell: show this camera on this station output."""
+    """Click on a cell: show this source on this station output."""
     try:
-        selection.set_selection(session, station_id, output, camera_id)
+        selection.set_selection(session, station_id, output, source_id)
     except (NotFoundError, ConflictError) as exc:
         session.rollback()
         return _grid(request, session, settings, error=str(exc))

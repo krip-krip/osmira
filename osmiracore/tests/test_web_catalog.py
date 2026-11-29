@@ -1,8 +1,8 @@
-"""Camera form with the drivers the stations reported (menu, option fields)."""
+"""Source form with the drivers the stations reported (menu, option fields)."""
 
 import pytest
 from test_catalog import FAKE, PANASONIC, catalog, post_status
-from test_web_admin import CAMERA_FORM
+from test_web_admin import SOURCE_FORM
 
 
 @pytest.fixture
@@ -13,70 +13,70 @@ def reported(client):
 
 
 def test_menu_offers_the_reported_drivers(reported):
-    page = reported.get("/cameras/new").text
+    page = reported.get("/sources/new").text
     assert '<option value="panasonic_aw"' in page and "Panasonic AW (HTTP)" in page
     assert '<option value="fake"' in page
     assert '<option value="none" selected' in page
 
 
 def test_menu_without_any_catalog(client):
-    assert "No station reported its drivers yet" in client.get("/cameras/new").text
+    assert "No station reported its drivers yet" in client.get("/sources/new").text
 
 
 def test_option_fields_follow_the_driver(reported):
-    form = {**CAMERA_FORM, "driver": "panasonic_aw"}
-    page = reported.post("/cameras/driver-options", data=form).text
+    form = {**SOURCE_FORM, "driver": "panasonic_aw"}
+    page = reported.post("/sources/driver-options", data=form).text
     assert 'name="opt_min_interval_ms"' in page and 'placeholder="40"' in page
     assert '<option value="basic"' in page and "default (digest)" in page
     assert "default (no)" in page  # bool option
     assert 'name="options"' not in page  # no JSON for a described driver
 
-    page = reported.post("/cameras/driver-options", data={**form, "driver": "fake"}).text
+    page = reported.post("/sources/driver-options", data={**form, "driver": "fake"}).text
     assert "no option" in page
 
-    page = reported.post("/cameras/driver-options", data={**form, "driver": "none"}).text
+    page = reported.post("/sources/driver-options", data={**form, "driver": "none"}).text
     assert "opt_" not in page and 'name="options"' not in page
 
 
 def test_options_are_saved_typed_and_empty_ones_dropped(reported):
     form = {
-        **CAMERA_FORM,
+        **SOURCE_FORM,
         "opt_min_interval_ms": "60",
         "opt_auth": "basic",
         "opt_ratio": "1.5",
         "opt_tcp": "true",
         "opt_note": "",
     }
-    response = reported.post("/cameras/new", data=form, follow_redirects=False)
+    response = reported.post("/sources/new", data=form, follow_redirects=False)
     assert response.status_code == 303, response.text
-    options = reported.get("/api/cameras/cam1").json()["control"]["options"]
+    options = reported.get("/api/sources/cam1").json()["control"]["options"]
     assert options == {"min_interval_ms": 60, "auth": "basic", "ratio": 1.5, "tcp": True}
 
     # The edit page shows them back.
-    page = reported.get("/cameras/cam1").text
+    page = reported.get("/sources/cam1").text
     assert 'name="opt_min_interval_ms" value="60"' in page
     assert '<option value="basic" selected' in page
     assert '<option value="true" selected' in page
 
 
 def test_bad_option_value_is_reported(reported):
-    form = {**CAMERA_FORM, "opt_min_interval_ms": "fast"}
-    response = reported.post("/cameras/new", data=form)
+    form = {**SOURCE_FORM, "opt_min_interval_ms": "fast"}
+    response = reported.post("/sources/new", data=form)
     assert response.status_code == 422
     assert "is not a valid int" in response.text
     assert 'value="fast"' in response.text  # kept for correction
 
 
 def test_refused_choice_is_reported(reported):
-    response = reported.post("/cameras/new", data={**CAMERA_FORM, "opt_auth": "ntlm"})
+    response = reported.post("/sources/new", data={**SOURCE_FORM, "opt_auth": "ntlm"})
     assert response.status_code == 422
     assert "one of digest, basic" in response.text
 
 
 def test_unreported_driver_keeps_json_options(reported):
-    form = {**CAMERA_FORM, "driver": "sony_fr7", "options": '{"x": 1}'}
-    assert reported.post("/cameras/new", data=form, follow_redirects=False).status_code == 303
-    page = reported.get("/cameras/cam1").text
+    form = {**SOURCE_FORM, "driver": "sony_fr7", "options": '{"x": 1}'}
+    assert reported.post("/sources/new", data=form, follow_redirects=False).status_code == 303
+    page = reported.get("/sources/cam1").text
     assert "sony_fr7 (not reported by any station)" in page
     assert 'name="options"' in page
 
@@ -90,8 +90,8 @@ def test_station_page_shows_its_catalog(reported):
     assert "Not reported yet" in reported.get("/stations/p2").text
 
 
-def test_camera_list_flags_a_driver_unknown_to_a_station(reported):
-    reported.post("/cameras/new", data={**CAMERA_FORM, "driver": "sony_fr7"})
+def test_source_list_flags_a_driver_unknown_to_a_station(reported):
+    reported.post("/sources/new", data={**SOURCE_FORM, "driver": "sony_fr7"})
     full = {"position": 1, "decode": True, "view": True, "control": True}
     reported.put("/api/stations/p1/rights/cam1", json=full)
-    assert "driver sony_fr7 unknown on p1" in reported.get("/cameras").text
+    assert "driver sony_fr7 unknown on p1" in reported.get("/sources").text

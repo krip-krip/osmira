@@ -10,7 +10,7 @@ def setup(client):
     client.post("/api/stations", json={"id": "other", "label": "Cadreur 2"})
     for n in (1, 2, 3):
         client.post(
-            "/api/cameras",
+            "/api/sources",
             json={"id": f"cam{n}", "label": f"CAM {n}", "media": {"srt_url": "srt://m"}},
         )
     for n in (1, 2):
@@ -21,12 +21,12 @@ def setup(client):
     return client
 
 
-def tally(client, camera_id: str, value: str):
-    return client.post("/api/tally", json={"camera_id": camera_id, "tally": value})
+def tally(client, source_id: str, value: str):
+    return client.post("/api/tally", json={"source_id": source_id, "tally": value})
 
 
-def umd(client, camera_id: str, text: str | None):
-    return client.post("/api/umd", json={"camera_id": camera_id, "text": text})
+def umd(client, source_id: str, text: str | None):
+    return client.post("/api/umd", json={"source_id": source_id, "text": text})
 
 
 # --- API -------------------------------------------------------------------------
@@ -35,9 +35,9 @@ def umd(client, camera_id: str, text: str | None):
 def test_default_state_is_off_with_the_label(setup):
     states = setup.get("/api/tally").json()
 
-    assert [s["camera_id"] for s in states] == ["cam1", "cam2", "cam3"]
+    assert [s["source_id"] for s in states] == ["cam1", "cam2", "cam3"]
     assert states[0] == {
-        "camera_id": "cam1",
+        "source_id": "cam1",
         "label": "CAM 1",
         "tally": "off",
         "umd": None,
@@ -53,14 +53,14 @@ def test_set_tally(setup):
     assert setup.get("/api/tally").json()[0]["tally"] == "pgm"
 
 
-def test_several_cameras_may_be_on_pgm(setup):
+def test_several_sources_may_be_on_pgm(setup):
     tally(setup, "cam1", "pgm")
     tally(setup, "cam2", "pgm")
 
     assert [s["tally"] for s in setup.get("/api/tally").json()] == ["pgm", "pgm", "off"]
 
 
-def test_bad_tally_and_unknown_camera(setup):
+def test_bad_tally_and_unknown_source(setup):
     assert tally(setup, "cam1", "red").status_code == 422
     assert tally(setup, "nope", "pgm").status_code == 404
     assert umd(setup, "nope", "X").status_code == 404
@@ -81,10 +81,10 @@ def test_umd_is_one_line_and_short(setup):
     assert umd(setup, "cam1", "CAM 3 été").status_code == 200
 
 
-def test_state_is_deleted_with_the_camera(setup):
+def test_state_is_deleted_with_the_source(setup):
     tally(setup, "cam1", "pgm")
-    setup.delete("/api/cameras/cam1")
-    setup.post("/api/cameras", json={"id": "cam1", "label": "NEW", "media": {"srt_url": "srt://m"}})
+    setup.delete("/api/sources/cam1")
+    setup.post("/api/sources", json={"id": "cam1", "label": "NEW", "media": {"srt_url": "srt://m"}})
 
     assert setup.get("/api/tally").json()[0]["tally"] == "off"
 
@@ -109,9 +109,9 @@ def test_state_event_carries_tally_and_umd(setup):
         name, data = EventReader(response.iter_lines()).next()
 
     assert name == "state"
-    assert data["cameras"] == [
-        {"camera_id": "cam1", "tally": "off", "umd": "CAM 1"},
-        {"camera_id": "cam2", "tally": "pvw", "umd": "WIDE"},
+    assert data["sources"] == [
+        {"source_id": "cam1", "tally": "off", "umd": "CAM 1"},
+        {"source_id": "cam2", "tally": "pvw", "umd": "WIDE"},
     ]
 
 
@@ -124,12 +124,12 @@ def test_tally_and_umd_events(setup):
         umd(setup, "cam1", "WIDE")
         umd(setup, "cam1", "")
 
-        assert events.next() == ("tally", {"camera_id": "cam1", "tally": "pgm"})
-        assert events.next() == ("umd", {"camera_id": "cam1", "text": "WIDE"})
-        assert events.next() == ("umd", {"camera_id": "cam1", "text": "CAM 1"})
+        assert events.next() == ("tally", {"source_id": "cam1", "tally": "pgm"})
+        assert events.next() == ("umd", {"source_id": "cam1", "text": "WIDE"})
+        assert events.next() == ("umd", {"source_id": "cam1", "text": "CAM 1"})
 
 
-def test_no_event_for_other_cameras_or_no_change(setup):
+def test_no_event_for_other_sources_or_no_change(setup):
     tally(setup, "cam1", "pgm")
     with setup.stream("GET", URL) as response:
         events = EventReader(response.iter_lines())
@@ -139,21 +139,21 @@ def test_no_event_for_other_cameras_or_no_change(setup):
         tally(setup, "cam1", "pgm")  # unchanged
         tally(setup, "cam2", "pvw")
 
-        assert events.next() == ("tally", {"camera_id": "cam2", "tally": "pvw"})
+        assert events.next() == ("tally", {"source_id": "cam2", "tally": "pvw"})
 
 
-def test_renaming_a_camera_updates_its_umd(setup):
+def test_renaming_a_source_updates_its_umd(setup):
     with setup.stream("GET", URL) as response:
         events = EventReader(response.iter_lines())
         events.next()  # state
 
-        setup.put("/api/cameras/cam1", json={"label": "RENAMED", "media": {"srt_url": "srt://m"}})
+        setup.put("/api/sources/cam1", json={"label": "RENAMED", "media": {"srt_url": "srt://m"}})
 
         assert events.next() == ("config_changed", {"version": config_version(setup)})
-        assert events.next() == ("umd", {"camera_id": "cam1", "text": "RENAMED"})
+        assert events.next() == ("umd", {"source_id": "cam1", "text": "RENAMED"})
 
 
-def test_a_camera_new_to_the_station_gets_its_tally_and_forced_umd(setup):
+def test_a_source_new_to_the_station_gets_its_tally_and_forced_umd(setup):
     tally(setup, "cam3", "pgm")
     umd(setup, "cam3", "WIDE")
     with setup.stream("GET", URL) as response:
@@ -166,11 +166,11 @@ def test_a_camera_new_to_the_station_gets_its_tally_and_forced_umd(setup):
         )
 
         assert events.next() == ("config_changed", {"version": config_version(setup)})
-        assert events.next() == ("tally", {"camera_id": "cam3", "tally": "pgm"})
-        assert events.next() == ("umd", {"camera_id": "cam3", "text": "WIDE"})
+        assert events.next() == ("tally", {"source_id": "cam3", "tally": "pgm"})
+        assert events.next() == ("umd", {"source_id": "cam3", "text": "WIDE"})
 
 
-def test_a_new_camera_left_at_default_sends_only_the_config(setup):
+def test_a_new_source_left_at_default_sends_only_the_config(setup):
     with setup.stream("GET", URL) as response:
         events = EventReader(response.iter_lines())
         events.next()  # state
@@ -182,4 +182,4 @@ def test_a_new_camera_left_at_default_sends_only_the_config(setup):
         tally(setup, "cam1", "pvw")  # next event must be this one
 
         assert events.next() == ("config_changed", {"version": config_version(setup)})
-        assert events.next() == ("tally", {"camera_id": "cam1", "tally": "pvw"})
+        assert events.next() == ("tally", {"source_id": "cam1", "tally": "pvw"})

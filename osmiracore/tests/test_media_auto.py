@@ -1,4 +1,4 @@
-"""Camera format: auto by default, received format from the stations, warnings."""
+"""Source format: auto by default, received format from the stations, warnings."""
 
 import sqlite3
 
@@ -10,12 +10,12 @@ from osmiracore.main import create_app
 from osmiracore.settings import Settings
 
 
-def player_camera(fps: float, width: int = 1920, height: int = 1080) -> dict:
-    return {"camera_id": "cam1", "state": "streaming", "fps": fps, "width": width, "height": height}
+def player_source(fps: float, width: int = 1920, height: int = 1080) -> dict:
+    return {"source_id": "cam1", "state": "streaming", "fps": fps, "width": width, "height": height}
 
 
 def report(client, *cams: dict) -> None:
-    body = {"agent_version": "0.1.0", "player": {"running": True, "cameras": list(cams)}}
+    body = {"agent_version": "0.1.0", "player": {"running": True, "sources": list(cams)}}
     assert client.post("/api/stations/panelTest/status", json=body).status_code == 204
 
 
@@ -23,52 +23,52 @@ def report(client, *cams: dict) -> None:
 def setup(client):
     client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
     client.post(
-        "/api/cameras", json={"id": "cam1", "label": "CAM 1", "media": {"srt_url": "srt://m"}}
+        "/api/sources", json={"id": "cam1", "label": "CAM 1", "media": {"srt_url": "srt://m"}}
     )
     return client
 
 
 def declare(client, **media) -> None:
     body = {"label": "CAM 1", "media": {"srt_url": "srt://m", **media}}
-    assert client.put("/api/cameras/cam1", json=body).status_code == 200
+    assert client.put("/api/sources/cam1", json=body).status_code == 200
 
 
 def test_nothing_received_yet(setup):
-    camera = setup.get("/api/cameras/cam1").json()
+    source = setup.get("/api/sources/cam1").json()
 
-    assert camera["received"] is None
-    assert camera["warnings"] == []
+    assert source["received"] is None
+    assert source["warnings"] == []
 
 
 def test_received_format_comes_from_the_stations(setup):
-    report(setup, player_camera(49.9))
+    report(setup, player_source(49.9))
 
-    camera = setup.get("/api/cameras/cam1").json()
+    source = setup.get("/api/sources/cam1").json()
 
-    assert camera["received"]["station_id"] == "panelTest"
-    assert (camera["received"]["width"], camera["received"]["height"]) == (1920, 1080)
-    assert camera["received"]["fps"] == 49.9
-    assert camera["warnings"] == []  # auto: nothing to compare
+    assert source["received"]["station_id"] == "panelTest"
+    assert (source["received"]["width"], source["received"]["height"]) == (1920, 1080)
+    assert source["received"]["fps"] == 49.9
+    assert source["warnings"] == []  # auto: nothing to compare
 
 
-def test_a_camera_without_picture_is_not_received(setup):
-    report(setup, player_camera(0))
+def test_a_source_without_picture_is_not_received(setup):
+    report(setup, player_source(0))
 
-    assert setup.get("/api/cameras/cam1").json()["received"] is None
+    assert setup.get("/api/sources/cam1").json()["received"] is None
 
 
 def test_declared_values_matching_the_stream(setup):
     declare(setup, width=1920, height=1080, fps=50, codec="hevc")
-    report(setup, player_camera(49.2))
+    report(setup, player_source(49.2))
 
-    assert setup.get("/api/cameras/cam1").json()["warnings"] == []
+    assert setup.get("/api/sources/cam1").json()["warnings"] == []
 
 
 def test_declared_values_differing_from_the_stream(setup):
     declare(setup, width=1920, height=1080, fps=50)
-    report(setup, player_camera(25.0, 1280, 720))
+    report(setup, player_source(25.0, 1280, 720))
 
-    warnings = setup.get("/api/cameras/cam1").json()["warnings"]
+    warnings = setup.get("/api/sources/cam1").json()["warnings"]
 
     assert warnings == [
         "declared 1920x1080, received 1280x720",
@@ -90,9 +90,9 @@ def test_form_blank_fields_mean_auto(setup):
         "options": "{}",
     }
 
-    setup.post("/cameras/cam1", data=form)
+    setup.post("/sources/cam1", data=form)
 
-    full = setup.get("/api/cameras/cam1").json()["media"]
+    full = setup.get("/api/sources/cam1").json()["media"]
     media = {k: full[k] for k in ("srt_url", "latency_ms", "codec", "width", "height", "fps")}
     assert media == {
         "srt_url": "srt://m",
@@ -104,13 +104,13 @@ def test_form_blank_fields_mean_auto(setup):
     }
 
 
-def test_cameras_page_shows_auto_received_and_warnings(setup):
-    page = setup.get("/cameras").text
+def test_sources_page_shows_auto_received_and_warnings(setup):
+    page = setup.get("/sources").text
     assert ">auto<" in page
 
     declare(setup, fps=25)
-    report(setup, player_camera(50.0))
-    page = setup.get("/cameras").text
+    report(setup, player_source(50.0))
+    page = setup.get("/sources").text
 
     assert "1920x1080 · 50.0 fps" in page
     assert "via panelTest" in page
@@ -122,7 +122,7 @@ def test_outdated_database_is_refused_with_a_clear_message(tmp_path):
     db = tmp_path / "old.db"
     with sqlite3.connect(db) as conn:
         conn.execute(
-            "CREATE TABLE cameras (id VARCHAR(32) PRIMARY KEY, label VARCHAR NOT NULL,"
+            "CREATE TABLE sources (id VARCHAR(32) PRIMARY KEY, label VARCHAR NOT NULL,"
             " media_srt_url VARCHAR NOT NULL, media_latency_ms INTEGER NOT NULL,"
             " media_codec VARCHAR NOT NULL, media_width INTEGER NOT NULL,"
             " media_height INTEGER NOT NULL, media_fps INTEGER NOT NULL,"

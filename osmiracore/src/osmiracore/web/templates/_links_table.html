@@ -1,4 +1,4 @@
-{%- macro cam(id) -%}{{ names.camera.get(id, id) if id else "unknown camera" }}{%- endmacro -%}
+{%- macro cam(id) -%}{{ names.source.get(id, id) if id else "unknown source" }}{%- endmacro -%}
 {%- macro srv(id) -%}{{ names.server.get(id, id) }}{%- endmacro -%}
 {#- Sender value (media server), then what the station saw as a second line;
     a direct link only has the station's figures. -#}
@@ -21,23 +21,23 @@
         <th>Link</th><th>State</th><th>Duration</th>
         <th title="SRT connections in the period">Conn.</th>
         <th title="Media server, then seen by the station">Loss</th><th>Retrans.</th>
-        <th title="Packets too late to be played: picture damaged. Camera → media server: received after their play time (a minimum: MediaMTX does not report a packet that never arrives). Then: seen by the station">Dropped</th>
+        <th title="Packets too late to be played: picture damaged. Source → media server: received after their play time (a minimum: MediaMTX does not report a packet that never arrives). Then: seen by the station">Dropped</th>
         <th>RTT avg / max</th><th>Mb/s</th>
         <th title="Frames per second at the station">Fps avg / min</th>
         <th>No picture</th><th>Decode err.</th><th>Reconn.</th>
       </tr>
     </thead>
-    {% for camera_id, items in groups %}
+    {% for source_id, items in groups %}
     <tbody>
-      <tr class="group"><th colspan="13">{{ cam(camera_id) }}{% if camera_id %} <span class="muted">{{ camera_id }}</span>{% endif %}</th></tr>
+      <tr class="group"><th colspan="13">{{ cam(source_id) }}{% if source_id %} <span class="muted">{{ source_id }}</span>{% endif %}</th></tr>
       {% for x in items %}
       <tr class="{{ 'ended' if not x.active }}">
         <td>
           <a href="/links/detail?id={{ x.id|urlencode }}&amp;{{ period.query }}">
-          {% if x.kind == "camera_server" %}{{ cam(x.camera_id) }} → {{ srv(x.server_id) }}
+          {% if x.kind == "source_server" %}{{ cam(x.source_id) }} → {{ srv(x.server_id) }}
           {% elif x.kind == "server_station" %}{{ srv(x.server_id) }} → {{ stn(x.station_id) }}
-          {% else %}{{ cam(x.camera_id) }} → {{ stn(x.station_id) }}{% endif %}</a>
-          {% if x.kind == "camera_station" %}<span class="badge">direct</span>{% endif %}
+          {% else %}{{ cam(x.source_id) }} → {{ stn(x.station_id) }}{% endif %}</a>
+          {% if x.kind == "source_station" %}<span class="badge">direct</span>{% endif %}
           {% if x.path %}<span class="sub mono">{{ x.server_id }}/{{ x.path }}</span>{% endif %}
         </td>
         <td>

@@ -2,8 +2,8 @@
 
 The drivers are agent code, so the stations tell the Core what they can do
 (ADR 0015, docs/pilotage.md). The Core keeps the last catalog of each
-station, offers the union of the drivers in the camera form, checks the
-driver options against their description and flags a camera whose driver is
+station, offers the union of the drivers in the source form, checks the
+driver options against their description and flags a source whose driver is
 unknown to a station allowed to drive it.
 """
 
@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import Camera, Right, StationCatalog
+from osmiracore.models import Right, Source, StationCatalog
 from osmiracore.schemas import (
     Catalog,
     CatalogOut,
@@ -86,19 +86,19 @@ def full_catalog(session: Session) -> CatalogOut:
 
 
 def driver_warnings(session: Session) -> dict[str, list[str]]:
-    """Per camera id: stations allowed to drive it that do not know its driver."""
+    """Per source id: stations allowed to drive it that do not know its driver."""
     reported = {
         row.station_id: {d.name for d in Catalog.model_validate(row.payload).drivers}
         for row in _rows(session)
     }
     query = (
-        select(Right.station_id, Camera.id, Camera.control_driver)
-        .join(Camera, Camera.id == Right.camera_id)
-        .where(Right.control, Camera.control_driver != NO_DRIVER)
-        .order_by(Camera.id, Right.station_id)
+        select(Right.station_id, Source.id, Source.control_driver)
+        .join(Source, Source.id == Right.source_id)
+        .where(Right.control, Source.control_driver != NO_DRIVER)
+        .order_by(Source.id, Right.station_id)
     )
     warnings: dict[str, list[str]] = {}
-    for station_id, camera_id, driver in session.execute(query):
+    for station_id, source_id, driver in session.execute(query):
         names = reported.get(station_id)
         if names is None:
             message = f"no catalog from {station_id} yet"
@@ -106,12 +106,12 @@ def driver_warnings(session: Session) -> dict[str, list[str]]:
             message = f"driver {driver} unknown on {station_id} (agent not up to date?)"
         else:
             continue
-        warnings.setdefault(camera_id, []).append(message)
+        warnings.setdefault(source_id, []).append(message)
     return warnings
 
 
 def check_options(session: Session, driver: str, options: dict[str, Any]) -> dict[str, Any]:
-    """Options of a camera, checked against its driver's description.
+    """Options of a source, checked against its driver's description.
 
     A driver no station reported (yet) is accepted as is: an agent may be
     newer than what the Core has seen. A None value means "driver default"

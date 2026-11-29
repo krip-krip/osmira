@@ -10,14 +10,14 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from osmiracore.models import Camera, MediaServer, Right, Station
+from osmiracore.models import MediaServer, Right, Source, Station
 from osmiracore.schemas import (
-    CameraCreate,
-    CameraUpdate,
     DriverInfo,
     MediaServerCreate,
     MediaServerUpdate,
     RightIn,
+    SourceCreate,
+    SourceUpdate,
     StationControlIn,
     StationControlOut,
     StationCreate,
@@ -35,11 +35,11 @@ class FormError(Exception):
         self.messages = messages
 
 
-# Driver options of the camera form: one field "opt_<name>" per option.
+# Driver options of the source form: one field "opt_<name>" per option.
 OPTION_PREFIX = "opt_"
 
 
-class CameraForm(BaseModel):
+class SourceForm(BaseModel):
     # Extra fields are the driver options (opt_<name>), described by the catalog.
     model_config = ConfigDict(extra="allow")
 
@@ -70,30 +70,30 @@ class CameraForm(BaseModel):
     options: str = "{}"
 
     @classmethod
-    def from_camera(cls, camera: Camera) -> "CameraForm":
+    def from_source(cls, source: Source) -> "SourceForm":
         return cls(
-            id=camera.id,
-            label=camera.label,
-            via=camera.media_via,
-            media_server_id=camera.media_server_id or "",
-            path=camera.media_path or "",
-            direct_mode=camera.direct_mode or "caller",
-            direct_host=camera.direct_host or "",
-            direct_port=_text(camera.direct_port),
-            srt_url=camera.srt_url_override or "",
-            latency_ms=str(camera.media_latency_ms),
-            codec=camera.media_codec or "",
-            width=_text(camera.media_width),
-            height=_text(camera.media_height),
-            fps=_text(camera.media_fps),
-            driver=camera.control_driver,
-            host=camera.control_host or "",
-            port="" if camera.control_port is None else str(camera.control_port),
-            username=camera.control_username or "",
-            options=json.dumps(camera.control_options),
+            id=source.id,
+            label=source.label,
+            via=source.media_via,
+            media_server_id=source.media_server_id or "",
+            path=source.media_path or "",
+            direct_mode=source.direct_mode or "caller",
+            direct_host=source.direct_host or "",
+            direct_port=_text(source.direct_port),
+            srt_url=source.srt_url_override or "",
+            latency_ms=str(source.media_latency_ms),
+            codec=source.media_codec or "",
+            width=_text(source.media_width),
+            height=_text(source.media_height),
+            fps=_text(source.media_fps),
+            driver=source.control_driver,
+            host=source.control_host or "",
+            port="" if source.control_port is None else str(source.control_port),
+            username=source.control_username or "",
+            options=json.dumps(source.control_options),
             **{
                 OPTION_PREFIX + name: _option_text(value)
-                for name, value in (camera.control_options or {}).items()
+                for name, value in (source.control_options or {}).items()
             },
         )
 
@@ -101,12 +101,12 @@ class CameraForm(BaseModel):
         """Value typed in the field of a driver option ("" = driver default)."""
         return str((self.model_extra or {}).get(OPTION_PREFIX + name, ""))
 
-    def to_update(self, driver: DriverInfo | None = None) -> CameraUpdate:
+    def to_update(self, driver: DriverInfo | None = None) -> SourceUpdate:
         """`driver`: description of the chosen driver, None if no station reported it."""
-        return _validate(CameraUpdate, self._body(driver))
+        return _validate(SourceUpdate, self._body(driver))
 
-    def to_create(self, driver: DriverInfo | None = None) -> CameraCreate:
-        return _validate(CameraCreate, {"id": self.id.strip(), **self._body(driver)})
+    def to_create(self, driver: DriverInfo | None = None) -> SourceCreate:
+        return _validate(SourceCreate, {"id": self.id.strip(), **self._body(driver)})
 
     def _options(self, driver: DriverInfo | None) -> dict[str, Any]:
         if (self.driver.strip() or "none") == "none":
@@ -319,10 +319,10 @@ def _message(error: Any) -> str:  # noqa: ANN401  (pydantic error dict)
     return f"{where}: {text}" if where else text
 
 
-def preview_camera(form: CameraForm, server: MediaServer | None) -> Camera:
-    """Unsaved camera built from the form, to compute its URL while typing."""
+def preview_source(form: SourceForm, server: MediaServer | None) -> Source:
+    """Unsaved source built from the form, to compute its URL while typing."""
     port = form.direct_port.strip()
-    return Camera(
+    return Source(
         id=form.id or "new",
         media_via=form.via,
         media_server=server if form.via == "media_server" else None,

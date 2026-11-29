@@ -1,8 +1,8 @@
-"""Admin pages: cameras, stations, rights. Same rules as the REST API."""
+"""Admin pages: sources, stations, rights. Same rules as the REST API."""
 
 import pytest
 
-CAMERA_FORM = {
+SOURCE_FORM = {
     "id": "cam1",
     "label": "CAM 1",
     "via": "direct",  # with an imposed URL below
@@ -21,60 +21,60 @@ CAMERA_FORM = {
 }
 
 
-def camera(client, camera_id: str = "cam1") -> dict:
-    return client.get(f"/api/cameras/{camera_id}").json()
+def source(client, source_id: str = "cam1") -> dict:
+    return client.get(f"/api/sources/{source_id}").json()
 
 
-# --- cameras ------------------------------------------------------------------
+# --- sources ------------------------------------------------------------------
 
 
-def test_create_camera_from_the_form(client):
-    response = client.post("/cameras/new", data=CAMERA_FORM, follow_redirects=False)
+def test_create_source_from_the_form(client):
+    response = client.post("/sources/new", data=SOURCE_FORM, follow_redirects=False)
 
     assert response.status_code == 303
-    assert response.headers["location"] == "/cameras"
-    created = camera(client)
+    assert response.headers["location"] == "/sources"
+    created = source(client)
     assert created["media"]["latency_ms"] == 20
     assert created["control"]["port"] == 80
     assert created["control"]["password_set"] is True
-    page = client.get("/cameras").text
+    page = client.get("/sources").text
     assert "CAM 1" in page and "secret" not in page
 
 
-def test_invalid_camera_form_shows_errors_and_keeps_input(client):
-    bad = {**CAMERA_FORM, "id": "cam 1", "srt_url": "rtsp://x", "options": "{bad"}
+def test_invalid_source_form_shows_errors_and_keeps_input(client):
+    bad = {**SOURCE_FORM, "id": "cam 1", "srt_url": "rtsp://x", "options": "{bad"}
 
-    response = client.post("/cameras/new", data=bad)
+    response = client.post("/sources/new", data=bad)
 
     assert response.status_code == 422
     assert "not valid JSON" in response.text
     assert 'value="CAM 1"' in response.text  # what was typed is kept
-    assert client.get("/api/cameras").json() == []
+    assert client.get("/api/sources").json() == []
 
 
 def test_invalid_fields_are_all_reported(client):
-    bad = {**CAMERA_FORM, "id": "cam 1", "srt_url": "rtsp://x"}
+    bad = {**SOURCE_FORM, "id": "cam 1", "srt_url": "rtsp://x"}
 
-    response = client.post("/cameras/new", data=bad)
+    response = client.post("/sources/new", data=bad)
 
     assert response.status_code == 422
     assert "id:" in response.text
     assert "media srt_url:" in response.text
 
 
-def test_duplicate_camera_is_refused(client):
-    client.post("/cameras/new", data=CAMERA_FORM)
+def test_duplicate_source_is_refused(client):
+    client.post("/sources/new", data=SOURCE_FORM)
 
-    response = client.post("/cameras/new", data=CAMERA_FORM)
+    response = client.post("/sources/new", data=SOURCE_FORM)
 
     assert response.status_code == 422
     assert "already exists" in response.text
 
 
 def test_edit_page_never_shows_the_password(client):
-    client.post("/cameras/new", data=CAMERA_FORM)
+    client.post("/sources/new", data=SOURCE_FORM)
 
-    page = client.get("/cameras/cam1").text
+    page = client.get("/sources/cam1").text
 
     assert "secret" not in page
     assert "unchanged (set)" in page
@@ -82,35 +82,35 @@ def test_edit_page_never_shows_the_password(client):
 
 
 def test_edit_keeps_password_when_left_empty(client):
-    client.post("/cameras/new", data=CAMERA_FORM)
+    client.post("/sources/new", data=SOURCE_FORM)
 
-    form = {**CAMERA_FORM, "label": "WIDE", "password": ""}
-    response = client.post("/cameras/cam1", data=form, follow_redirects=False)
+    form = {**SOURCE_FORM, "label": "WIDE", "password": ""}
+    response = client.post("/sources/cam1", data=form, follow_redirects=False)
 
     assert response.status_code == 303
-    assert camera(client)["label"] == "WIDE"
-    assert camera(client)["control"]["password_set"] is True
+    assert source(client)["label"] == "WIDE"
+    assert source(client)["control"]["password_set"] is True
 
 
 def test_edit_can_clear_the_password(client):
-    client.post("/cameras/new", data=CAMERA_FORM)
+    client.post("/sources/new", data=SOURCE_FORM)
 
-    client.post("/cameras/cam1", data={**CAMERA_FORM, "password": "", "clear_password": "on"})
+    client.post("/sources/cam1", data={**SOURCE_FORM, "password": "", "clear_password": "on"})
 
-    assert camera(client)["control"]["password_set"] is False
+    assert source(client)["control"]["password_set"] is False
 
 
-def test_delete_camera(client):
-    client.post("/cameras/new", data=CAMERA_FORM)
+def test_delete_source(client):
+    client.post("/sources/new", data=SOURCE_FORM)
 
-    response = client.post("/cameras/cam1/delete", follow_redirects=False)
+    response = client.post("/sources/cam1/delete", follow_redirects=False)
 
     assert response.status_code == 303
-    assert client.get("/api/cameras/cam1").status_code == 404
+    assert client.get("/api/sources/cam1").status_code == 404
 
 
-def test_unknown_camera_page_is_404(client):
-    assert client.get("/cameras/nope").status_code == 404
+def test_unknown_source_page_is_404(client):
+    assert client.get("/sources/nope").status_code == 404
 
 
 # --- stations -----------------------------------------------------------------
@@ -161,15 +161,15 @@ def test_delete_station(client):
 def setup(client):
     client.post("/stations/new", data={**STATION_FORM, "max_decoders": "1"})
     for n in (1, 2):
-        client.post("/cameras/new", data={**CAMERA_FORM, "id": f"cam{n}", "label": f"CAM {n}"})
+        client.post("/sources/new", data={**SOURCE_FORM, "id": f"cam{n}", "label": f"CAM {n}"})
     return client
 
 
-def save_right(client, camera_id: str, **fields):
-    return client.post(f"/stations/panelTest/rights/{camera_id}", data=fields)
+def save_right(client, source_id: str, **fields):
+    return client.post(f"/stations/panelTest/rights/{source_id}", data=fields)
 
 
-def test_rights_page_lists_every_camera(setup):
+def test_rights_page_lists_every_source(setup):
     page = setup.get("/stations/panelTest/rights").text
 
     assert "CAM 1" in page and "CAM 2" in page
@@ -184,7 +184,7 @@ def test_add_a_right(setup):
     assert 'id="rights"' in response.text and "<html" not in response.text
     rights = setup.get("/api/stations/panelTest/rights").json()
     assert rights == [
-        {"camera_id": "cam1", "position": 1, "decode": True, "view": True, "control": False}
+        {"source_id": "cam1", "position": 1, "decode": True, "view": True, "control": False}
     ]
 
 

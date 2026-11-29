@@ -125,7 +125,7 @@ def series(
             }
             for iface, per in sorted(net.items())
         },
-        cameras=_camera_series(session, station_id, since, until, bucket, count),
+        sources=_source_series(session, station_id, since, until, bucket, count),
         latest=_latest(rows[-1], now) if rows else None,
         summary=summary,
     )
@@ -152,14 +152,14 @@ def _summarise(summary: dict[str, Any], row: StationMetric, prev: StationMetric 
         summary["reboots"] += 1
 
 
-def _camera_series(
+def _source_series(
     session: Session, station_id: str, since: float, until: float, bucket: float, count: int
 ) -> dict[str, dict[str, list[float | None]]]:
     rows = session.scalars(
         select(StationSample)
         .where(
             StationSample.station_id == station_id,
-            StationSample.camera_id.is_not(None),
+            StationSample.source_id.is_not(None),
             StationSample.ts >= since,
             StationSample.ts <= until,
         )
@@ -172,7 +172,7 @@ def _camera_series(
     packets: dict[str, list[int]] = {}
     prev: dict[str, StationSample] = {}
     for row in rows:
-        cam = row.camera_id or ""
+        cam = row.source_id or ""
         i = int((row.ts - since) // bucket)
         fps.setdefault(cam, [[] for _ in range(count)])[i].append(row.fps or 0.0)
         errs = errors.setdefault(cam, [None] * count)

@@ -4,13 +4,13 @@ each status, added up per link across reconnections, curves and pages."""
 import pytest
 
 from osmiracore.models import StationSample
-from osmiracore.schemas import PlayerCamera, PlayerSrt, PlayerStatus, StationStatusIn
+from osmiracore.schemas import PlayerSource, PlayerSrt, PlayerStatus, StationStatusIn
 from osmiracore.services import links, station_metrics
 from osmiracore.services import status as heartbeat
 
 T0 = 1_000_000.0
 VIA_SERVER = "server_station|mtx|cam1|panelTest"
-DIRECT = "camera_station|cam5|panelTest"
+DIRECT = "source_station|cam5|panelTest"
 
 
 def srt(packets: int, lost: int, dropped: int, rtt: float = 4.0, latency: int = 20) -> PlayerSrt:
@@ -29,13 +29,13 @@ def srt(packets: int, lost: int, dropped: int, rtt: float = 4.0, latency: int = 
 
 
 def status(*cams: tuple[str, int, PlayerSrt | None]) -> StationStatusIn:
-    """cams: (camera_id, connects, srt)."""
+    """cams: (source_id, connects, srt)."""
     return StationStatusIn(
         agent_version="0.1.0",
         player=PlayerStatus(
             running=True,
-            cameras=[
-                PlayerCamera(camera_id=c, state="streaming", fps=50.0, connects=n, srt=s)
+            sources=[
+                PlayerSource(source_id=c, state="streaming", fps=50.0, connects=n, srt=s)
                 for c, n, s in cams
             ],
         ),
@@ -49,7 +49,7 @@ def make_setup(client):
     )
     client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
     client.post(
-        "/api/cameras",
+        "/api/sources",
         json={
             "id": "cam1",
             "label": "CAM 1",
@@ -57,7 +57,7 @@ def make_setup(client):
         },
     )
     client.post(
-        "/api/cameras",
+        "/api/sources",
         json={
             "id": "cam5",
             "label": "CAM 5",
@@ -93,7 +93,7 @@ def test_srt_figures_are_stored(setup):
     with setup.app.state.session_factory() as session:
         rows = (
             session.query(StationSample)
-            .filter(StationSample.camera_id == "cam1")
+            .filter(StationSample.source_id == "cam1")
             .order_by(StationSample.ts)
             .all()
         )
@@ -107,7 +107,7 @@ def test_status_without_srt_is_accepted(setup):
     with setup.app.state.session_factory() as session:
         first = (
             session.query(StationSample)
-            .filter(StationSample.camera_id == "cam5")
+            .filter(StationSample.source_id == "cam5")
             .order_by(StationSample.ts)
             .first()
         )
@@ -145,13 +145,13 @@ def test_series_station_side(setup):
     assert s.station_retrans_per_s == [None, 8.0, 1.0]
 
 
-def test_station_page_curves_per_camera(setup):
+def test_station_page_curves_per_source(setup):
     with setup.app.state.session_factory() as session:
         s = station_metrics.series(session, "panelTest", since=T0, until=T0 + 10, now=T0 + 12)
 
-    assert s.cameras["cam1"]["srt_dropped"] == [None, 3, 1]
-    assert s.cameras["cam1"]["srt_loss_percent"] == [None, 2.0, 1.0]
-    assert s.cameras["cam5"]["srt_dropped"] == [None, 0, 0]
+    assert s.sources["cam1"]["srt_dropped"] == [None, 3, 1]
+    assert s.sources["cam1"]["srt_loss_percent"] == [None, 2.0, 1.0]
+    assert s.sources["cam5"]["srt_dropped"] == [None, 0, 0]
 
 
 def test_pages_show_the_station_side(client):

@@ -1,10 +1,10 @@
 {#- Reloaded every 2 s so that switches made elsewhere (API, gamepad) show up.
-    Sources (cameras) are rows, destinations (station outputs) are columns. -#}
+    Sources are rows, destinations (station outputs) are columns. -#}
 <div id="grid" hx-get="/matrix/grid" hx-trigger="every 2s" hx-swap="outerHTML">
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   {% if not matrix.sources or not matrix.destinations %}
     <p class="empty">
-      {% if not matrix.sources %}No camera yet: <a href="/cameras/new">create one</a>.{% endif %}
+      {% if not matrix.sources %}No source yet: <a href="/sources/new">create one</a>.{% endif %}
       {% if not matrix.destinations %}No station yet: <a href="/stations/new">create one</a>.{% endif %}
     </p>
   {% else %}
@@ -24,7 +24,7 @@
                 <span class="screen sub" title="screen of this output">▣ {{ dest.screen }}</span>
               {% endif %}
               {% if dest.online and dest.connected is not false and dest.shown and dest.selected and dest.shown != dest.selected %}
-                <span class="screen warn" title="camera actually on this output">showing {{ dest.shown }}</span>
+                <span class="screen warn" title="source actually on this output">showing {{ dest.shown }}</span>
               {% endif %}
               <span class="station-label">{{ dest.station_label }}</span>
             </th>
@@ -35,15 +35,15 @@
         {% for source in matrix.sources %}
         <tr>
           <th class="source" scope="row">
-            {{ source.label }} <span class="camera-id">{{ source.camera_id }}</span>
+            {{ source.label }} <span class="source-id">{{ source.source_id }}</span>
           </th>
           {% for dest in matrix.destinations %}
-            {% set selected = dest.selected == source.camera_id %}
+            {% set selected = dest.selected == source.source_id %}
             <td>
-              {% if source.camera_id in dest.allowed %}
+              {% if source.source_id in dest.allowed %}
                 <button class="cell{% if selected %} selected{% endif %}"
                         hx-post="/matrix/select" hx-target="#grid" hx-swap="outerHTML"
-                        hx-vals='{"station_id": "{{ dest.station_id }}", "output": "{{ dest.output }}", "camera_id": "{{ source.camera_id }}"}'
+                        hx-vals='{"station_id": "{{ dest.station_id }}", "output": "{{ dest.output }}", "source_id": "{{ source.source_id }}"}'
                         aria-pressed="{{ 'true' if selected else 'false' }}"
                         title="{{ source.label }} → {{ dest.station_id }} out {{ dest.output }}">
                   {{ source.label }}

@@ -42,14 +42,14 @@ def test_new_profile_page_shows_the_drawing_and_the_default_profile(client):
     assert 'name="rumble.camera_error"' in page.text
     assert 'name="rumble.preset_store"' in page.text
     assert 'name="rumble.preset_recall"' in page.text
-    assert '<option value="select_camera" selected>' in page.text  # D-pad left/right
+    assert '<option value="select_source" selected>' in page.text  # D-pad left/right
 
 
 def test_create_from_the_form(client):
     data = copy.deepcopy(DS4.default_profile)
     data["axes"]["ABS_X"]["max_speed"] = 0.5
     data["rumble"] = {"camera_error": True, "preset_store": False, "preset_recall": True}
-    data["axes"]["ABS_HAT0Y"] = {"action": "select_camera", "invert": True}
+    data["axes"]["ABS_HAT0Y"] = {"action": "select_source", "invert": True}
     form = form_of("ds4-soft", "DS4 soft", data)
     form["gamepad"] = "ds4"
 
@@ -63,10 +63,10 @@ def test_create_from_the_form(client):
         "preset_store": False,
         "preset_recall": True,
     }
-    assert saved["data"]["axes"]["ABS_HAT0Y"]["action"] == "select_camera"
+    assert saved["data"]["axes"]["ABS_HAT0Y"]["action"] == "select_source"
     assert saved["data"]["axes"]["ABS_HAT0Y"]["invert"] is True
-    assert saved["data"]["axes"]["ABS_HAT0X"]["action"] == "select_camera"  # default
-    assert saved["data"]["buttons"]["BTN_TL"] == {"action": "select_camera", "target": "previous"}
+    assert saved["data"]["axes"]["ABS_HAT0X"]["action"] == "select_source"  # default
+    assert saved["data"]["buttons"]["BTN_TL"] == {"action": "select_source", "target": "previous"}
     assert "ds4-soft" in client.get("/profiles").text
 
 

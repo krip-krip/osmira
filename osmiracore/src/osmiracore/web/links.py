@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from osmiracore.api.deps import SessionDep, SettingsDep
 from osmiracore.schemas import LinkSummary
-from osmiracore.services import cameras, links, media_servers, stations
+from osmiracore.services import links, media_servers, sources, stations
 from osmiracore.web.templating import TEMPLATES
 
 router = APIRouter(include_in_schema=False)
@@ -61,17 +61,17 @@ def resolve_period(request: Request, period: str, since: str | None, until: str 
 
 def _names(session: Session) -> dict[str, dict[str, str]]:
     return {
-        "camera": {c.id: c.label for c in cameras.list_cameras(session)},
+        "source": {c.id: c.label for c in sources.list_sources(session)},
         "station": {s.id: s.label for s in stations.list_stations(session)},
         "server": {s.id: s.label for s in media_servers.list_servers(session)},
     }
 
 
 def _groups(items: list[LinkSummary]) -> list[tuple[str | None, list[LinkSummary]]]:
-    """Links grouped by camera (camera -> server, server -> stations, direct)."""
+    """Links grouped by source (source -> server, server -> stations, direct)."""
     groups: dict[str | None, list[LinkSummary]] = {}
     for item in items:
-        groups.setdefault(item.camera_id, []).append(item)
+        groups.setdefault(item.source_id, []).append(item)
     return sorted(groups.items(), key=lambda g: (g[0] is None, g[0] or ""))
 
 

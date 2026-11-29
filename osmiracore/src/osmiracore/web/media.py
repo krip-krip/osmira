@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from osmiracore.api.deps import BusDep, CollectorDep, SessionDep
 from osmiracore.models import MediaServer
-from osmiracore.services import cameras, media_servers, srt
+from osmiracore.services import media_servers, sources, srt
 from osmiracore.services.errors import ConflictError, NotFoundError
 from osmiracore.web.forms import FormError, MediaServerForm
 from osmiracore.web.templating import TEMPLATES
@@ -76,7 +76,7 @@ async def server_media(request: Request, session: SessionDep, server_id: str) ->
     """Media exposed by the server, read live from MediaMTX."""
     server = media_servers.get_server(session, server_id)
     found = await srt.exposed_media(
-        request.app.state.http, server, cameras.cameras_of_server(session, server_id)
+        request.app.state.http, server, sources.sources_of_server(session, server_id)
     )
     return TEMPLATES.TemplateResponse(
         request, "media_exposed.html", {"active": "media", "server": server, "found": found}
@@ -87,10 +87,10 @@ async def server_media(request: Request, session: SessionDep, server_id: str) ->
 async def server_path_options(
     request: Request, session: SessionDep, server_id: str
 ) -> HTMLResponse:
-    """<datalist> of the exposed paths, for the camera form (htmx)."""
+    """<datalist> of the exposed paths, for the source form (htmx)."""
     server = media_servers.get_server(session, server_id)
     found = await srt.exposed_media(
-        request.app.state.http, server, cameras.cameras_of_server(session, server_id)
+        request.app.state.http, server, sources.sources_of_server(session, server_id)
     )
     return TEMPLATES.TemplateResponse(request, "_path_options.html", {"found": found})
 
@@ -120,7 +120,7 @@ def server_update(
     except (FormError, NotFoundError, ConflictError) as exc:
         session.rollback()
         return _form(request, form, is_new=False, errors=_messages(exc))
-    bus.sync(session)  # a new SRT address changes the URL of its cameras
+    bus.sync(session)  # a new SRT address changes the URL of its sources
     return _done()
 
 
