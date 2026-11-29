@@ -36,6 +36,7 @@ Règles :
 | [0014](0014-ptzview-en-modules-independant-du-materiel.md) | `ptzview` découpé en modules, en C, indépendant du matériel | Accepté |
 | [0015](0015-architecture-pilotage.md) | Architecture du pilotage : entrées, mappage, contrôleur, pilotes, catalogue remonté | Accepté |
 | [0016](0016-manette-dualshock4.md) | Manette DualShock 4 : mappage, retour et bascule | Accepté |
+| [0017](0017-sources.md) | Sources instead of cameras (stream type, via, controllable source) | Accepted |
 
 ## Modèle
 

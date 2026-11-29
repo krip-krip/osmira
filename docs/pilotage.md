@@ -137,7 +137,7 @@ tout le JSON ; profil DS4 intégré : `control/profiles.py`) :
   },
   "buttons": {
     "BTN_SOUTH": {"action": "preset", "number": 1},
-    "BTN_TL":    {"action": "select_camera", "target": "previous"},
+    "BTN_TL":    {"action": "select_source", "target": "previous"},
     "BTN_THUMBR": {"action": "autofocus", "on": true}
   }
 }
@@ -157,11 +157,11 @@ tout le JSON ; profil DS4 intégré : `control/profiles.py`) :
   erreur caméra (`camera_error`), preset mémorisé (`preset_store`), preset
   rappelé (`preset_recall`) — tous **désactivés par défaut**, activables par
   profil dans le Core (choix du 2026-11-28).
-- Axe `select_camera` (la croix) : côté négatif = caméra précédente, côté
+- Axe `select_source` (la croix) : côté négatif = caméra précédente, côté
   positif = suivante (`invert` les échange), une fois par appui. Profil par
   défaut : croix ← → (et L1 / R1).
 - Bouton : `speed` (`axis`, `value`, tant qu'il est tenu), `preset`
-  (`number`), `select_camera` (`target` : `previous`, `next` ou un numéro),
+  (`number`), `select_source` (`target` : `previous`, `next` ou un numéro),
   `stop`, `autofocus` (`on`).
 - **Sensibilité** : par axe, dans le profil (`max_speed`, `curve`), sans
   réglage à chaud sur la manette (choix du 2026-11-28). `osmiracam-ptz
@@ -184,7 +184,7 @@ tout le JSON ; profil DS4 intégré : `control/profiles.py`) :
 | `Speed` | `axis` (`pan`, `tilt`, `zoom`, `focus`), `value` en -1..1 | vitesse d'**un** axe ; 0 = arrêt de l'axe. pan : négatif = gauche ; tilt : négatif = bas ; zoom : négatif = grand angle ; focus : négatif = près |
 | `AutoFocus` | `on` | |
 | `PresetRecall` / `PresetStore` | `number` | |
-| `SelectCamera` | `previous` \| `next` \| numéro | bascule la caméra affichée et pilotée |
+| `SelectSource` | `previous` \| `next` \| numéro | bascule la source affichée (et pilotée) |
 | `Stop` | | tout arrêter (produite aussi par la sûreté) |
 
 Une action ne porte qu'**un** axe : deux périphériques peuvent ainsi piloter
@@ -267,7 +267,7 @@ qu'il sait faire :
    pilotes (nom, libellé, capacités, options) et types d'entrée connus ;
 2. le Core garde le **dernier catalogue connu** de chaque poste, enregistré
    en base, donc encore disponible quand les postes sont éteints ;
-3. la page Caméras propose dans un **menu** les pilotes connus (union des
+3. la page Sources propose dans un **menu** les pilotes connus (union des
    postes), et le formulaire d'options suit le pilote choisi ;
 4. le Core **signale** une caméra dont le pilote est inconnu d'un poste qui a
    le droit `control` sur elle (agent pas à jour).
@@ -306,7 +306,7 @@ suivie**, qui devient la caméra pilotée (choix du Core ou de la manette,
 repli « première caméra visible » compris) ; une caméra sans droit
 `control` n'est pas pilotée (barre orange).
 
-Bascule à la manette (`select_camera`) : caméra précédente / suivante parmi
+Bascule à la manette (`select_source`) : caméra précédente / suivante parmi
 les caméras visibles du poste, dans l'ordre des positions, **en boucle** ;
 « n° » = n-ième caméra visible. L'image bascule tout de suite, puis le
 choix est envoyé au Core (`PUT /api/stations/{id}/outputs/{n}/selection`).
