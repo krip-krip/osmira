@@ -55,5 +55,6 @@ l'instant.
   groupe `input`.
 - Les codes de la DS4 sont ceux du pilote noyau, à confirmer avec une vraie
   manette (`osmiracam-ptz monitor`).
-- La couleur rouge/vert attend le tally par SSE.
+- Rouge/vert avec le tally par SSE depuis le 2026-11-29 ; l'orange (erreur,
+  pas de droit) passe avant le rouge : voir `pilotage.md`.
 - Plus tard : profils par utilisateur, autres manettes, Bluetooth.

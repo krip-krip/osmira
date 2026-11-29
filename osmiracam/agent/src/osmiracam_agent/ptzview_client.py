@@ -41,6 +41,10 @@ class PtzviewClient:
     async def set_label(self, slot: int, label: str) -> None:
         await self._post(f"/label/{slot}", {"text": label})
 
+    async def set_tally(self, slot: int, tally: str) -> None:
+        """Tally border of input `slot`: "off", "pvw" or "pgm"."""
+        await self._post(f"/tally/{slot}/{tally}", {})
+
     async def _post(self, path: str, form: dict[str, str]) -> None:
         try:
             response = await self._http.post(path, data=form)

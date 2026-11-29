@@ -62,7 +62,8 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
   2026-11-28).
 - [x] Core : tally et UMD par caméra (`POST /api/tally`, `POST /api/umd`),
   événements SSE `tally` et `umd`, page Tally.
-- [ ] Agent : tally et UMD sur `ptzview`, barre lumineuse rouge/verte.
+- [x] Agent : tally et UMD sur `ptzview`, barre lumineuse rouge/verte
+  (`mesures/2026-11-29-tally-umd-bench.md`).
 
 ## Étape 4 — Pilotage PTZ (conception : `pilotage.md`, ADR 0015)
 - [x] Architecture du pilotage : entrées, mappage, contrôleur, pilotes, catalogue.
@@ -84,7 +85,7 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
   55–70 ms après un débranchement ; `mesures/2026-11-28-ds4-pi.md`).
 - [x] Agent : retour manette (barre lumineuse bleu/orange, vibration sur preset
   et erreur, désactivée par défaut, `rumble` dans le profil ; règle udev pour
-  les LED). Rouge/vert avec le tally : plus tard.
+  les LED). Rouge/vert avec le tally : fait (2026-11-29).
 - [x] Core : bibliothèque de profils et éditeur sur le dessin de la DS4
   (sensibilité des axes, vibration), profil et sortie suivie par poste, blocs
   `control` et `input` dans la config des postes.

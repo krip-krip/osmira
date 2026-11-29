@@ -1,9 +1,10 @@
 """Feedback to the operator on the input devices (ADR 0016 §6).
 
-- Indicator (light bar): WARNING when there is no camera to control or when
-  its driver is in error, READY otherwise. Re-evaluated every `period_s` and
-  when a device appears; sent only when it changes. Tally (PGM, PVW) will
-  come before READY.
+- Indicator (light bar), first that applies: WARNING when there is no camera
+  to control or when its driver is in error; PGM or PVW when the controlled
+  camera has that tally (from the Core); READY otherwise. Re-evaluated every
+  `period_s`, when a device appears and when `refresh()` is called (tally
+  change); sent only when it changes.
 - Pulse (rumble): CONFIRM when a device recalls a preset, STORED when it
   stores one, ERROR on every device when the controlled camera starts
   refusing or missing commands (once per problem, not at every retry).
@@ -30,8 +31,10 @@ class Feedback:
         module: base.InputModule,
         rumble: Callable[[str, Pulse], bool] = lambda source, pulse: True,
         period_s: float = 0.25,
+        tally: Callable[[str], str] = lambda camera_id: "off",
     ) -> None:
         self._controller = controller
+        self._tally = tally
         self._rumble = rumble
         self._module = module
         self._period_s = period_s
@@ -64,6 +67,12 @@ class Feedback:
         driver = self._target_driver()
         if driver is None or driver.last_error is not None:
             return Indicator.WARNING
+        target = self._controller.target
+        match self._tally(target) if target is not None else "off":
+            case "pgm":
+                return Indicator.PGM
+            case "pvw":
+                return Indicator.PVW
         return Indicator.READY
 
     def refresh(self) -> None:

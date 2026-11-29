@@ -65,7 +65,11 @@
     reconnexion.
   - L'agent annonce son **catalogue** (pilotes, types d'entrée) dans son signal
     de vie ; le Core s'en sert pour le menu des pilotes.
-- Pilote `ptzview` (bascule, tally, UMD).
+- Pilote `ptzview` (bascule, tally, UMD). Tally et UMD reçus par SSE, poussés
+  sur l'entrée de la caméra et écrits dans `ptzview.conf` ; vérifiés à chaque
+  signal de vie (5 s) contre le `/status` de `ptzview`. Gardés en mémoire
+  seulement : après un redémarrage de l'agent sans Core, tally éteint et nom
+  des caméras ; pendant une coupure du Core, le dernier tally reste.
 
 ### OsmiraCore (Python, FastAPI)
 - Modèle de données (première version, à détailler dans `docs/api.md`) :

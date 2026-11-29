@@ -6,7 +6,9 @@ drivers. The agent tells it:
 - the configuration: which cameras this station may control (their
   "control" block), the gamepad profile, the output the gamepad follows;
 - the camera shown on that output: it becomes the controlled camera (the
-  old one is stopped first).
+  old one is stopped first);
+- the tally of each camera (`tally_of`, `refresh_feedback()` when it
+  changes): the light bar turns red (PGM) or green (PVW).
 A camera switch asked on the gamepad goes back to the agent (`on_switch`),
 which switches the picture and tells the Core.
 
@@ -48,6 +50,7 @@ class Pilot:
         stop_timeout_s: float = 2.0,
     ) -> None:
         self.on_switch: OnSwitch | None = None  # set by the agent
+        self.tally_of: Callable[[str], str] = lambda camera_id: "off"  # set by the agent
         self._controller = Controller(
             create_driver=create_driver or drivers.create,
             on_select=self._switch,
@@ -55,7 +58,12 @@ class Pilot:
         )
         self._module = input_module if input_module is not None else _evdev()
         self._mapper = Mapper(profiles.builtin(), self._emit, self._lost, allow_store)
-        self._feedback = Feedback(self._controller, self._module, rumble=self._wants_rumble)
+        self._feedback = Feedback(
+            self._controller,
+            self._module,
+            rumble=self._wants_rumble,
+            tally=lambda camera_id: self.tally_of(camera_id),
+        )
         self._profile_data: dict[str, Any] | None = None
         self.output = 1  # video output whose camera the gamepad drives
 
@@ -86,6 +94,10 @@ class Pilot:
                 log.info("driving camera %s", self._controller.target)
             elif camera_id is not None:
                 log.info("camera %s shown, not controllable from this station", camera_id)
+
+    def refresh_feedback(self) -> None:
+        """A tally changed: update the light bar now rather than at the next period."""
+        self._feedback.refresh()
 
     @staticmethod
     def _profiles(data: dict[str, Any] | None) -> list[Profile]:
