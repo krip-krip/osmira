@@ -47,10 +47,12 @@ From the Web Control supplement:
 | OFF (factory default) | no credentials | administrator credentials |
 | ON | camera-control or administrator credentials | administrator credentials |
 
-`aw_ptz` and `aw_cam` are Live level. The authentication scheme (Digest or
-Basic) is **not documented**: it is the driver option `auth` (`digest` by
-default). "User auth." is OFF on the test cameras, so the scheme is still
-unverified. HTTP `401` is reported as "authentication refused".
+`aw_ptz` and `aw_cam` are Live level. The manual does not give the
+authentication scheme; the camera uses **HTTP Digest** (`realm="Control"`,
+`qop="auth"`), checked on the Admin level of firmware V3.20 (2026-11-29).
+It is the driver option `auth` (`digest` by default). "User auth." is OFF
+on the test cameras, so Live control needs no credentials there. HTTP `401`
+is reported as "authentication refused".
 
 ## 3. Commands used by the driver
 
@@ -154,7 +156,25 @@ MediaMTX as caller (`docs/environnement-de-test.md`). Relevant CGIs:
 | TSL 5.0 tally input | `/cgi-bin/set_tsl_info` (`index` 0–65534, `port`), `get_tsl_info` | Admin |
 
 Stream modes include `srt_h264`, `srt_h264_uhd`, `srt_h265`, `srt_h265_uhd`;
-the available CGIs depend on the camera's streaming mode. TSL 5.0 could
+the available CGIs depend on the camera's streaming mode.
+
+Changing the SRT encoder settings (firmware V3.20, checked 2026-11-29;
+details in `docs/mesures/2026-11-29-ue150-streaming-settings.md`):
+
+1. `GET /cgi-bin/srt_ctrl?cmd=stop` (`204`); settings are refused while
+   streaming;
+2. `POST /cgi-bin/set_h265` with `h265_transmit=1&h265_resolution=1920&
+   framerate=50&h265_bandwidth=16384` (`set_h264` with `h264_*` fields in
+   `srt_h264` mode); stream mode: `POST /cgi-bin/set_stream_mode`
+   (`mode=srt_h265`);
+3. `GET /cgi-bin/srt_ctrl?cmd=start` (answers `503`, the stream restarts by
+   itself, picture back in ~10 s);
+4. check with `GET /cgi-bin/get_video_over_ip`.
+
+A `GET` on `set_h265`, a change while streaming or a value outside the
+allowed list is silently ignored (`200` with the current settings). SRT at
+1920×1080, 50 fps: only 16 384, 20 480 or 24 576 kb/s; 1 024 to 14 336 kb/s
+at 25 fps and below. TSL 5.0 could
 light the camera's own tally lamp later.
 
 ## 8. Measured on the test bench (2026-11-28)
@@ -200,10 +220,13 @@ difference (invisible on the picture).
 mechanical start ~75 ms after `#PTS`, ~200 ms acceleration ramp, then the
 picture follows the head ~400 ms later over SRT/H.265 (~200 ms on the
 camera's MJPEG): most of the delay is inside the camera.
+Bitrate (16–24 Mb/s) makes no difference; 25 fps adds ~200 ms; SRT H.264
+is ~50 ms slower than H.265: keep SRT H.265 1080p50
+(`docs/mesures/2026-11-29-ue150-streaming-settings.md`).
 
 ## 9. Open points
 
-- Authentication scheme (Digest or Basic) when "User auth." is on.
+- Digest checked on the Admin level; to confirm on Live control with "User auth." on.
 - Does the camera stop by itself when commands stop without a stop
   (agent killed, cable pulled)? Not measured yet.
 - Update notifications (§6) for coexistence with an RP150 panel.

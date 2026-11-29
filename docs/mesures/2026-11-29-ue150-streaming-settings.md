@@ -87,5 +87,23 @@ something moving in the shot) but the same lag.
 
 - **H.264 is ~50 ms slower than H.265** at the same frame rate and bitrate
   (and ~85 ms slower at 25 fps). No gain: keep SRT H.265.
-- `ptzview` decodes HEVC only: during this test the Pi could not show
-  `cam1`.
+- `ptzview` decodes HEVC only: during this test the Pi showed `cam1` as
+  connected but without picture (NO SIGNAL, 0 fps; log: "le décodeur ne
+  propose pas DRM_PRIME").
+
+Restored: H.264 channel back to 1920, 25 fps, 10 240 kb/s; mode back to
+`srt_h265` (1920, 50 fps, 16 384 kb/s). The Pi showed `cam1` again
+(49.8 fps). Control series on H.265: **365 ms** (correlation 0.97), in the
+range of the reference.
+
+## Conclusions
+
+- The best setting is the original one: **SRT H.265, 1080p50**, any
+  allowed bitrate (16 384 kb/s kept). About 350 ms from head motion to
+  picture on the PC.
+- None of bitrate, codec or a lower frame rate reduces the camera's encoder
+  delay; the frame rate makes it worse when lowered.
+- Not tested, by choice: resolution 1280 (not wanted in production), DNR
+  (image quality), RTSP and NDI HX2 outputs.
+- What remains on the camera side: the encoder delay itself (~300 ms,
+  firmware), the pan/tilt acceleration ramp (~200 ms, camera menu).
