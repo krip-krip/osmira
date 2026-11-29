@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import Right, Source, StationCatalog
+from osmiracore.models import Driver, Right, Source, StationCatalog
 from osmiracore.schemas import (
     Catalog,
     CatalogOut,
@@ -85,12 +85,21 @@ def full_catalog(session: Session) -> CatalogOut:
     )
 
 
+def offered_drivers(session: Session) -> dict[str, KnownDriver]:
+    """What the source form offers: the declarative drivers of the Core
+    (always there, ADR 0018) and the built-in drivers stations reported."""
+    offered = known_drivers(session)
+    for row in session.scalars(select(Driver).order_by(Driver.name)):
+        offered[row.name] = KnownDriver(name=row.name, label=row.label, declarative=True)
+    return dict(sorted(offered.items()))
+
+
 def driver_warnings(session: Session) -> dict[str, list[str]]:
-    """Per source id: stations allowed to drive it that do not know its driver."""
-    reported = {
-        row.station_id: {d.name for d in Catalog.model_validate(row.payload).drivers}
-        for row in _rows(session)
-    }
+    """Per source id: stations allowed to drive it that do not know its driver
+    (built-in driver missing, or no engine for a declarative one)."""
+    catalogs = {row.station_id: Catalog.model_validate(row.payload) for row in _rows(session)}
+    reported = {sid: {d.name for d in c.drivers} for sid, c in catalogs.items()}
+    declarative = set(session.scalars(select(Driver.name)))
     query = (
         select(Right.station_id, Source.id, Source.control_driver)
         .join(Source, Source.id == Right.source_id)
@@ -102,6 +111,10 @@ def driver_warnings(session: Session) -> dict[str, list[str]]:
         names = reported.get(station_id)
         if names is None:
             message = f"no catalog from {station_id} yet"
+        elif driver in declarative:
+            if "http" in catalogs[station_id].engines:
+                continue
+            message = f"{station_id} cannot run declarative drivers (agent not up to date?)"
         elif driver not in names:
             message = f"driver {driver} unknown on {station_id} (agent not up to date?)"
         else:
@@ -120,6 +133,8 @@ def check_options(session: Session, driver: str, options: dict[str, Any]) -> dic
     options = {k: v for k, v in options.items() if v is not None}
     if driver == NO_DRIVER:
         return {}
+    if session.get(Driver, driver) is not None:  # declarative: everything is in its definition
+        return validate_options(DriverInfo(name=driver), options)
     known = known_drivers(session).get(driver)
     if known is None:
         return options

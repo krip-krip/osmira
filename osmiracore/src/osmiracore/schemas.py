@@ -310,6 +310,20 @@ class ConfigControl(StrictModel):
     username: str | None
     password: str | None
     options: dict[str, Any]
+    # Declarative driver of the Core (ADR 0018): run by the agent's engine.
+    # None: a built-in driver of the agent, found by name.
+    definition: dict[str, Any] | None = None
+
+
+class DriverOut(StrictModel):
+    """A declarative driver (ADR 0018, docs/drivers/declarative.md)."""
+
+    name: str
+    label: str
+    definition: dict[str, Any]
+    capabilities: dict[str, Any]
+    # Sources that use it (a used driver cannot be deleted).
+    sources: list[str] = Field(default_factory=list)
 
 
 class ConfigProfile(ProfileData):
@@ -505,6 +519,9 @@ class Catalog(LenientModel):
     drivers: list[DriverInfo] = Field(default_factory=list)
     inputs: list[InputInfo] = Field(default_factory=list)
     gamepads: list[GamepadInfo] = Field(default_factory=list)
+    # Engines for the declarative drivers of the Core, with their version
+    # ({"http": 1}); empty: agent older than ADR 0018.
+    engines: dict[str, int] = Field(default_factory=dict)
 
 
 class StationStatusIn(LenientModel):
@@ -551,9 +568,11 @@ class StationCatalogOut(StrictModel):
 
 
 class KnownDriver(DriverInfo):
-    """A driver reported by at least one station (most recent description)."""
+    """A driver reported by at least one station (most recent description),
+    or a declarative driver of the Core (`declarative`, ADR 0018)."""
 
     stations: list[str] = Field(default_factory=list)
+    declarative: bool = False
 
 
 class CatalogOut(StrictModel):

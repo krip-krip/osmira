@@ -187,3 +187,31 @@ async def test_drive_without_feedback(created):
     )
 
     assert pad.indicators == [] and pad.pulses == []
+
+
+def test_definition_file_is_tried_with_the_declarative_engine(created, tmp_path):
+    from test_control_declarative import PANASONIC
+
+    from osmiracam_agent.control.drivers.declarative import DeclarativeDriver
+
+    path = tmp_path / "driver.json"
+    path.write_text(json.dumps(PANASONIC))
+
+    # No camera at that address: the driver is built, the stop is not confirmed.
+    code = cli.main(["--definition", str(path), "--host", "127.0.0.1", "--port", "9", "stop"])
+
+    assert isinstance(created[0], DeclarativeDriver) and code == 1
+
+
+def test_invalid_definition_file_is_explained(tmp_path, capsys):
+    path = tmp_path / "driver.json"
+    path.write_text('{"name": "x", "commands": {}}')
+
+    assert cli.main(["--definition", str(path), "--host", "127.0.0.1", "stop"]) == 2
+    assert "'pan_tilt' is required" in capsys.readouterr().err
+
+
+def test_catalog_announces_the_declarative_engine(capsys):
+    assert cli.main(["catalog"]) == 0
+
+    assert json.loads(capsys.readouterr().out)["engines"] == {"http": 1}

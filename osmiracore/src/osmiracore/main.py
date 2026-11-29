@@ -20,6 +20,7 @@ from sqlalchemy.orm import sessionmaker
 from osmiracore import __version__
 from osmiracore.api import (
     catalog,
+    drivers,
     input_profiles,
     links,
     matrix,
@@ -35,6 +36,7 @@ from osmiracore.services.events import EventBus
 from osmiracore.services.srt import SrtCollector
 from osmiracore.settings import Settings, load_settings
 from osmiracore.web import admin, media
+from osmiracore.web import drivers as drivers_web
 from osmiracore.web import links as links_web
 from osmiracore.web import profiles as profiles_web
 from osmiracore.web import routes as web
@@ -119,6 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok", "version": __version__}
 
     app.include_router(sources.router)
+    app.include_router(drivers.router)
     app.include_router(catalog.router)
     app.include_router(stations.router)
     app.include_router(input_profiles.router)
@@ -133,6 +136,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(media.router)
     app.include_router(links_web.router)
     app.include_router(tally_web.router)
+    app.include_router(drivers_web.router)
     app.mount("/static", StaticFiles(directory=web.STATIC_DIR), name="static")
     return app
 

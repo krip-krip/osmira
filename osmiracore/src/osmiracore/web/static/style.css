@@ -260,3 +260,6 @@ form.umd input[type="text"] { width: 14rem; }
 
 /* Source form: the Control fields only for a controllable source (a camera). */
 fieldset.control:has(input[name="controllable"]:not(:checked)) .control-fields { display: none; }
+
+/* Driver definition: a code editor feel, wide enough for JSON. */
+textarea.code { width: 100%; font-size: 0.85rem; line-height: 1.35; tab-size: 2; white-space: pre; }

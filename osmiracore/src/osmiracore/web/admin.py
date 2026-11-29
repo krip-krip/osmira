@@ -47,7 +47,7 @@ def source_list(
         {
             "active": "sources",
             "sources": views,
-            "drivers": catalog.known_drivers(session),
+            "drivers": catalog.offered_drivers(session),
             "driver_warnings": catalog.driver_warnings(session),
         },
     )
@@ -147,11 +147,11 @@ def source_delete(session: SessionDep, bus: BusDep, source_id: str) -> RedirectR
 
 def _driver(session: Session, form: SourceForm) -> DriverInfo | None:
     """Description of the chosen driver, None if no station reported it."""
-    return catalog.known_drivers(session).get(form.driver.strip())
+    return catalog.offered_drivers(session).get(form.driver.strip())
 
 
 def _control_context(session: Session, form: SourceForm) -> dict[str, object]:
-    drivers = catalog.known_drivers(session)
+    drivers = catalog.offered_drivers(session)
     return {"drivers": drivers, "driver": drivers.get(form.driver.strip())}
 
 
