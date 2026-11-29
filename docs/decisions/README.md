@@ -37,6 +37,7 @@ Règles :
 | [0015](0015-architecture-pilotage.md) | Architecture du pilotage : entrées, mappage, contrôleur, pilotes, catalogue remonté | Accepté |
 | [0016](0016-manette-dualshock4.md) | Manette DualShock 4 : mappage, retour et bascule | Accepté |
 | [0017](0017-sources.md) | Sources instead of cameras (stream type, via, controllable source) | Accepted |
+| [0018](0018-declarative-drivers.md) | Declarative camera drivers stored in the Core (HTTP engine) | Accepted |
 
 ## Modèle
 

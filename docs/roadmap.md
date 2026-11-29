@@ -108,8 +108,15 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
   par l'agent, bascule à la croix suivie par la matrice, Core arrêté sans
   effet sur le pilotage (`mesures/2026-11-28-pilotage-agent.md`).
 
+- [x] Pilotes déclaratifs écrits dans le Core (ADR 0018) : page Drivers,
+  `/api/drivers`, moteur HTTP de l'agent, exemple Panasonic identique au pilote
+  intégré, `osmiracam-ptz --definition`.
+- [ ] Essai du pilote déclaratif Panasonic sur l'UE150 (`osmiracam-ptz
+  --definition`, puis par l'agent).
+
 ## Ensuite
-- [ ] Pilotes Sony FR7, Canon.
+- [ ] Pilotes Sony FR7, Canon (déclaratifs si leur API HTTP le permet ;
+  moteur VISCA over IP à décider).
 - [ ] Pupitre du fabricant (AW-RP150…) : comme entrée d'Osmira ou en cohabitation.
 - [ ] Modules de tally (mélangeur…).
 - [ ] Plusieurs sites, relais local.

@@ -348,6 +348,26 @@ curl -N localhost:8000/api/stations/panelTest/events
   connaît pas son pilote, ou n'a pas encore envoyé de catalogue. La page d'un
   poste montre son catalogue.
 
+### Pilotes déclaratifs (ADR 0018)
+
+Un pilote déclaratif est une définition JSON écrite dans le Core (format :
+`docs/drivers/declarative.md`). Le corps de `POST` et `PUT` **est** la
+définition.
+- `GET /api/drivers` → liste : `name`, `label`, `definition`, `capabilities`
+  (déduites des commandes), `sources` (sources qui l'utilisent).
+- `POST /api/drivers` (`201`) · `GET|PUT|DELETE /api/drivers/{name}`.
+  `422` : définition refusée, avec l'endroit (`commands.zoom.query.cmd: unknown
+  value encoding 'sped'`) ; `409` : nom déjà pris, `none`, ou nom d'un pilote
+  intégré annoncé par un poste ; `DELETE` refusé (`409`) tant qu'une source
+  l'utilise. Le nom ne change pas (`PUT` avec un autre nom : `422`).
+- `GET /api/drivers/examples` → exemples livrés avec le Core.
+- Une source qui l'utilise a `control.driver` = son nom et pas d'options. La
+  configuration du poste porte alors `control.definition` (sinon `null` :
+  pilote intégré à l'agent). Modifier un pilote utilisé change la `version`
+  des configurations concernées.
+- Le catalogue d'un agent annonce ses moteurs : `"engines": {"http": 1}` ; la
+  page Sources signale un poste qui ne sait pas exécuter un pilote déclaratif.
+
 ### Serveurs média et statistiques SRT (ADR 0010)
 
 - `GET|POST /api/media-servers`, `GET|PUT|DELETE /api/media-servers/{id}` :
