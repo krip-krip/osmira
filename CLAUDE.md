@@ -15,8 +15,14 @@ Architecture : @docs/architecture.md
 
 - Réponds en français. **Tout le code en anglais** : identifiants, routes
   d'API, champs JSON, commentaires, messages de commit (un poste OsmiraCam =
-  `station`). Seule la documentation (`docs/`, README) reste en français
-  pour l'instant.
+  `station`). **Depuis le 2026-11-29, tout nouveau document du dépôt
+  (`docs/`, README, ADR, mesures) et tout nom de fichier sont aussi en
+  anglais.** Les documents existants en français restent tels quels tant
+  qu'on ne les retraduit pas. Les échanges avec l'utilisateur restent en
+  français.
+- Les manuels constructeurs ne sont pas versionnés (droits d'auteur, poids) :
+  ils restent en local dans `docs/PTZ_manuals/` (ignoré par git) ; le dépôt
+  garde une fiche de synthèse par marque dans `docs/drivers/`.
 - L'utilisateur est technicien broadcast, à l'aise en Linux et ligne de commande,
   débutant en git et peu à l'aise en C. Explique les commandes git avant de les
   lancer, en une ligne.

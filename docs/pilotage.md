@@ -382,7 +382,7 @@ L'architecture prévoit deux usages, à étudier plus tard :
    notifications d'état en TCP) pour savoir qu'un autre la pilote, et ne se bat
    pas avec lui.
 
-## Notes Panasonic AW-UE150 (`PTZ_manuals/`)
+## Notes Panasonic AW-UE150 (fiche : `drivers/Panasonic_AW-HUE150.md`)
 
 Pilote : `control/drivers/panasonic_aw.py` (`panasonic_aw`). Options :
 `min_interval_ms` (40), `timeout_ms` (1000), `auth` (`digest` | `basic`).
