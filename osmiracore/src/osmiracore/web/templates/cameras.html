@@ -11,7 +11,7 @@
 <div class="scroll">
   <table class="list">
     <thead>
-      <tr><th>Id</th><th>Label</th><th>Source</th><th>Declared</th><th>Received</th><th>Control</th><th></th></tr>
+      <tr><th>Id</th><th>Label</th><th>Via</th><th>Declared</th><th>Received</th><th>Control</th><th></th></tr>
     </thead>
     <tbody>
       {% for c in cameras %}{% set m = c.media %}{% set r = c.received %}
@@ -19,7 +19,7 @@
         <td><a href="/cameras/{{ c.id }}">{{ c.id }}</a></td>
         <td>{{ c.label }}</td>
         <td>
-          {% if m.source == "media_server" %}via <a href="/media-servers/{{ m.media_server_id }}/media">{{ m.media_server_id }}</a> / {{ m.path or "?" }}
+          {% if m.via == "media_server" %}via <a href="/media-servers/{{ m.media_server_id }}/media">{{ m.media_server_id }}</a> / {{ m.path or "?" }}
           {% else %}direct · {{ m.mode }}{% if m.host or m.port %} {{ m.host or "" }}:{{ m.port or "" }}{% endif %}{% endif %}
           {% if m.srt_url_overridden %}<span class="badge warn" title="computed: {{ m.srt_url_computed or 'none' }}">override</span>{% endif %}
           <span class="sub mono">{{ m.srt_url }}</span>
@@ -32,7 +32,7 @@
           {% else %}<span class="muted">auto</span>{% endif %}
           <span class="sub">SRT {{ m.latency_ms }} ms</span>
         </td>
-        {% set src = c.source %}
+        {% set src = c.server_stream %}
         <td>
           {% if r %}
             {% if src and src.codec %}{{ src.codec|upper }} {% endif %}{% if r.width and r.height %}{{ r.width }}x{{ r.height }} · {% endif %}{{ "%.1f"|format(r.fps) }} fps

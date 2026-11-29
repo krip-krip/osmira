@@ -79,7 +79,7 @@ def test_declared_values_differing_from_the_stream(setup):
 def test_form_blank_fields_mean_auto(setup):
     form = {
         "label": "CAM 1",
-        "source": "direct",
+        "via": "direct",
         "srt_url": "srt://m",
         "latency_ms": "40",
         "codec": "",

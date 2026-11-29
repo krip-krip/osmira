@@ -45,8 +45,8 @@ class CameraForm(BaseModel):
 
     id: str = ""
     label: str = ""
-    # Source of the picture (see schemas.Media).
-    source: str = "media_server"
+    # How the picture arrives (see schemas.Media.via).
+    via: str = "direct"  # by default the stations receive the sender itself
     media_server_id: str = ""
     path: str = ""
     direct_mode: str = "caller"
@@ -74,7 +74,7 @@ class CameraForm(BaseModel):
         return cls(
             id=camera.id,
             label=camera.label,
-            source=camera.media_source,
+            via=camera.media_via,
             media_server_id=camera.media_server_id or "",
             path=camera.media_path or "",
             direct_mode=camera.direct_mode or "caller",
@@ -136,13 +136,13 @@ class CameraForm(BaseModel):
         return {
             "label": self.label.strip(),
             "media": {
-                "source": self.source,
+                "via": self.via,
                 **(
                     {
                         "media_server_id": self.media_server_id or None,
                         "path": self.path.strip() or None,
                     }
-                    if self.source == "media_server"
+                    if self.via == "media_server"
                     else {
                         "mode": self.direct_mode,
                         "host": self.direct_host.strip() or None,
@@ -324,9 +324,9 @@ def preview_camera(form: CameraForm, server: MediaServer | None) -> Camera:
     port = form.direct_port.strip()
     return Camera(
         id=form.id or "new",
-        media_source=form.source,
-        media_server=server if form.source == "media_server" else None,
-        media_server_id=server.id if server and form.source == "media_server" else None,
+        media_via=form.via,
+        media_server=server if form.via == "media_server" else None,
+        media_server_id=server.id if server and form.via == "media_server" else None,
         media_path=form.path.strip() or None,
         direct_mode=form.direct_mode,
         direct_host=form.direct_host.strip() or None,

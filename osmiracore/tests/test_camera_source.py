@@ -5,7 +5,7 @@ import httpx2
 import pytest
 
 API = "http://192.168.104.253:9997"
-VIA_MTX = {"source": "media_server", "media_server_id": "mtx", "path": "cam1"}
+VIA_MTX = {"via": "media_server", "media_server_id": "mtx", "path": "cam1"}
 
 
 class FakeMediaMTX:
@@ -92,7 +92,7 @@ def test_url_via_a_media_server(client, mtx):
 
 
 @pytest.mark.parametrize(
-    ("source", "url"),
+    ("params", "url"),
     [
         (
             {"mode": "caller", "host": "192.168.105.51", "port": 2020},
@@ -105,8 +105,8 @@ def test_url_via_a_media_server(client, mtx):
         ),
     ],
 )
-def test_url_direct_from_the_camera(client, source, url):
-    assert create(client, source="direct", **source).status_code == 201
+def test_url_direct_from_the_camera(client, params, url):
+    assert create(client, via="direct", **params).status_code == 201
 
     assert media(client)["srt_url"] == url
 
@@ -114,21 +114,20 @@ def test_url_direct_from_the_camera(client, source, url):
 @pytest.mark.parametrize(
     "bad",
     [
-        {"source": "media_server", "path": "cam1"},  # no server
-        {"source": "media_server", "media_server_id": "mtx"},  # no path
-        {"source": "direct", "mode": "caller", "port": 2020},  # caller without host
-        {"source": "direct", "mode": "listener"},  # no port
+        {"via": "media_server", "path": "cam1"},  # no server
+        {"via": "media_server", "media_server_id": "mtx"},  # no path
+        {"via": "direct", "mode": "caller", "port": 2020},  # caller without host
+        {"via": "direct", "mode": "listener"},  # no port
         {**VIA_MTX, "path": "cam 1"},
     ],
 )
-def test_incomplete_source_is_refused(client, mtx, bad):
+def test_incomplete_via_is_refused(client, mtx, bad):
     assert create(client, **bad).status_code == 422
 
 
 def test_unknown_media_server_is_404(client):
     assert (
-        create(client, source="media_server", media_server_id="nope", path="cam1").status_code
-        == 404
+        create(client, via="media_server", media_server_id="nope", path="cam1").status_code == 404
     )
 
 
@@ -155,7 +154,7 @@ def test_override_then_back_to_the_computed_url(client, mtx):
 def test_sending_back_the_computed_url_is_not_an_override(client, mtx):
     create(client, **VIA_MTX)
     m = media(client)
-    body = {k: m[k] for k in ("source", "media_server_id", "path", "srt_url", "latency_ms")}
+    body = {k: m[k] for k in ("via", "media_server_id", "path", "srt_url", "latency_ms")}
 
     client.put("/api/cameras/cam1", json={"label": "CAM1", "media": body})
 
@@ -163,7 +162,7 @@ def test_sending_back_the_computed_url_is_not_an_override(client, mtx):
 
 
 def test_override_works_in_every_mode(client):
-    create(client, source="direct", mode="listener", port=9000, srt_url="srt://:9001?mode=listener")
+    create(client, via="direct", mode="listener", port=9000, srt_url="srt://:9001?mode=listener")
 
     assert media(client)["srt_url"] == "srt://:9001?mode=listener"
     assert media(client)["srt_url_computed"] == "srt://:9000?mode=listener"
@@ -244,36 +243,38 @@ def test_exposed_media_of_an_unreachable_server(client, mtx):
 # --- pages -------------------------------------------------------------------
 
 
-def test_new_camera_form_starts_with_the_source(client, mtx):
+def test_new_camera_form_starts_with_via(client, mtx):
     page = client.get("/cameras/new").text
 
-    assert page.index('name="source"') < page.index('name="label"')
-    assert 'value="media_server" checked' in page
-    assert "MediaMTX (mtx)" in page
+    assert page.index('name="via"') < page.index('name="label"')
+    assert 'value="direct" checked' in page  # direct from the sender by default
+    via_server = client.get("/cameras/new?via=media_server").text
+    assert 'value="media_server" checked' in via_server
+    assert "MediaMTX (mtx)" in via_server
 
 
-def test_source_block_shows_the_computed_url(client, mtx):
+def test_via_block_shows_the_computed_url(client, mtx):
     via = client.post(
-        "/cameras/source", data={"source": "media_server", "media_server_id": "mtx", "path": "cam2"}
+        "/cameras/via", data={"via": "media_server", "media_server_id": "mtx", "path": "cam2"}
     )
     listener = client.post(
-        "/cameras/source",
-        data={"source": "direct", "direct_mode": "listener", "direct_port": "9000"},
+        "/cameras/via",
+        data={"via": "direct", "direct_mode": "listener", "direct_port": "9000"},
     )
-    overridden = client.post("/cameras/source", data={"source": "direct", "srt_url": "srt://x:1"})
+    overridden = client.post("/cameras/via", data={"via": "direct", "srt_url": "srt://x:1"})
 
     assert "srt://192.168.104.253:8890?mode=caller&amp;streamid=read:cam2" in via.text
     assert "srt://:9000?mode=listener" in listener.text
     assert "Only one" in listener.text  # listener caveat
     assert "Override active" in overridden.text
-    assert "— incomplete source —" in overridden.text
+    assert "— incomplete settings —" in overridden.text
 
 
 def test_create_a_camera_via_media_server_from_the_form(client, mtx):
     form = {
         "id": "cam1",
         "label": "CAM 1",
-        "source": "media_server",
+        "via": "media_server",
         "media_server_id": "mtx",
         "path": "cam1",
         "latency_ms": "20",
@@ -301,12 +302,12 @@ def test_exposed_media_page_offers_to_create_cameras(client, mtx):
 
     assert "cam1" in page and "cam2" in page
     assert page.count("Create camera") == 2  # cam2 and program, not cam1 (already used)
-    assert "/cameras/new?source=media_server&amp;media_server_id=mtx&amp;path=cam2" in page
+    assert "/cameras/new?via=media_server&amp;media_server_id=mtx&amp;path=cam2" in page
 
 
 def test_prefilled_camera_form(client, mtx):
     page = client.get(
-        "/cameras/new?source=media_server&media_server_id=mtx&path=cam2&id=cam2&label=CAM2"
+        "/cameras/new?via=media_server&media_server_id=mtx&path=cam2&id=cam2&label=CAM2"
     ).text
 
     assert 'value="cam2"' in page
@@ -331,8 +332,8 @@ def test_deleting_a_used_server_from_the_page_explains_why(client, mtx):
 
 def test_path_list_loader_has_its_own_target(client, mtx):
     """htmx attributes are inherited: without its own target, the path list
-    would replace the whole Source block (seen in a real browser)."""
-    page = client.get("/cameras/new").text
+    would replace the whole Via block (seen in a real browser)."""
+    page = client.get("/cameras/new?via=media_server").text
     loader = page[
         page.index('id="path-options"') : page.index("</span>", page.index('id="path-options"'))
     ]

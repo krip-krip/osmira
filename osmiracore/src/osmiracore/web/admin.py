@@ -38,7 +38,7 @@ def camera_list(
 ) -> HTMLResponse:
     received = heartbeat.received_media(session, settings.online_timeout_s)
     views = [
-        cameras.to_out(c, received.get(c.id), collector.source_of(c))
+        cameras.to_out(c, received.get(c.id), collector.server_stream(c))
         for c in cameras.list_cameras(session)
     ]
     return TEMPLATES.TemplateResponse(
@@ -57,7 +57,7 @@ def camera_list(
 def camera_new(
     request: Request,
     session: SessionDep,
-    source: str | None = None,
+    via: str | None = None,
     media_server_id: str = "",
     path: str = "",
     id: str = "",  # noqa: A002  (form field name)
@@ -65,20 +65,18 @@ def camera_new(
 ) -> HTMLResponse:
     """Empty form, or prefilled from a media exposed by a media server."""
     form = CameraForm(id=id, label=label, media_server_id=media_server_id, path=path)
-    if source in ("media_server", "direct"):
-        form.source = source
-    elif not media_servers.list_servers(session):
-        form.source = "direct"  # no media server declared yet
+    if via in ("media_server", "direct"):
+        form.via = via
     return _camera_form(request, session, form, is_new=True)
 
 
-@router.post("/cameras/source")
-def camera_source(
+@router.post("/cameras/via")
+def camera_via(
     request: Request, session: SessionDep, form: Annotated[CameraForm, Form()]
 ) -> HTMLResponse:
-    """The Source block alone, redrawn while the user changes it (htmx)."""
+    """The Via block alone, redrawn while the user changes it (htmx)."""
     return TEMPLATES.TemplateResponse(
-        request, "_camera_source.html", {"form": form, **_source_context(session, form)}
+        request, "_camera_via.html", {"form": form, **_via_context(session, form)}
     )
 
 
@@ -157,10 +155,10 @@ def _control_context(session: Session, form: CameraForm) -> dict[str, object]:
     return {"drivers": drivers, "driver": drivers.get(form.driver.strip())}
 
 
-def _source_context(session: Session, form: CameraForm) -> dict[str, object]:
+def _via_context(session: Session, form: CameraForm) -> dict[str, object]:
     servers = media_servers.list_servers(session)
     server = next((s for s in servers if s.id == form.media_server_id), None)
-    if form.source == "media_server" and server is None and servers:
+    if form.via == "media_server" and server is None and servers:
         server = servers[0]
         form.media_server_id = server.id
     computed = cameras.computed_url(preview_camera(form, server), server)
@@ -185,7 +183,7 @@ def _camera_form(
             "is_new": is_new,
             "password_set": password_set,
             "errors": errors or [],
-            **_source_context(session, form),
+            **_via_context(session, form),
             **_control_context(session, form),
         },
         status_code=422 if errors else 200,

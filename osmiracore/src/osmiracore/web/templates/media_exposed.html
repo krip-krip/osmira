@@ -30,7 +30,7 @@
         <td>{{ p.readers }}</td>
         <td>{% for c in p.cameras %}<a href="/cameras/{{ c }}">{{ c }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">–</span>{% endfor %}</td>
         <td class="actions">
-          {% if not p.cameras %}<a href="/cameras/new?source=media_server&amp;media_server_id={{ server.id }}&amp;path={{ p.name|urlencode }}&amp;id={{ p.name|urlencode }}&amp;label={{ p.name|upper|urlencode }}">Create camera</a>{% endif %}
+          {% if not p.cameras %}<a href="/cameras/new?via=media_server&amp;media_server_id={{ server.id }}&amp;path={{ p.name|urlencode }}&amp;id={{ p.name|urlencode }}&amp;label={{ p.name|upper|urlencode }}">Create camera</a>{% endif %}
         </td>
       </tr>
       {% endfor %}

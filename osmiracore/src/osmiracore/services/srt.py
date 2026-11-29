@@ -28,7 +28,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from osmiracore.models import Camera, MediaServer, SrtSample, StationMetric, StationSample
-from osmiracore.schemas import ExposedMedia, ExposedPath, MediaServerState, SourceMedia, SrtLink
+from osmiracore.schemas import ExposedMedia, ExposedPath, MediaServerState, ServerStream, SrtLink
 
 log = logging.getLogger(__name__)
 
@@ -159,14 +159,14 @@ class SrtCollector:
         await asyncio.to_thread(self._store, samples, now)
         return len(samples)
 
-    def source_of(self, camera: Camera) -> SourceMedia | None:
+    def server_stream(self, camera: Camera) -> ServerStream | None:
         """The camera's stream as a media server sees it (codec, size, ready)."""
         if camera.media_server_id and camera.media_path:
             state = self.states.get(camera.media_server_id)
             info = state.paths.get(camera.media_path) if state else None
             if info is None:
                 return None
-            return SourceMedia(
+            return ServerStream(
                 server_id=camera.media_server_id,
                 path=camera.media_path,
                 ready=info.ready,
@@ -181,7 +181,7 @@ class SrtCollector:
         for server_id, state in self.states.items():
             info = state.paths.get(path)
             if info is not None and self._server_hosts.get(server_id) == host:
-                return SourceMedia(
+                return ServerStream(
                     server_id=server_id,
                     path=path,
                     ready=info.ready,

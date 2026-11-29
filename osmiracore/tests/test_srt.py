@@ -235,7 +235,7 @@ def test_station_link_dropped_stays_the_sender_drop(setup, mediamtx):
     assert tagged.packets_dropped == 3
 
 
-def test_server_state_and_camera_source(setup):
+def test_server_state_and_server_stream(setup):
     client, collector = setup
     collect(client, collector, now=time.time())
 
@@ -246,7 +246,7 @@ def test_server_state_and_camera_source(setup):
     assert server["state"]["reachable"] is True
     assert server["state"]["version"] == "v1.21.4"
     assert server["state"]["paths"] == 3
-    assert cam1["source"] == {
+    assert cam1["server_stream"] == {
         "server_id": "mtx",
         "path": "cam1",
         "ready": True,
@@ -254,7 +254,7 @@ def test_server_state_and_camera_source(setup):
         "width": 1920,
         "height": 1080,
     }
-    assert cam2["source"]["codec"] == "h264"
+    assert cam2["server_stream"]["codec"] == "h264"
 
 
 def test_declared_codec_differing_from_the_server_is_flagged(setup):

@@ -37,8 +37,8 @@ def test_create_then_get(client):
     assert camera["label"] == "CAM 1"
     for key, value in CAM1["media"].items():
         assert camera["media"][key] == value
-    # Only an SRT URL given: direct source, the URL is imposed (override).
-    assert camera["media"]["source"] == "direct"
+    # Only an SRT URL given: direct, the URL is imposed (override).
+    assert camera["media"]["via"] == "direct"
     assert camera["media"]["srt_url_overridden"] is True
     assert camera["control"]["host"] == "192.168.105.51"
 

@@ -19,14 +19,14 @@ SrtUrl = Annotated[str, Field(pattern=r"^srt://", max_length=500)]
 class Media(StrictModel):
     """How the stations receive the picture.
 
-    source "media_server": a path of a media server (the station calls it).
-    source "direct": straight from the camera, the station as SRT caller (it
+    via "media_server": a path of a media server (the station calls it).
+    via "direct": straight from the camera, the station as SRT caller (it
     calls host:port) or listener (it waits for the camera on port).
     srt_url: send it only to impose a URL instead of the computed one; null or
     the computed URL itself means "use the computed URL".
     """
 
-    source: Literal["media_server", "direct"] = "direct"
+    via: Literal["media_server", "direct"] = "direct"
     media_server_id: Identifier | None = None
     path: Annotated[str, Field(pattern=r"^[^\s:?&]{1,200}$")] | None = None
     mode: Literal["caller", "listener"] = "caller"
@@ -42,15 +42,15 @@ class Media(StrictModel):
     fps: Annotated[int, Field(gt=0, le=120)] | None = None
 
     @model_validator(mode="after")
-    def check_source(self) -> Self:
-        if self.source == "media_server":
+    def check_via(self) -> Self:
+        if self.via == "media_server":
             if not self.media_server_id:
-                raise ValueError("a media server is required for source 'media_server'")
+                raise ValueError("a media server is required for via 'media_server'")
             if not self.path and not self.srt_url:
-                raise ValueError("a path (or an SRT URL) is required for source 'media_server'")
+                raise ValueError("a path (or an SRT URL) is required for via 'media_server'")
         elif not self.srt_url:
             if not self.port:
-                raise ValueError("a port (or an SRT URL) is required for source 'direct'")
+                raise ValueError("a port (or an SRT URL) is required for via 'direct'")
             if self.mode == "caller" and not self.host:
                 raise ValueError("a host (or an SRT URL) is required in caller mode")
         return self
@@ -59,12 +59,12 @@ class Media(StrictModel):
 class MediaOut(Media):
     # Effective URL sent to the stations (override or computed).
     srt_url: str
-    # URL computed from the source (None if it cannot be computed).
+    # URL computed from "via" (None if it cannot be computed).
     srt_url_computed: str | None
     srt_url_overridden: bool
 
     @model_validator(mode="after")
-    def check_source(self) -> Self:  # stored data is already valid
+    def check_via(self) -> Self:  # stored data is already valid
         return self
 
 
@@ -90,7 +90,7 @@ class ReceivedMedia(StrictModel):
     seconds_since: float
 
 
-class SourceMedia(StrictModel):
+class ServerStream(StrictModel):
     """The camera's stream as the media server sees it."""
 
     server_id: str
@@ -137,7 +137,7 @@ class CameraOut(StrictModel):
     # What online stations actually receive (None: no station streams it now).
     received: ReceivedMedia | None = None
     # The stream as the media server sees it (None: no media server knows it).
-    source: SourceMedia | None = None
+    server_stream: ServerStream | None = None
     # Declared values that differ from what is received.
     warnings: list[str] = Field(default_factory=list)
 

@@ -14,11 +14,11 @@ router = APIRouter(prefix="/api/cameras", tags=["cameras"])
 def list_cameras(
     session: SessionDep, settings: SettingsDep, collector: CollectorDep
 ) -> list[CameraOut]:
-    """`received`: format an online station currently receives; `source`: the
+    """`received`: format an online station currently receives; `server_stream`: the
     stream as a media server sees it; `warnings`: declared values that differ."""
     received = heartbeat.received_media(session, settings.online_timeout_s)
     return [
-        cameras.to_out(c, received.get(c.id), collector.source_of(c))
+        cameras.to_out(c, received.get(c.id), collector.server_stream(c))
         for c in cameras.list_cameras(session)
     ]
 
@@ -36,7 +36,7 @@ def get_camera(
 ) -> CameraOut:
     received = heartbeat.received_media(session, settings.online_timeout_s)
     camera = cameras.get_camera(session, camera_id)
-    return cameras.to_out(camera, received.get(camera_id), collector.source_of(camera))
+    return cameras.to_out(camera, received.get(camera_id), collector.server_stream(camera))
 
 
 @router.put("/{camera_id}")

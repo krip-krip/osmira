@@ -15,8 +15,8 @@ class Camera(Base):
     label: Mapped[str]
 
     # Media block: how a station receives the picture.
-    # Source: "media_server" (path of a MediaMTX) or "direct" (from the camera).
-    media_source: Mapped[str] = mapped_column(default="direct")
+    # Via: "media_server" (path of a MediaMTX) or "direct" (from the camera).
+    media_via: Mapped[str] = mapped_column(default="direct")
     media_server_id: Mapped[str | None] = mapped_column(
         ForeignKey("media_servers.id", ondelete="RESTRICT")
     )

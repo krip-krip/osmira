@@ -42,7 +42,7 @@ def setup(client):
         json={
             "id": "cam1",
             "label": "CAM 1",
-            "media": {"source": "media_server", "media_server_id": "mtx", "path": "cam1"},
+            "media": {"via": "media_server", "media_server_id": "mtx", "path": "cam1"},
         },
     )
     client.post(
@@ -50,7 +50,7 @@ def setup(client):
         json={
             "id": "cam5",
             "label": "CAM 5",
-            "media": {"source": "direct", "host": "192.168.105.55", "port": 2020},
+            "media": {"via": "direct", "host": "192.168.105.55", "port": 2020},
         },
     )
     now = time.time()

@@ -12,7 +12,7 @@ from osmiracore.schemas import (
     Media,
     MediaOut,
     ReceivedMedia,
-    SourceMedia,
+    ServerStream,
 )
 from osmiracore.services import catalog
 from osmiracore.services.errors import ConflictError, NotFoundError
@@ -22,15 +22,15 @@ FPS_TOLERANCE = 2.0
 
 
 def to_out(
-    camera: Camera, received: ReceivedMedia | None = None, source: SourceMedia | None = None
+    camera: Camera, received: ReceivedMedia | None = None, server_stream: ServerStream | None = None
 ) -> CameraOut:
     """Public view of a camera: the password is never returned.
 
     `received`: what an online station currently receives (see services.status).
-    `source`: the stream as a media server sees it (see services.srt).
+    `server_stream`: the stream as a media server sees it (see services.srt).
     """
     media = MediaOut(
-        source=camera.media_source,  # validated on write
+        via=camera.media_via,  # validated on write
         media_server_id=camera.media_server_id,
         path=camera.media_path,
         mode=camera.direct_mode or "caller",
@@ -50,8 +50,8 @@ def to_out(
         label=camera.label,
         media=media,
         received=received,
-        source=source,
-        warnings=media_warnings(media, received, source),
+        server_stream=server_stream,
+        warnings=media_warnings(media, received, server_stream),
         control=ControlOut(
             driver=camera.control_driver,
             host=camera.control_host,
@@ -64,12 +64,12 @@ def to_out(
 
 
 def media_warnings(
-    media: Media, received: ReceivedMedia | None, source: SourceMedia | None = None
+    media: Media, received: ReceivedMedia | None, server: ServerStream | None = None
 ) -> list[str]:
     """Declared values (not auto) that differ from the stream actually received."""
     warnings = []
-    if media.codec and source and source.codec and media.codec != source.codec:
-        warnings.append(f"declared {media.codec}, media server has {source.codec}")
+    if media.codec and server and server.codec and media.codec != server.codec:
+        warnings.append(f"declared {media.codec}, media server has {server.codec}")
     if received is None:
         return warnings
     if media.width and media.height and received.width and received.height:
@@ -117,8 +117,8 @@ def delete_camera(session: Session, camera_id: str) -> None:
 
 
 def computed_url(camera: Camera, server: MediaServer | None) -> str | None:
-    """SRT URL built from the camera's source (None if something is missing)."""
-    if camera.media_source == "media_server":
+    """SRT URL built from the camera's via settings (None if something is missing)."""
+    if camera.media_via == "media_server":
         if server is None or not camera.media_path:
             return None
         return f"srt://{server.srt_address}?mode=caller&streamid=read:{camera.media_path}"
@@ -133,10 +133,10 @@ def computed_url(camera: Camera, server: MediaServer | None) -> str | None:
 
 
 def refresh_url(camera: Camera) -> None:
-    """Recompute the effective URL (after a change of source or media server)."""
+    """Recompute the effective URL (after a change of via or media server)."""
     url = camera.srt_url_override or computed_url(camera, camera.media_server)
     if url is None:
-        raise ConflictError(f"camera '{camera.id}': no SRT URL can be computed from its source")
+        raise ConflictError(f"camera '{camera.id}': no SRT URL can be computed")
     camera.media_srt_url = url
 
 
@@ -149,8 +149,8 @@ def _apply(session: Session, camera: Camera, data: CameraUpdate) -> None:
     """Copy request data onto the table row (full replacement, except the password)."""
     media = data.media
     camera.label = data.label
-    camera.media_source = media.source
-    if media.source == "media_server":
+    camera.media_via = media.via
+    if media.via == "media_server":
         server = session.get(MediaServer, media.media_server_id)
         if server is None:
             raise NotFoundError(f"media server '{media.media_server_id}' not found")
