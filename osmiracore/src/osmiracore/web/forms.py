@@ -60,6 +60,8 @@ class SourceForm(BaseModel):
     width: str = ""
     height: str = ""
     fps: str = ""
+    # A camera: the Control block applies. Unchecked: driver "none" is saved.
+    controllable: bool = False
     driver: str = "none"
     host: str = ""
     port: str = ""
@@ -86,6 +88,7 @@ class SourceForm(BaseModel):
             width=_text(source.media_width),
             height=_text(source.media_height),
             fps=_text(source.media_fps),
+            controllable=source.control_driver != "none",
             driver=source.control_driver,
             host=source.control_host or "",
             port="" if source.control_port is None else str(source.control_port),
@@ -108,8 +111,11 @@ class SourceForm(BaseModel):
     def to_create(self, driver: DriverInfo | None = None) -> SourceCreate:
         return _validate(SourceCreate, {"id": self.id.strip(), **self._body(driver)})
 
+    def _driver_name(self) -> str:
+        return (self.driver.strip() or "none") if self.controllable else "none"
+
     def _options(self, driver: DriverInfo | None) -> dict[str, Any]:
-        if (self.driver.strip() or "none") == "none":
+        if self._driver_name() == "none":
             return {}
         if driver is None:
             return _json_object(self.options)
@@ -157,7 +163,7 @@ class SourceForm(BaseModel):
                 "fps": self.fps.strip() or None,
             },
             "control": {
-                "driver": self.driver.strip() or "none",
+                "driver": self._driver_name(),
                 "host": self.host.strip() or None,
                 "port": self.port.strip() or None,
                 "username": self.username.strip() or None,

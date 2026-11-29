@@ -11,7 +11,7 @@
 <div class="scroll">
   <table class="list">
     <thead>
-      <tr><th>Id</th><th>Label</th><th>Via</th><th>Declared</th><th>Received</th><th>Control</th><th></th></tr>
+      <tr><th>Id</th><th>Label</th><th>Via</th><th>Declared</th><th>Received</th><th>Camera (PTZ)</th><th></th></tr>
     </thead>
     <tbody>
       {% for c in sources %}{% set m = c.media %}{% set r = c.received %}
@@ -44,7 +44,7 @@
           {% for w in c.warnings %}<span class="warn sub">⚠ {{ w }}</span>{% endfor %}
         </td>
         <td>
-          {% if c.control.driver == "none" %}<span class="muted">none</span>
+          {% if c.control.driver == "none" %}<span class="muted">not a camera</span>
           {% else %}{% set d = drivers.get(c.control.driver) %}
             <span {% if d %}title="{{ d.label }}"{% endif %}>{{ c.control.driver }}</span> {{ c.control.host or "" }}
           {% endif %}

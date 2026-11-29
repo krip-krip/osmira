@@ -12,6 +12,7 @@ SOURCE_FORM = {
     "width": "1920",
     "height": "1080",
     "fps": "50",
+    "controllable": "true",
     "driver": "panasonic_aw",
     "host": "192.168.105.51",
     "port": "80",
@@ -39,6 +40,22 @@ def test_create_source_from_the_form(client):
     assert created["control"]["password_set"] is True
     page = client.get("/sources").text
     assert "CAM 1" in page and "secret" not in page
+
+
+def test_unchecked_controllable_saves_no_driver(client):
+    form = {k: v for k, v in SOURCE_FORM.items() if k != "controllable"}  # unchecked box
+
+    client.post("/sources/new", data=form)
+
+    assert source(client)["control"]["driver"] == "none"
+    page = client.get("/sources/cam1").text
+    assert 'name="controllable" value="true" >' in page  # shown unchecked
+
+
+def test_controllable_source_shows_checked(client):
+    client.post("/sources/new", data=SOURCE_FORM)
+
+    assert 'name="controllable" value="true" checked' in client.get("/sources/cam1").text
 
 
 def test_invalid_source_form_shows_errors_and_keeps_input(client):

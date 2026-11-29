@@ -26,6 +26,8 @@ class Media(StrictModel):
     the computed URL itself means "use the computed URL".
     """
 
+    # Type of stream: only SRT for now, others may come (ADR 0017).
+    type: Literal["srt"] = "srt"
     via: Literal["media_server", "direct"] = "direct"
     media_server_id: Identifier | None = None
     path: Annotated[str, Field(pattern=r"^[^\s:?&]{1,200}$")] | None = None
@@ -69,8 +71,9 @@ class MediaOut(Media):
 
 
 class ConfigMedia(StrictModel):
-    """What a station needs to receive the picture."""
+    """What a station needs to receive the stream."""
 
+    type: str
     srt_url: str
     latency_ms: int
     codec: str | None

@@ -196,6 +196,7 @@ def test_config_sends_the_effective_url_only(client, mtx):
     sent = client.get("/api/stations/panelTest/config").json()["sources"][0]["media"]
 
     assert sent == {
+        "type": "srt",
         "srt_url": "srt://192.168.104.253:8890?mode=caller&streamid=read:cam1",
         "latency_ms": 20,
         "codec": None,

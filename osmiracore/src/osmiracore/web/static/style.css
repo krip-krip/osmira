@@ -237,3 +237,6 @@ table.tally td { vertical-align: middle; }
 .tally-btn.pgm.on { background: var(--pgm); border-color: var(--pgm); color: #fff; }
 form.umd { display: flex; gap: 4px; margin: 0; }
 form.umd input[type="text"] { width: 14rem; }
+
+/* Source form: the Control fields only for a controllable source (a camera). */
+fieldset.control:has(input[name="controllable"]:not(:checked)) .control-fields { display: none; }

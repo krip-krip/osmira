@@ -39,6 +39,7 @@ def build_station_config(session: Session, station_id: str) -> StationConfig:
             rights=RightLevels(decode=right.decode, view=right.view, control=right.control),
             media=ConfigMedia(
                 srt_url=source.media_srt_url,
+                type=source.media_type,
                 latency_ms=source.media_latency_ms,
                 codec=source.media_codec,
                 width=source.media_width,

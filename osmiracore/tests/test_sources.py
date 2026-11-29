@@ -62,8 +62,16 @@ def test_minimal_source_uses_defaults(client):
     assert source["media"]["width"] is None
     assert source["media"]["fps"] is None
     assert source["media"]["latency_ms"] == 20
-    assert source["control"]["driver"] == "none"
+    assert source["media"]["type"] == "srt"
+    assert source["media"]["via"] == "direct"  # straight from the sender
+    assert source["control"]["driver"] == "none"  # not a camera
     assert source["control"]["password_set"] is False
+
+
+def test_only_srt_streams_for_now(client):
+    body = {"id": "cam2", "label": "CAM 2", "media": {"type": "rtmp", "srt_url": "srt://x:1"}}
+
+    assert client.post("/api/sources", json=body).status_code == 422
 
 
 def test_list_is_sorted_by_id(client):

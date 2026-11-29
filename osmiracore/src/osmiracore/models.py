@@ -14,7 +14,9 @@ class Source(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     label: Mapped[str]
 
-    # Media block: how a station receives the picture.
+    # Media block: how a station receives the stream.
+    # Type of stream; only "srt" for now (ADR 0017).
+    media_type: Mapped[str] = mapped_column(default="srt")
     # Via: "media_server" (path of a MediaMTX) or "direct" (from the source).
     media_via: Mapped[str] = mapped_column(default="direct")
     media_server_id: Mapped[str | None] = mapped_column(

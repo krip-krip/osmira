@@ -39,6 +39,7 @@ def to_out(
         srt_url=source.media_srt_url,
         srt_url_computed=computed_url(source, source.media_server),
         srt_url_overridden=source.srt_url_override is not None,
+        type=source.media_type,  # validated on write
         latency_ms=source.media_latency_ms,
         codec=source.media_codec,
         width=source.media_width,
@@ -167,6 +168,7 @@ def _apply(session: Session, source: Source, data: SourceUpdate) -> None:
     # Sending back the computed URL (e.g. copied from a GET) is not an override.
     source.srt_url_override = media.srt_url if media.srt_url != computed else None
     refresh_url(source)
+    source.media_type = media.type
     source.media_latency_ms = media.latency_ms
     source.media_codec = media.codec
     source.media_width = media.width
