@@ -1,5 +1,5 @@
 """Main loop: keep ptzview running with the latest station configuration and
-show on each output the camera chosen in the Core's matrix (ADR 0009).
+show on each output the source chosen in the Core's matrix (ADR 0009).
 
 - At start, use the local copies of the last configuration and selection, so
   the station shows pictures even when the Core is unreachable.
@@ -9,16 +9,16 @@ show on each output the camera chosen in the Core's matrix (ADR 0009).
 - Also ask the Core for a newer configuration every poll_interval_s, as a
   fallback (If-None-Match: a 304 costs almost nothing).
 - A new configuration rewrites ptzview.conf and restarts ptzview, which then
-  starts each output on its selected camera.
-- Camera control (pilot.py): the camera shown on the output followed by the
+  starts each output on its selected source.
+- Camera control (pilot.py): the source shown on the output followed by the
   gamepad is the one it drives. A switch made on the gamepad shows the new
-  camera at once, then is sent to the Core; if the Core is unreachable it
+  source at once, then is sent to the Core; if the Core is unreachable it
   waits and is sent when the Core is back (the last command wins, ADR 0016).
 - Tally and UMD ("tally", "umd" events, and in "state"): pushed to ptzview on
-  the camera's input and written in ptzview.conf (a restarted ptzview shows
+  the source's input and written in ptzview.conf (a restarted ptzview shows
   them at once); checked against ptzview's /status at every status report.
   Kept in memory only: after a restart of the agent without the Core, tally
-  off and the cameras' labels, until the Core answers. While the Core is
+  off and the sources' labels, until the Core answers. While the Core is
   merely unreachable, the last tally stays.
 """
 
@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from osmiracam_agent import __version__, ptzview_conf, station_info
-from osmiracam_agent.control.actions import SelectCamera
+from osmiracam_agent.control.actions import SelectSource
 from osmiracam_agent.control.catalog import build_catalog
 from osmiracam_agent.core_client import CoreClient, CoreEvent, CoreRefused, CoreUnavailable
 from osmiracam_agent.metrics import SystemMetrics, throttled_flags
@@ -39,10 +39,10 @@ from osmiracam_agent.ptzview_client import PtzviewClient, PtzviewUnavailable
 from osmiracam_agent.ptzview_conf import TALLY_VALUES, tally_of, umd_text
 from osmiracam_agent.settings import MAX_OUTPUTS, Settings
 from osmiracam_agent.station_config import (
-    Camera,
     ConfigStore,
     SelectionStore,
     SlotsStore,
+    Source,
     StationConfig,
 )
 from osmiracam_agent.supervisor import Supervisor
@@ -81,20 +81,20 @@ class Agent:
         self._core_reachable: bool | None = None
         self._events_connected: bool | None = None
         self.config: StationConfig | None = None
-        # Camera chosen by the Core for each output (missing or None: no choice).
+        # Source chosen by the Core for each output (missing or None: no choice).
         self.selected: dict[int, str | None] = {}
         # Last ptzview input successfully switched to, per output (logs, tests).
         self.shown_slots: dict[int, int] = {}
-        # Camera id in each ptzview input (stable across configuration changes).
+        # Source id in each ptzview input (stable across configuration changes).
         self.assignment: list[str | None] | None = None
         self._slots_store = SlotsStore(settings.state_dir)
-        # From the Core, per camera id (missing: tally off, the camera's label).
+        # From the Core, per source id (missing: tally off, the source's label).
         self.tally: dict[str, str] = {}
         self.umd: dict[str, str] = {}
         self._pilot = pilot
         if pilot is not None:
             pilot.on_switch = self.gamepad_switch
-            pilot.tally_of = lambda camera_id: tally_of(camera_id, self.tally)
+            pilot.tally_of = lambda source_id: tally_of(source_id, self.tally)
         # Switches made on the gamepad not yet accepted by the Core, per output.
         self._pending: dict[int, str] = {}
         self._pending_error: str | None = None
@@ -137,10 +137,10 @@ class Agent:
     async def _apply(self, data: dict[str, Any]) -> None:
         config = StationConfig.from_json(data)
         ptz = self._settings.ptzview
-        if len(config.cameras) > ptz.slots:
+        if len(config.sources) > ptz.slots:
             log.warning(
-                "%d cameras in the configuration, ptzview has %d inputs: only the first %d shown",
-                len(config.cameras),
+                "%d sources in the configuration, ptzview has %d inputs: only the first %d shown",
+                len(config.sources),
                 ptz.slots,
                 ptz.slots,
             )
@@ -155,7 +155,7 @@ class Agent:
         self._slots_store.save(assignment)
         if self._pilot is not None:
             await self._pilot.apply(config)
-            await self._pilot.follow(self.shown_camera(self._pilot.output))
+            await self._pilot.follow(self.shown_source(self._pilot.output))
 
         if not self._supervisor.running:
             self._supervisor.start()
@@ -180,27 +180,27 @@ class Agent:
             log.warning("cannot update ptzview inputs live (%s): restarting it", exc)
             await self._supervisor.restart()
             return
-        # A shown camera may have left: show the cameras chosen by the Core again.
+        # A shown source may have left: show the sources chosen by the Core again.
         for output in range(1, ptzview_conf.output_count(config) + 1):
             await self.select(self.selected.get(output), output)
 
     # --- selection --------------------------------------------------------------
 
-    async def select(self, camera_id: str | None, output: int = 1) -> None:
-        """Show on `output` the camera chosen by the Core (None: first viewable camera)."""
-        if camera_id != self.selected.get(output):
-            self.selected[output] = camera_id
+    async def select(self, source_id: str | None, output: int = 1) -> None:
+        """Show on `output` the source chosen by the Core (None: first viewable source)."""
+        if source_id != self.selected.get(output):
+            self.selected[output] = source_id
             self._selection_store.save(self.selected)
         if self.config is None:
             return  # applied as start_camera once a configuration arrives
         slots = self._settings.ptzview.slots
-        slot = ptzview_conf.display_slot(self.config, slots, camera_id, self.assignment)
-        if camera_id is not None and camera_id not in (self.assignment or []):
+        slot = ptzview_conf.display_slot(self.config, slots, source_id, self.assignment)
+        if source_id is not None and source_id not in (self.assignment or []):
             log.warning(
-                "camera '%s' is not among the ptzview inputs: showing input %d", camera_id, slot
+                "source '%s' is not among the ptzview inputs: showing input %d", source_id, slot
             )
         if self._pilot is not None and output == self._pilot.output:
-            await self._pilot.follow(self._slot_camera_id(slot))
+            await self._pilot.follow(self._slot_source_id(slot))
         # Latest choice wins: drop a switch of this output still waiting for ptzview.
         previous = self._select_tasks.get(output)
         if previous is not None:
@@ -229,71 +229,71 @@ class Agent:
                     "output %d: showing input %d (%s)",
                     output,
                     slot,
-                    self.selected.get(output) or "first viewable camera",
+                    self.selected.get(output) or "first viewable source",
                 )
                 return
 
-    def shown_camera(self, output: int) -> str | None:
-        """Camera shown on an output: the Core's choice, or the first viewable one."""
+    def shown_source(self, output: int) -> str | None:
+        """Source shown on an output: the Core's choice, or the first viewable one."""
         if self.config is None:
             return None
         slots = self._settings.ptzview.slots
         slot = ptzview_conf.display_slot(
             self.config, slots, self.selected.get(output), self.assignment
         )
-        return self._slot_camera_id(slot)
+        return self._slot_source_id(slot)
 
-    def _slot_camera_id(self, slot: int) -> str | None:
+    def _slot_source_id(self, slot: int) -> str | None:
         if self.config is None:
             return None
-        cameras = ptzview_conf.slot_cameras(
+        sources = ptzview_conf.slot_sources(
             self.config, self._settings.ptzview.slots, self.assignment
         )
-        return _slot_camera(cameras, slot)
+        return _slot_source(sources, slot)
 
     # --- switch from the gamepad ----------------------------------------------------
 
-    async def gamepad_switch(self, action: SelectCamera) -> None:
-        """Previous / next / n-th viewable camera (in position order, wrapping
+    async def gamepad_switch(self, action: SelectSource) -> None:
+        """Previous / next / n-th viewable source (in position order, wrapping
         around) on the output the gamepad follows."""
         if self.config is None or self._pilot is None:
             return
         output = self._pilot.output
-        viewable = [c.id for c in self.config.cameras if c.view and c.id in (self.assignment or [])]
+        viewable = [c.id for c in self.config.sources if c.view and c.id in (self.assignment or [])]
         if not viewable:
             return
-        current = self.shown_camera(output)
+        current = self.shown_source(output)
         index = viewable.index(current) if current in viewable else -1
         match action.target:
             case "next":
-                camera_id = viewable[(index + 1) % len(viewable)]
+                source_id = viewable[(index + 1) % len(viewable)]
             case "previous":
-                camera_id = viewable[(index - 1) % len(viewable)] if index >= 0 else viewable[-1]
+                source_id = viewable[(index - 1) % len(viewable)] if index >= 0 else viewable[-1]
             case int(number) if 1 <= number <= len(viewable):
-                camera_id = viewable[number - 1]
+                source_id = viewable[number - 1]
             case _:
-                log.info("gamepad asked camera %s: no such camera here", action.target)
+                log.info("gamepad asked source %s: no such source here", action.target)
                 return
-        if camera_id == current:
+        if source_id == current:
             return
-        log.info("gamepad: output %d -> %s", output, camera_id)
-        await self.select(camera_id, output)
-        self._pending[output] = camera_id
+        log.info("gamepad: output %d -> %s", output, source_id)
+        await self.select(source_id, output)
+        self._pending[output] = source_id
         await self.send_pending()
 
     async def send_pending(self) -> None:
         """Tell the Core the switches made on the gamepad (kept while unreachable)."""
-        for output, camera_id in list(self._pending.items()):
+        for output, source_id in list(self._pending.items()):
             try:
-                await self._core.put_selection(output, camera_id)
+                await self._core.put_selection(output, source_id)
             except CoreUnavailable as exc:
                 if str(exc) != self._pending_error:  # log each new problem once
-                    log.warning("switch to %s not sent to the Core yet: %s", camera_id, exc)
+                    log.warning("switch to %s not sent to the Core yet: %s", source_id, exc)
                 self._pending_error = str(exc)
                 return
             except CoreRefused as exc:
                 log.warning("%s", exc)  # the Core will send its own choice
-            if self._pending.get(output) == camera_id:  # no newer switch meanwhile
+            if self._pending.get(output) == source_id:  # no newer switch meanwhile
                 del self._pending[output]
             self._pending_error = None
 
@@ -310,62 +310,62 @@ class Agent:
         current = self.config.version if self.config else None
         if event.name == "state":
             # Taken before the refresh: a new ptzview.conf then has them already.
-            changed = self._take_states(event.data.get("cameras"))
+            changed = self._take_states(event.data.get("sources"))
             if event.data.get("config_version") != current:
                 await self.refresh()
             for item in event.data.get("selections", []):
                 if item.get("output") in self._pending:
                     continue  # a newer switch made on the gamepad: the Core gets it now
                 if self._known_output(item.get("output")):
-                    await self.select(item.get("camera_id"), item["output"])
+                    await self.select(item.get("source_id"), item["output"])
             await self._show_states(changed)
             await self.send_pending()
         elif event.name == "select":
             if event.data.get("output") in self._pending:
                 return  # our own switch is on its way to the Core
             if self._known_output(event.data.get("output")):
-                await self.select(event.data.get("camera_id"), event.data["output"])
+                await self.select(event.data.get("source_id"), event.data["output"])
         elif event.name == "config_changed":
             if event.data.get("version") != current:
                 await self.refresh()
         elif event.name == "tally":
-            camera_id, value = event.data.get("camera_id"), event.data.get("tally")
-            if not isinstance(camera_id, str) or value not in TALLY_VALUES:
+            source_id, value = event.data.get("source_id"), event.data.get("tally")
+            if not isinstance(source_id, str) or value not in TALLY_VALUES:
                 log.warning("tally event ignored: %s", event.data)
-            elif tally_of(camera_id, self.tally) != value:
-                self.tally[camera_id] = str(value)
-                await self._show_states({camera_id})
+            elif tally_of(source_id, self.tally) != value:
+                self.tally[source_id] = str(value)
+                await self._show_states({source_id})
         elif event.name == "umd":
-            camera_id, text = event.data.get("camera_id"), event.data.get("text")
-            if not isinstance(camera_id, str) or not isinstance(text, str):
+            source_id, text = event.data.get("source_id"), event.data.get("text")
+            if not isinstance(source_id, str) or not isinstance(text, str):
                 log.warning("umd event ignored: %s", event.data)
-            elif self.umd.get(camera_id) != text:
-                self.umd[camera_id] = text
-                await self._show_states({camera_id})
+            elif self.umd.get(source_id) != text:
+                self.umd[source_id] = text
+                await self._show_states({source_id})
         else:
             log.debug("ignoring unknown event %s", event.name)
 
     # --- tally and UMD -----------------------------------------------------------
 
     def _take_states(self, items: object) -> set[str]:
-        """Tally and UMD of every camera from a "state" event; returns the
-        cameras whose tally or text changed. None (older Core): left as is."""
+        """Tally and UMD of every source from a "state" event; returns the
+        sources whose tally or text changed. None (older Core): left as is."""
         if not isinstance(items, list):
             return set()
         tally: dict[str, str] = {}
         umd: dict[str, str] = {}
         for item in items:
-            if not isinstance(item, dict) or not isinstance(item.get("camera_id"), str):
+            if not isinstance(item, dict) or not isinstance(item.get("source_id"), str):
                 continue
-            camera_id = item["camera_id"]
+            source_id = item["source_id"]
             if item.get("tally") in TALLY_VALUES:
-                tally[camera_id] = item["tally"]
+                tally[source_id] = item["tally"]
             if isinstance(item.get("umd"), str):
-                umd[camera_id] = item["umd"]
-        labels = {c.id: c.label for c in self.config.cameras} if self.config else {}
+                umd[source_id] = item["umd"]
+        labels = {c.id: c.label for c in self.config.sources} if self.config else {}
 
-        def shown(camera_id: str, texts: dict[str, str]) -> str:
-            return texts.get(camera_id) or labels.get(camera_id, "")
+        def shown(source_id: str, texts: dict[str, str]) -> str:
+            return texts.get(source_id) or labels.get(source_id, "")
 
         changed = {
             c
@@ -375,11 +375,11 @@ class Agent:
         self.tally, self.umd = tally, umd
         return changed
 
-    async def _show_states(self, camera_ids: set[str]) -> None:
-        """Write ptzview.conf, then push tally and UMD of these cameras to
+    async def _show_states(self, source_ids: set[str]) -> None:
+        """Write ptzview.conf, then push tally and UMD of these sources to
         ptzview. If ptzview does not answer (restarting), the conf file or the
         next check (status report) puts it right."""
-        if not camera_ids or self.config is None:
+        if not source_ids or self.config is None:
             return
         if self._pilot is not None:
             self._pilot.refresh_feedback()  # light bar at once
@@ -394,33 +394,33 @@ class Agent:
             self.tally,
         )
         _write_atomic(ptz.conf_path, text)
-        for slot, camera in enumerate(self._slot_cameras(), start=1):
-            if camera is None or camera.id not in camera_ids:
+        for slot, source in enumerate(self._slot_sources(), start=1):
+            if source is None or source.id not in source_ids:
                 continue
             try:
-                await self._ptzview.set_tally(slot, tally_of(camera.id, self.tally))
-                await self._ptzview.set_label(slot, umd_text(camera, self.umd))
+                await self._ptzview.set_tally(slot, tally_of(source.id, self.tally))
+                await self._ptzview.set_label(slot, umd_text(source, self.umd))
             except PtzviewUnavailable as exc:
-                log.debug("tally/UMD of %s not pushed yet: %s", camera.id, exc)
+                log.debug("tally/UMD of %s not pushed yet: %s", source.id, exc)
                 return
             log.info(
                 "%s: tally %s, UMD %r",
-                camera.id,
-                tally_of(camera.id, self.tally),
-                umd_text(camera, self.umd),
+                source.id,
+                tally_of(source.id, self.tally),
+                umd_text(source, self.umd),
             )
 
     async def _check_states(self, ptz_status: dict[str, Any]) -> None:
         """Put right what ptzview shows when it differs (it restarted, or a
         push was lost)."""
-        cameras = self._slot_cameras()
+        sources = self._slot_sources()
         for entry in ptz_status.get("cameras", []):
             index = int(entry.get("cam", 0)) - 1
-            camera = cameras[index] if 0 <= index < len(cameras) else None
-            if camera is None:
+            source = sources[index] if 0 <= index < len(sources) else None
+            if source is None:
                 continue
-            wanted_tally = tally_of(camera.id, self.tally)
-            wanted_label = umd_text(camera, self.umd)
+            wanted_tally = tally_of(source.id, self.tally)
+            wanted_label = umd_text(source, self.umd)
             try:
                 if entry.get("tally") != wanted_tally:
                     await self._ptzview.set_tally(index + 1, wanted_tally)
@@ -429,10 +429,10 @@ class Agent:
             except PtzviewUnavailable:
                 return
 
-    def _slot_cameras(self) -> list[Camera | None]:
+    def _slot_sources(self) -> list[Source | None]:
         if self.config is None:
             return []
-        return ptzview_conf.slot_cameras(self.config, self._settings.ptzview.slots, self.assignment)
+        return ptzview_conf.slot_sources(self.config, self._settings.ptzview.slots, self.assignment)
 
     async def listen(self, stop: asyncio.Event) -> None:
         """Follow the event stream, reopening it after any break."""
@@ -454,8 +454,8 @@ class Agent:
 
     async def status(self) -> dict[str, Any]:
         """What the Core shows about this station (see docs/api.md)."""
-        player: dict[str, Any] = {"running": self._supervisor.running, "shown_camera": None}
-        cameras: list[dict[str, Any]] = []
+        player: dict[str, Any] = {"running": self._supervisor.running, "shown_source": None}
+        sources: list[dict[str, Any]] = []
         system: dict[str, Any] = {
             "uptime_s": station_info.uptime_s(),
             "temp_c": station_info.temperature_c(),
@@ -466,19 +466,19 @@ class Agent:
                 ptz_status = await self._ptzview.status()
         if ptz_status is not None and self.config is not None:
             await self._check_states(ptz_status)
-            slots = ptzview_conf.slot_cameras(
+            slots = ptzview_conf.slot_sources(
                 self.config, self._settings.ptzview.slots, self.assignment
             )
             for entry in ptz_status.get("cameras", []):
                 index = int(entry.get("cam", 0)) - 1
-                camera = slots[index] if 0 <= index < len(slots) else None
-                if camera is None:
+                source = slots[index] if 0 <= index < len(slots) else None
+                if source is None:
                     continue  # free input
                 if entry.get("cam") == ptz_status.get("active"):
-                    player["shown_camera"] = camera.id  # output 1
-                cameras.append(
+                    player["shown_source"] = source.id  # output 1
+                sources.append(
                     {
-                        "camera_id": camera.id,
+                        "source_id": source.id,
                         **{
                             key: entry.get(key)
                             for key in (
@@ -504,18 +504,18 @@ class Agent:
                     "cma_total_mb": ptz_system.get("cma_total_kb", 0) // 1024,
                 }
             )
-            # Each output: screen found or not, camera shown (older ptzview: no list).
+            # Each output: screen found or not, source shown (older ptzview: no list).
             player["outputs"] = [
                 {
                     "output": item.get("output"),
                     "connected": item.get("connected"),
                     "screen": item.get("screen"),
-                    "selected_camera": self.selected.get(item.get("output")),
-                    "shown_camera": _slot_camera(slots, item.get("active")),
+                    "selected_source": self.selected.get(item.get("output")),
+                    "shown_source": _slot_source(slots, item.get("active")),
                 }
                 for item in ptz_status.get("outputs", [])
             ]
-        player["cameras"] = cameras
+        player["sources"] = sources
         metrics = await asyncio.to_thread(lambda: self._metrics.sample(throttled_flags()))
         return {
             "metrics": metrics,
@@ -523,7 +523,7 @@ class Agent:
             "hostname": station_info.hostname(),
             "addresses": station_info.addresses(),
             "config_version": self.config.version if self.config else None,
-            "selected_camera": self.selected.get(1),
+            "selected_source": self.selected.get(1),
             "player": player,
             "hardware": self._hardware,
             "system": system,
@@ -568,7 +568,7 @@ class Agent:
         await stop.wait()
         log.info("stopping")
         if pilot is not None:
-            await pilot  # stops the cameras it may drive, then closes
+            await pilot  # stops the sources it may drive, then closes
         for task in [*tasks, *self._select_tasks.values()]:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -590,12 +590,12 @@ def _write_atomic(path: Path, text: str) -> None:
     os.replace(tmp, path)
 
 
-def _slot_camera(slots: list[Camera | None], cam: object) -> str | None:
-    """Camera id in ptzview input `cam` (1 = cam1), None for a free input."""
+def _slot_source(slots: list[Source | None], cam: object) -> str | None:
+    """Source id in ptzview input `cam` (1 = cam1), None for a free input."""
     if not isinstance(cam, int) or not 1 <= cam <= len(slots):
         return None
-    camera = slots[cam - 1]
-    return camera.id if camera else None
+    source = slots[cam - 1]
+    return source.id if source else None
 
 
 def _label_matches(shown: str, wanted: str) -> bool:

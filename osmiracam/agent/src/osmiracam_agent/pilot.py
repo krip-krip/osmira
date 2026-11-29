@@ -9,7 +9,7 @@ drivers. The agent tells it:
   old one is stopped first);
 - the tally of each camera (`tally_of`, `refresh_feedback()` when it
   changes): the light bar turns red (PGM) or green (PVW).
-A camera switch asked on the gamepad goes back to the agent (`on_switch`),
+A source switch asked on the gamepad goes back to the agent (`on_switch`),
 which switches the picture and tells the Core.
 
 Never depends on the Core: everything comes from the configuration the agent
@@ -23,7 +23,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from osmiracam_agent.control import drivers, profiles
-from osmiracam_agent.control.actions import Action, SelectCamera
+from osmiracam_agent.control.actions import Action, SelectSource
 from osmiracam_agent.control.controller import Controller, CreateDriver
 from osmiracam_agent.control.feedback import Feedback
 from osmiracam_agent.control.inputs.base import InputEvent, InputModule, Pulse
@@ -32,7 +32,7 @@ from osmiracam_agent.station_config import StationConfig
 
 log = logging.getLogger(__name__)
 
-OnSwitch = Callable[[SelectCamera], Awaitable[None]]
+OnSwitch = Callable[[SelectSource], Awaitable[None]]
 
 
 def _evdev() -> InputModule:
@@ -78,7 +78,7 @@ class Pilot:
         """Controllable cameras, gamepad profile and followed output of a new
         configuration. Then the agent calls follow()."""
         await self._controller.set_cameras(
-            {c.id: c.control for c in config.cameras if c.control is not None}
+            {c.id: c.control for c in config.sources if c.control is not None}
         )
         self.output = config.input_output
         if config.input_profile != self._profile_data:
@@ -122,7 +122,7 @@ class Pilot:
     async def _lost(self, source: str) -> None:
         await self._controller.device_lost(source)
 
-    async def _switch(self, action: SelectCamera) -> None:
+    async def _switch(self, action: SelectSource) -> None:
         if self.on_switch is not None:
             await self.on_switch(action)
 
@@ -156,7 +156,7 @@ class Pilot:
         driver = self._controller.driver(target) if target else None
         return {
             "output": self.output,
-            "camera_id": target,
+            "source_id": target,
             "camera_error": driver.last_error if driver else None,
             "devices": [
                 {"source": source, "profile": p.id if (p := self._mapper.profile(source)) else None}

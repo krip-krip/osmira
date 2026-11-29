@@ -74,7 +74,7 @@ async def test_parse_sse_events_and_comments():
                 ": ping",
                 "",
                 "event: select",
-                'data: {"output": 1, "camera_id": "cam2"}',
+                'data: {"output": 1, "source_id": "cam2"}',
                 "",
                 "event: broken",
                 "data: not json",
@@ -85,12 +85,12 @@ async def test_parse_sse_events_and_comments():
 
     assert events == [
         CoreEvent("state", {"config_version": "sha256:v1", "selections": []}),
-        CoreEvent("select", {"output": 1, "camera_id": "cam2"}),
+        CoreEvent("select", {"output": 1, "source_id": "cam2"}),
     ]
 
 
 async def test_event_stream():
-    body = b'event: select\ndata: {"output": 1, "camera_id": "cam1"}\n\n: ping\n\n'
+    body = b'event: select\ndata: {"output": 1, "source_id": "cam1"}\n\n: ping\n\n'
 
     def handler(request):
         assert request.url.path == "/api/stations/panelTest/events"
@@ -98,7 +98,7 @@ async def test_event_stream():
 
     events = await collect(client_with(handler).events())
 
-    assert events == [CoreEvent("select", {"output": 1, "camera_id": "cam1"})]
+    assert events == [CoreEvent("select", {"output": 1, "source_id": "cam1"})]
 
 
 @pytest.mark.parametrize(

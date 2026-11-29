@@ -1,31 +1,31 @@
 """Generate ptzview.conf from the station configuration.
 
 ptzview has a set number of inputs (slots in agent.toml, "cameras" in
-ptzview.conf). Each camera keeps its input
+ptzview.conf). Each source keeps its input
 while it stays in the configuration (assign_slots): adding, removing or
-changing a camera only touches its own input. A free input has no URL, so
+changing a source only touches its own input. A free input has no URL, so
 ptzview does not try to connect it (disabled, NO SIGNAL if shown).
 """
 
 from collections.abc import Mapping
 
 from osmiracam_agent.settings import MAX_OUTPUTS, PtzviewSettings
-from osmiracam_agent.station_config import Camera, StationConfig
+from osmiracam_agent.station_config import Source, StationConfig
 
 UNUSED_SLOT_URL = ""  # no URL: ptzview disables the input
 DEFAULT_LATENCY_MS = 20
 TALLY_VALUES = ("off", "pvw", "pgm")
 
-Assignment = list[str | None]  # camera id per input (index 0 = cam1), None = free
-Selections = dict[int, str | None]  # camera chosen by the Core per output (1 = first)
+Assignment = list[str | None]  # source id per input (index 0 = cam1), None = free
+Selections = dict[int, str | None]  # source chosen by the Core per output (1 = first)
 
 
 def assign_slots(
     config: StationConfig, slots: int, previous: Assignment | None = None
 ) -> Assignment:
-    """Cameras keep their input; removed cameras free theirs; new cameras take
-    the first free inputs, in position order. Cameras beyond the inputs are left out."""
-    wanted = [c.id for c in config.cameras]
+    """Sources keep their input; removed sources free theirs; new sources take
+    the first free inputs, in position order. Sources beyond the inputs are left out."""
+    wanted = [c.id for c in config.sources]
     kept: Assignment = [cid if cid in wanted else None for cid in (previous or [])[:slots]]
     kept += [None] * (slots - len(kept))
     for cid in wanted:
@@ -37,29 +37,29 @@ def assign_slots(
     return kept
 
 
-def slot_cameras(
+def slot_sources(
     config: StationConfig, slots: int, assignment: Assignment | None = None
-) -> list[Camera | None]:
-    """Camera in each ptzview input (index 0 = cam1), None for a free input."""
+) -> list[Source | None]:
+    """Source in each ptzview input (index 0 = cam1), None for a free input."""
     assignment = assignment or assign_slots(config, slots)
-    by_id = {c.id: c for c in config.cameras}
+    by_id = {c.id: c for c in config.sources}
     return [by_id.get(cid) if cid else None for cid in assignment]
 
 
 def display_slot(
-    config: StationConfig, slots: int, camera_id: str | None, assignment: Assignment | None = None
+    config: StationConfig, slots: int, source_id: str | None, assignment: Assignment | None = None
 ) -> int:
-    """ptzview input to show for the camera chosen by the Core.
+    """ptzview input to show for the source chosen by the Core.
 
-    Falls back to the first camera the operator may view (ADR 0009: no choice
-    from the Core, or a camera that is not, or no longer, viewable here).
+    Falls back to the first source the operator may view (ADR 0009: no choice
+    from the Core, or a source that is not, or no longer, viewable here).
     """
-    cameras = slot_cameras(config, slots, assignment)
-    for index, camera in enumerate(cameras, start=1):
-        if camera is not None and camera.view and camera.id == camera_id:
+    sources = slot_sources(config, slots, assignment)
+    for index, source in enumerate(sources, start=1):
+        if source is not None and source.view and source.id == source_id:
             return index
-    for index, camera in enumerate(cameras, start=1):
-        if camera is not None and camera.view:
+    for index, source in enumerate(sources, start=1):
+        if source is not None and source.view:
             return index
     return 1
 
@@ -73,25 +73,25 @@ def slot_inputs(
 ) -> list[tuple[str, str, int]]:
     """(url, label, SRT latency in ms) of each input, as ptzview must have them.
     Each input has its own latency: changing it only reconnects that input.
-    umd: text from the Core per camera id (missing: the camera's label)."""
+    umd: text from the Core per source id (missing: the source's label)."""
     inputs = []
-    for camera in slot_cameras(config, slots, assignment):
-        if camera is None:
+    for source in slot_sources(config, slots, assignment):
+        if source is None:
             inputs.append((UNUSED_SLOT_URL, "", DEFAULT_LATENCY_MS))
         else:
-            url = tag_streamid(camera.srt_url, config.station_id) if tag_station else camera.srt_url
-            label = umd_text(camera, umd)
-            inputs.append((_one_line(url), label, camera.latency_ms))
+            url = tag_streamid(source.srt_url, config.station_id) if tag_station else source.srt_url
+            label = umd_text(source, umd)
+            inputs.append((_one_line(url), label, source.latency_ms))
     return inputs
 
 
-def umd_text(camera: Camera, umd: Mapping[str, str] | None = None) -> str:
-    """Text shown on a camera's UMD: the Core's text, else the camera's label."""
-    return _one_line((umd or {}).get(camera.id) or camera.label)
+def umd_text(source: Source, umd: Mapping[str, str] | None = None) -> str:
+    """Text shown on a source's UMD: the Core's text, else the source's label."""
+    return _one_line((umd or {}).get(source.id) or source.label)
 
 
-def tally_of(camera_id: str, tally: Mapping[str, str] | None = None) -> str:
-    value = (tally or {}).get(camera_id, "off")
+def tally_of(source_id: str, tally: Mapping[str, str] | None = None) -> str:
+    value = (tally or {}).get(source_id, "off")
     return value if value in TALLY_VALUES else "off"
 
 
@@ -168,10 +168,10 @@ def render(
     umd: Mapping[str, str] | None = None,
     tally: Mapping[str, str] | None = None,
 ) -> str:
-    """ptzview.conf text; each output starts on its selected camera if possible.
+    """ptzview.conf text; each output starts on its selected source if possible.
 
     tag_station: sign the SRT connections with the station id (tag_streamid).
-    umd, tally: per camera id, from the Core (missing: label, off), so that a
+    umd, tally: per source id, from the Core (missing: label, off), so that a
     restarted ptzview shows them at once.
     """
     lines = [
@@ -192,11 +192,11 @@ def render(
     for output in range(2, output_count(config) + 1):
         lines += ["", f"[output{output}]", *output_settings(settings, output), start(output)]
     inputs = slot_inputs(config, settings.slots, assignment, tag_station, umd)
-    cameras = slot_cameras(config, settings.slots, assignment)
-    for index, ((url, label, latency), camera) in enumerate(
-        zip(inputs, cameras, strict=True), start=1
+    sources = slot_sources(config, settings.slots, assignment)
+    for index, ((url, label, latency), source) in enumerate(
+        zip(inputs, sources, strict=True), start=1
     ):
-        state = tally_of(camera.id, tally) if camera is not None else "off"
+        state = tally_of(source.id, tally) if source is not None else "off"
         lines += ["", f"[cam{index}]", f"url = {url}", f"latency_ms = {latency}"]
         lines += [f"label = {label}", f"tally = {state}"]
     return "\n".join(lines) + "\n"

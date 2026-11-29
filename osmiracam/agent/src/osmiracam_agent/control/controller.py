@@ -23,7 +23,7 @@ from osmiracam_agent.control.actions import (
     Axis,
     PresetRecall,
     PresetStore,
-    SelectCamera,
+    SelectSource,
     Speed,
     Stop,
 )
@@ -32,7 +32,7 @@ from osmiracam_agent.control.drivers.base import CameraDriver, ControlParams
 log = logging.getLogger(__name__)
 
 CreateDriver = Callable[[ControlParams], CameraDriver]
-OnSelect = Callable[[SelectCamera], Awaitable[None]]
+OnSelect = Callable[[SelectSource], Awaitable[None]]
 
 
 class Controller:
@@ -111,7 +111,7 @@ class Controller:
 
     async def handle(self, source: str, action: Action) -> None:
         """Apply one action coming from a device (`source`)."""
-        if isinstance(action, SelectCamera):
+        if isinstance(action, SelectSource):
             if self._on_select is not None:
                 await self._on_select(action)
             return

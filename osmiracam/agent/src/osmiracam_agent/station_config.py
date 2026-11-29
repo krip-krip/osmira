@@ -14,14 +14,14 @@ log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
-class Camera:
+class Source:
     id: str
     label: str
     position: int
     view: bool
     srt_url: str
     latency_ms: int
-    # How to drive it: only for cameras with the "control" right (None otherwise).
+    # How to drive it: only for sources with the "control" right (None otherwise).
     control: ControlParams | None = None
 
 
@@ -30,16 +30,16 @@ class StationConfig:
     version: str
     station_id: str
     outputs: int
-    cameras: list[Camera]  # sorted by position, as sent by the Core
-    # Gamepad: the output whose camera it drives, and the profile from the
+    sources: list[Source]  # sorted by position, as sent by the Core
+    # Gamepad: the output whose source it drives, and the profile from the
     # Core (None: the built-in one). Older configurations have neither.
     input_output: int = 1
     input_profile: dict[str, Any] | None = None
 
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> "StationConfig":
-        cameras = [
-            Camera(
+        sources = [
+            Source(
                 id=c["id"],
                 label=c["label"],
                 position=c["position"],
@@ -48,14 +48,15 @@ class StationConfig:
                 latency_ms=c["media"]["latency_ms"],
                 control=_control(c.get("control")),
             )
-            for c in data["cameras"]
+            # "cameras": configuration saved from a Core older than ADR 0017.
+            for c in (data["sources"] if "sources" in data else data["cameras"])
         ]
         gamepad = data.get("input") or {}
         return cls(
             version=data["version"],
             station_id=data["station"]["id"],
             outputs=data["station"].get("outputs", 1),
-            cameras=sorted(cameras, key=lambda c: c.position),
+            sources=sorted(sources, key=lambda c: c.position),
             input_output=int(gamepad.get("output", 1)),
             input_profile=gamepad.get("profile"),
         )
@@ -101,14 +102,14 @@ class ConfigStore:
 
 
 class SelectionStore:
-    """Keeps the camera last chosen by the Core for each output, to show it
+    """Keeps the source last chosen by the Core for each output, to show it
     again after a restart even if the Core is unreachable."""
 
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / "selection.json"
 
     def load(self) -> dict[int, str | None]:
-        """{output: camera id}; reads the older format (one camera = output 1)."""
+        """{output: source id}; reads the older format (one source = output 1)."""
         try:
             data = json.loads(self.path.read_text())
         except FileNotFoundError:
@@ -119,28 +120,28 @@ class SelectionStore:
         if not isinstance(data, dict):
             return {}
         if "outputs" not in data:  # {"camera_id": ...}, before several outputs
-            camera_id = data.get("camera_id")
-            return {1: camera_id} if isinstance(camera_id, str) else {}
+            source_id = data.get("camera_id")
+            return {1: source_id} if isinstance(source_id, str) else {}
         outputs = data["outputs"]
         if not isinstance(outputs, dict):
             return {}
         return {
-            int(output): camera_id
-            for output, camera_id in outputs.items()
-            if output.isdigit() and (camera_id is None or isinstance(camera_id, str))
+            int(output): source_id
+            for output, source_id in outputs.items()
+            if output.isdigit() and (source_id is None or isinstance(source_id, str))
         }
 
     def save(self, selections: dict[int, str | None]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        outputs = {str(output): camera_id for output, camera_id in sorted(selections.items())}
+        outputs = {str(output): source_id for output, source_id in sorted(selections.items())}
         tmp.write_text(json.dumps({"outputs": outputs}))
         os.replace(tmp, self.path)
 
 
 class SlotsStore:
-    """Keeps which camera is in which ptzview input, so that a restart of the
-    agent does not move the cameras around."""
+    """Keeps which source is in which ptzview input, so that a restart of the
+    agent does not move the sources around."""
 
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / "slots.json"

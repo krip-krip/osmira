@@ -11,7 +11,7 @@ from test_agent import FakeCore, FakePtzview
 
 from osmiracam_agent.agent import Agent
 from osmiracam_agent.control import drivers
-from osmiracam_agent.control.actions import SelectCamera
+from osmiracam_agent.control.actions import SelectSource
 from osmiracam_agent.control.drivers.base import ControlParams
 from osmiracam_agent.control.drivers.fake import FakeCamera
 from osmiracam_agent.control.inputs import base
@@ -32,7 +32,7 @@ STOP = (0.0, 0.0)
 def control_config(controlled=("cam1", "cam2"), profile=None, output=1, version="sha256:v1"):
     """Three viewable cameras; `controlled` have a control block (fake driver)."""
     config = core_config([("cam1", 1, True), ("cam2", 2, True), ("cam3", 3, True)], version)
-    for camera in config["cameras"]:
+    for camera in config["sources"]:
         if camera["id"] in controlled:
             camera["rights"]["control"] = True
             camera["control"] = {
@@ -70,15 +70,15 @@ class Made:
 def test_config_reads_control_and_input():
     config = StationConfig.from_json(control_config(output=2, profile={"id": "p"}))
 
-    assert config.cameras[0].control == ControlParams(driver="fake", host="cam1")
-    assert config.cameras[2].control is None
+    assert config.sources[0].control == ControlParams(driver="fake", host="cam1")
+    assert config.sources[2].control is None
     assert (config.input_output, config.input_profile) == (2, {"id": "p"})
 
 
 def test_older_config_without_the_new_blocks():
     config = StationConfig.from_json(core_config([("cam1", 1, True)]))
 
-    assert config.cameras[0].control is None
+    assert config.sources[0].control is None
     assert (config.input_output, config.input_profile) == (1, None)
 
 
@@ -145,7 +145,7 @@ async def test_gamepad_switch_goes_to_the_agent():
 
     pilot.on_switch = on_switch
     pad.send(base.DeviceAdded(PAD, DS4), base.Axis(PAD, "ABS_HAT0X", 1.0))
-    await until(lambda: switches == [SelectCamera("next")])
+    await until(lambda: switches == [SelectSource("next")])
     stop.set()
     await task
 
@@ -168,7 +168,7 @@ class SwitchCore(FakeCore):
             if self.refuse:
                 return httpx2.Response(409, json={"detail": "not viewable"})
             output = int(request.url.path.split("/")[-2])
-            self.selections.append((output, json.loads(request.content)["camera_id"]))
+            self.selections.append((output, json.loads(request.content)["source_id"]))
             return httpx2.Response(200, json={})
         return super().handler(request)
 
@@ -226,17 +226,17 @@ async def test_gamepad_switch_shows_then_tells_the_core(settings):
     agent, pilot, *_ = agent_with_pilot(settings, core, ptzview)
     await agent.refresh()
 
-    await agent.gamepad_switch(SelectCamera("next"))
+    await agent.gamepad_switch(SelectSource("next"))
     assert agent.selected[1] == "cam2"
     assert pilot.target == "cam2"
     assert core.selections == [(1, "cam2")]
 
-    await agent.gamepad_switch(SelectCamera("previous"))
-    await agent.gamepad_switch(SelectCamera("previous"))  # wraps around
+    await agent.gamepad_switch(SelectSource("previous"))
+    await agent.gamepad_switch(SelectSource("previous"))  # wraps around
     assert agent.selected[1] == "cam3"
-    await agent.gamepad_switch(SelectCamera("next"))
+    await agent.gamepad_switch(SelectSource("next"))
     assert agent.selected[1] == "cam1"
-    await agent.gamepad_switch(SelectCamera(2))  # second viewable camera
+    await agent.gamepad_switch(SelectSource(2))  # second viewable camera
     assert agent.selected[1] == "cam2"
     await until(lambda: ptzview.selects[-1:] == [2])  # input of cam2
 
@@ -247,18 +247,18 @@ async def test_switch_while_the_core_is_away_is_sent_when_it_is_back(settings):
     await agent.refresh()
     core.down = True
 
-    await agent.gamepad_switch(SelectCamera("next"))
+    await agent.gamepad_switch(SelectSource("next"))
     assert agent.selected[1] == "cam2"  # switched locally all the same
     assert core.selections == []
 
     core.down = False
     # Reconnection: the Core still has its older choice; it must not win.
     await agent.on_event(CoreEvent("state", {"config_version": "sha256:v1",
-                         "selections": [{"output": 1, "camera_id": "cam1"}]}))  # fmt: skip
+                         "selections": [{"output": 1, "source_id": "cam1"}]}))  # fmt: skip
     assert agent.selected[1] == "cam2"
     assert core.selections == [(1, "cam2")]
 
-    await agent.on_event(CoreEvent("select", {"output": 1, "camera_id": "cam3"}))
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam3"}))
     assert agent.selected[1] == "cam3"  # a newer choice of the Core applies again
 
 
@@ -268,8 +268,8 @@ async def test_switch_refused_by_the_core_is_dropped(settings):
     agent, *_ = agent_with_pilot(settings, core)
     await agent.refresh()
 
-    await agent.gamepad_switch(SelectCamera("next"))
-    await agent.on_event(CoreEvent("select", {"output": 1, "camera_id": "cam1"}))
+    await agent.gamepad_switch(SelectSource("next"))
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam1"}))
 
     assert agent.selected[1] == "cam1"  # the Core's answer applies
 
@@ -288,4 +288,4 @@ async def test_agent_run_stops_the_cameras(settings):
     await task
     assert made.last("cam1").commands("pan_tilt")[-1] == STOP
     control = [s["control"] for s in core.statuses if s.get("control")][-1]
-    assert control["camera_id"] == "cam1"
+    assert control["source_id"] == "cam1"

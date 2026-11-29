@@ -28,7 +28,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from osmiracam_agent.control import controllers, drivers, inputs, profiles
-from osmiracam_agent.control.actions import Action, Axis, SelectCamera, Speed
+from osmiracam_agent.control.actions import Action, Axis, SelectSource, Speed
 from osmiracam_agent.control.catalog import build_catalog
 from osmiracam_agent.control.controller import Controller
 from osmiracam_agent.control.drivers.base import CameraDriver, ControlParams
@@ -187,7 +187,7 @@ def describe(action: Action) -> str:
     match action:
         case Speed(axis=axis, value=value):
             return f"{axis.value:<5} {value:+.2f}"
-        case SelectCamera(target=target):
+        case SelectSource(target=target):
             return f"select camera {target} (ignored: one camera only)"
         case _:
             fields = " ".join(f"{k}={v}" for k, v in vars(action).items())
