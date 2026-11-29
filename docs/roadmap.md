@@ -70,7 +70,8 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - [x] Matrice en grille de couleurs : bleu = affichée (état remonté par le
   poste), vert = décodée et prête, orange = demandée pas encore acquittée,
   vide = non décodée, X = pas de droit ; état envoyé aussitôt après une bascule.
-- [ ] Essai de l'agent renommé sur panelTest.
+- [ ] Essai de l'agent renommé sur panelTest (liste complète des essais en
+  attente du Pi : `bench-checklist.md`).
 
 ## Étape 4 — Pilotage PTZ (conception : `pilotage.md`, ADR 0015)
 - [x] Architecture du pilotage : entrées, mappage, contrôleur, pilotes, catalogue.

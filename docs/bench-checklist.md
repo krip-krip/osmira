@@ -1,0 +1,85 @@
+# Bench checklist — tests waiting for the Pi
+
+Everything merged without the Pi (PRs #56, #57, #58, 2026-11-29) and the
+older open questions of the roadmap, in the order to run them. Tick each line
+and write the results in `docs/mesures/` (one file per session).
+
+Rules on the real cameras: **never store or delete a preset** (no
+`--allow-store`, no long press stored), and warn before anything that could.
+
+## 0. Before starting
+- [ ] On the laptop: stop the fake station (`fake_station.py`), so that it no
+      longer posts statuses as panelTest.
+- [ ] The Core runs on a **new database** since #56: recreate the real
+      sources (cam1–cam4 via `mtx`, test1–test4 test patterns) and the rights of
+      panelTest; remove the test entries (`enc1`, and cam2's test driver if
+      not wanted).
+- [ ] Deploy the agent of `main` on panelTest:
+      `git archive HEAD osmiracam | ssh paneltest 'tar -x -C ~/osmira'`,
+      then `uv sync` on the Pi.
+
+## 1. Agent after the "sources" renaming (#56)
+- [ ] **First, with the Core stopped**: start the agent. It must start from
+      the configuration saved by the old agent (key `cameras`) and show the
+      pictures. That proves the agent can still start with no Core.
+- [ ] Start the Core: the agent fetches the new config (`sources`), and its
+      status is accepted (Core log: `POST /api/stations/panelTest/status 204`,
+      no 422). Stations page: panelTest online.
+- [ ] Matrix switch from the Core: the picture changes (`select` event with
+      `source_id`).
+- [ ] Tally page: PGM / PVW → red / green border on screen and on the DS4
+      light bar; UMD text forced then cleared (back to the Label).
+- [ ] D-pad switching (`select_source`) with the built-in profile and with a
+      Core profile; the switch shows up in the matrix.
+- [ ] Sources page: the built-in drivers (`panasonic_aw`, `fake`) are back in
+      the menu once the agent has reported; the "no catalog" warning is gone.
+
+## 2. Matrix colours (#57)
+- [ ] Click a cell: **orange**, then **blue** in about 1 s (the status is
+      sent right after the switch).
+- [ ] Gamepad switch: the blue cell follows the gamepad.
+- [ ] **Green** for every source the station decodes with pictures;
+      **pale green** for an input without signal (unplug one camera or test
+      pattern); **empty** for a source with the view right but not decoded
+      (more viewable sources than ptzview inputs); **X** without the view right.
+- [ ] Stop the agent: a cell clicked now stays **orange** (never
+      acknowledged); start the agent again → it turns blue.
+- [ ] Browser: after an update, the page uses the new style sheet without
+      Ctrl+Shift+R (versioned static files).
+
+## 3. Declarative driver, Panasonic example (#58)
+From the PC first, no Core needed (`cd osmiracam/agent`):
+- [ ] `uv run osmiracam-ptz --definition ../../docs/drivers/examples/panasonic_aw_http.json --host 192.168.105.51 -v move 0.3 0 --duration 1`
+      → moves right, then stops.
+- [ ] Same with `move 0 0.3`, `zoom -0.5`, `focus 0.3`, `autofocus on|off`,
+      `preset recall 1` (**recall only**), `stop`; compare the latency of each
+      command (`-v`) with `--driver panasonic_aw` (24–53 ms measured on
+      2026-11-28).
+- [ ] `drive` with the DS4 (no `--allow-store`): directions, speeds, stop when
+      the DS4 is unplugged.
+Then through the agent on panelTest:
+- [ ] Set a source to `panasonic_aw_http` with the control right: config has
+      `control.definition`; no ⚠ on the Sources page (agent announces the
+      `http` engine).
+- [ ] Drive it with the DS4: same behaviour as `panasonic_aw`; stop on unplug
+      (55–70 ms on 2026-11-28); stop when the shown source changes.
+- [ ] Core stopped: still drivable (definition kept in the saved config).
+- [ ] Edit the driver in the Core (e.g. `min_interval_ms`): the station gets
+      the new config, the driver is recreated, the camera is stopped first.
+- [ ] Camera in standby or wrong password: the Core shows the error
+      (`camera busy or in standby`, `authentication refused`).
+- [ ] UE150 with "User auth" on: Digest works for control (open question).
+
+## 4. Older open tests (roadmap)
+- [ ] **Two screens** on the two HDMI outputs of the Pi 4 (`outputs = 2`,
+      one source per output, matrix columns `out 1` / `out 2`).
+- [ ] **Endurance ≥ 30 min** with the VPN on the site router: SRT loss
+      (~0.3 % expected), `dropped` / `belated` at SRT latency **20 vs 40 ms**,
+      free CMA over time, no stream stall.
+- [ ] **Number of streams**: 6 streams at 50 fps in endurance (CMA).
+- [ ] **Camera with no more commands**: what the UE150 does if the Pi dies
+      while moving (pull the network cable of the Pi during a move).
+- [ ] **ptzview in SRT listener mode** (ADR 0011): a source that calls the
+      station.
+- [ ] **On site**: glass-to-glass latency, UE150 pan/tilt ramp, high-speed
+      video for the Pi part (protocol: `mesures/protocol-ptz-to-picture-latency.md`).
