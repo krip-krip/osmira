@@ -62,3 +62,30 @@ stream restart (no frames) and was discarded.
 
 `cam1` was put back to 16 384 kb/s, 1920, 50 fps; the Pi showed it again
 (49.8 fps).
+
+## Results — SRT H.264 instead of H.265
+
+Stream mode changed with `POST /cgi-bin/set_stream_mode` (`mode=srt_h264`),
+SRT stream stopped first: `200`, picture back in MediaMTX in ~11 s, no
+camera restart (head position unchanged). The H.264 channel 1 had its own
+settings: 1920, **25 fps, 10 240 kb/s**, `f_priority=1`, quality `low`. It
+was changed like H.265, with `POST /cgi-bin/set_h264`
+(`h264_transmit`, `h264_resolution`, `framerate`, `h264_bandwidth`), stream
+stopped.
+
+Stream received: H.264 High, level 4.0, `has_b_frames=0`, one reference
+frame, `IPPP…`, one I frame per second.
+
+| Setting | Series (ms) | Lag |
+|---|---|---|
+| H.264, 1920, 25 fps, 10 240 kb/s (as found) | 625 | **~625 ms** |
+| H.264, 1920, 50 fps, 16 384 kb/s | 400, 400 | **~400 ms** |
+| *H.265, 1920, 50 fps, 16 384 kb/s (above)* | *350, 345* | *~350 ms* |
+
+The second H.264 50 fps series has a lower correlation (0.75, probably
+something moving in the shot) but the same lag.
+
+- **H.264 is ~50 ms slower than H.265** at the same frame rate and bitrate
+  (and ~85 ms slower at 25 fps). No gain: keep SRT H.265.
+- `ptzview` decodes HEVC only: during this test the Pi could not show
+  `cam1`.
