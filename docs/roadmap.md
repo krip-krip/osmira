@@ -118,6 +118,10 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - Nombre de flux réels par Pi 4 : 6 mires 1080p ~43 i/s tiennent 25 s (CMA libre
   85 Mo), à confirmer en endurance à 50 i/s (voir `mesures/2026-11-28-nombre-de-cameras.md`).
 - Latence de bout en bout à mesurer sur place.
+- Latence commande PTZ → image (2026-11-29, mesurée à distance depuis le PC) :
+  ~100 ms de pilotage + ~200 ms de rampe de la caméra, puis **~400 ms de
+  chemin vidéo**, dont ~350 ms dans la caméra (même son MJPEG : ~200 ms).
+  Piste : réglages de streaming de l'UE150 (`mesures/2026-11-29-ptz-to-picture-latency.md`).
 - Stabilité de la CMA sur une endurance de 30 min et plus. Essai du 27/11 :
   CMA libre 21–28 Mo (basse), coupure simultanée des 4 flux quand un seul cale
   (défaut libsrt 1.5.4, contourné : ADR 0012) ; voir `mesures/2026-11-27-endurance-30min.md`.

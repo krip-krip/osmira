@@ -196,6 +196,11 @@ precise. Handled by the profile curve and maximum speeds.
 zoom (zoom read back `D46`). The camera does not correct a 4-step tilt
 difference (invisible on the picture).
 
+**Command to picture** (2026-11-29, `docs/mesures/2026-11-29-ptz-to-picture-latency.md`):
+mechanical start ~75 ms after `#PTS`, ~200 ms acceleration ramp, then the
+picture follows the head ~400 ms later over SRT/H.265 (~200 ms on the
+camera's MJPEG): most of the delay is inside the camera.
+
 ## 9. Open points
 
 - Authentication scheme (Digest or Basic) when "User auth." is on.
