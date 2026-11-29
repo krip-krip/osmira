@@ -330,7 +330,13 @@ montrer les ignore. `control/feedback.py` décide quoi montrer ; le module
   - **bleu** = prête (caméra pilotée qui répond) ;
   - **orange clignotant** (2 Hz) = caméra injoignable ou en erreur, ou pas de
     caméra pilotable ;
-  - rouge = caméra pilotée au PGM, vert = au PVW (avec le tally, à venir).
+  - **rouge** = caméra pilotée au PGM, **vert** = au PVW (tally reçu du Core).
+
+  Ordre de priorité (choix de l'opérateur, 2026-11-29) : orange, puis rouge,
+  puis vert, puis bleu. Une panne de pilotage masque donc le tally sur la
+  manette ; la bordure de l'écran reste rouge. Seul compte le tally de la
+  caméra **pilotée**, pas celui des autres caméras du poste. Un changement de
+  tally met la barre à jour aussitôt (sans attendre les 0,25 s).
 
   État recalculé toutes les 0,25 s et à chaque nouvelle manette, envoyé
   seulement quand il change ; retour au bleu à la sortie. Écrite dans les LED
