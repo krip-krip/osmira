@@ -203,9 +203,18 @@ sélection correspondante.
 
 | Événement | Données | Quand |
 |---|---|---|
-| `state` | `{"config_version": "sha256:…", "selections": [{"output": 1, "camera_id": "cam2"}]}` | à chaque connexion, en premier |
+| `state` | `{"config_version": "sha256:…", "selections": [{"output": 1, "camera_id": "cam2"}], "cameras": [{"camera_id": "cam2", "tally": "pgm", "umd": "CAM 2"}]}` | à chaque connexion, en premier |
 | `select` | `{"output": 1, "camera_id": "cam2"}` (`null` : choix effacé) | la caméra choisie pour une sortie change |
 | `config_changed` | `{"version": "sha256:…"}` | la configuration du poste change : le poste refait `GET /config` |
+| `tally` | `{"camera_id": "cam2", "tally": "pgm"}` (`off` \| `pvw` \| `pgm`) | le tally d'une caméra que le poste décode change |
+| `umd` | `{"camera_id": "cam2", "text": "PLATEAU LARGE"}` | le texte affiché de l'UMD change (texte forcé, ou nom de la caméra) |
+
+`cameras` de `state`, `tally` et `umd` ne concernent que les caméras que le
+poste décode. `umd` est le texte **à afficher** : le texte forcé, sinon le nom
+de la caméra ; renommer une caméra sans texte forcé envoie donc aussi `umd`.
+Une caméra qui arrive sur le poste (nouveau droit) part de la configuration
+(tally `off`, son nom) : `tally` et `umd` ne suivent que si son état diffère.
+Le tally et l'UMD ne font pas partie de la configuration versionnée.
 
 Seuls les vrais changements sont envoyés (pas d'événement si on re-choisit la
 même caméra ou si une autre station change). Après une coupure, le poste se
@@ -380,11 +389,27 @@ son `packetsReceivedDrop` compte surtout des doublons (voir
   `station_rtt_ms`, `station_loss_percent`, `station_retrans_per_s`,
   `station_dropped` ; `null` = pas de donnée).
 
+### Tally et UMD
+
+Pour l'interface web (page Tally) et les modules (mélangeur). Chaque
+changement part aussitôt par SSE aux postes qui décodent la caméra.
+
+- `GET /api/tally` — état de toutes les caméras : `camera_id`, `label`,
+  `tally`, `umd` (texte forcé, `null` : aucun), `umd_text` (texte affiché).
+- `POST /api/tally` — `{"camera_id": "cam1", "tally": "pgm"}` (`off` \| `pvw`
+  \| `pgm`). Les autres caméras ne changent pas : plusieurs caméras peuvent être
+  au PGM ; pour passer le PGM d'une caméra à l'autre, envoyer les deux.
+- `POST /api/umd` — `{"camera_id": "cam1", "text": "PLATEAU LARGE"}` ; vide ou
+  `null` : retour au nom de la caméra. Une ligne, 64 caractères au plus.
+- L'état est gardé en base (il survit à un redémarrage du Core) et supprimé
+  avec la caméra.
+
+```
+curl -X POST localhost:8000/api/tally -H 'content-type: application/json' \
+     -d '{"camera_id": "cam1", "tally": "pgm"}'
+```
+
 ## Prévu (incréments suivants, à préciser le moment venu)
 
-- Événements `tally` (`{"camera_id", "tally"}`) et `umd`
-  (`{"camera_id", "text"}`) sur le même flux ; ajoutés à `state`.
-- `POST /api/tally` — pour l'interface web et les modules (mélangeur) :
-  `{"camera_id": "cam1", "tally": "pgm"}` ; `POST /api/umd` idem.
 - Sites, prise de main.
 - Authentification des postes par jeton (hors périmètre pour l'instant).

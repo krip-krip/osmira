@@ -171,12 +171,23 @@ Table à part de `station_status` pour cette raison. Sert au menu « pilote »
 de la page Caméras, à la vérification des `control.options` et aux
 avertissements (pilote inconnu d'un poste qui a le droit `control`).
 
+## CameraState (tally et UMD d'une caméra)
+
+| Champ | Type | Exemple | Sens |
+|---|---|---|---|
+| `camera_id` | identifiant | `cam1` | clé, supprimé avec la caméra |
+| `tally` | `off` \| `pvw` \| `pgm` | `pgm` | tally de la caméra |
+| `umd` | texte ou vide | `PLATEAU LARGE` | texte forcé de l'UMD ; vide : le nom de la caméra |
+
+État d'exploitation, comme Selection : pas de ligne = tally `off` et nom de la
+caméra. Modifié par la page Tally ou un module (mélangeur) via
+`POST /api/tally` et `POST /api/umd`, poussé par SSE aux postes qui décodent
+la caméra. Ne fait **pas** partie de la configuration versionnée. Plusieurs
+caméras peuvent être au PGM.
+
 ## Prévu, hors incrément 1
 
 - **Site** : `id`, `label`, adresse du MediaMTX, réseau caméras.
-- **CameraState** : `tally` (`off` \| `pvw` \| `pgm`), `umd` (texte). Modifié
-  par l'interface web ou un module (mélangeur) via `POST /api/tally`, poussé
-  aux postes par SSE. Ne fait **pas** partie de la configuration versionnée.
 
 ## Configuration d'un poste
 

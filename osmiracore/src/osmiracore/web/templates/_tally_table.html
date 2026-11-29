@@ -1,0 +1,45 @@
+{#- Reloaded every 2 s so that changes made elsewhere (API, mixer) show up,
+    except while a UMD field is being typed in. -#}
+<div id="tally" hx-get="/tally/table"
+     hx-trigger="every 2s [!document.querySelector('#tally input:focus')]" hx-swap="outerHTML">
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if not states %}
+    <p class="empty">No camera yet: <a href="/cameras/new">create one</a>.</p>
+  {% else %}
+  <div class="scroll">
+    <table class="list tally">
+      <thead>
+        <tr><th>Camera</th><th>Tally</th><th>UMD</th><th>Stations</th></tr>
+      </thead>
+      <tbody>
+        {% for s in states %}
+        <tr>
+          <th scope="row" class="source">{{ s.label }} <span class="camera-id">{{ s.camera_id }}</span></th>
+          <td>
+            <div class="tally-buttons" role="group" aria-label="tally of {{ s.label }}">
+              {% for value, text in [("off", "OFF"), ("pvw", "PVW"), ("pgm", "PGM")] %}
+                <button class="tally-btn {{ value }}{% if s.tally == value %} on{% endif %}"
+                        hx-post="/tally/set" hx-target="#tally" hx-swap="outerHTML"
+                        hx-vals='{"camera_id": "{{ s.camera_id }}", "tally": "{{ value }}"}'
+                        aria-pressed="{{ 'true' if s.tally == value else 'false' }}">{{ text }}</button>
+              {% endfor %}
+            </div>
+          </td>
+          <td>
+            <form class="umd" hx-post="/tally/umd" hx-target="#tally" hx-swap="outerHTML">
+              <input type="hidden" name="camera_id" value="{{ s.camera_id }}">
+              <input type="text" name="text" value="{{ s.umd or '' }}" maxlength="64"
+                     placeholder="{{ s.label }}" aria-label="UMD of {{ s.label }}">
+              <button type="submit">Set</button>
+            </form>
+          </td>
+          <td class="mono">
+            {% for station_id in stations.get(s.camera_id, []) %}{{ station_id }}{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>

@@ -95,6 +95,24 @@ class Selection(Base):
     camera_id: Mapped[str] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"))
 
 
+class CameraState(Base):
+    """Tally and UMD of a camera, set from the web page or by a module (mixer)
+    and pushed to the stations over SSE.
+
+    Runtime state, not part of the versioned configuration. No row means
+    tally off and the camera's label on the UMD.
+    """
+
+    __tablename__ = "camera_states"
+
+    camera_id: Mapped[str] = mapped_column(
+        ForeignKey("cameras.id", ondelete="CASCADE"), primary_key=True
+    )
+    tally: Mapped[str] = mapped_column(default="off")  # "off" | "pvw" | "pgm"
+    # Text forced on the UMD; None: the camera's label.
+    umd: Mapped[str | None]
+
+
 class StationStatus(Base):
     """Last status reported by a station (POST /api/stations/{id}/status).
 

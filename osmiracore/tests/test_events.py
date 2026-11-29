@@ -78,6 +78,7 @@ def test_first_event_is_the_current_state(setup):
     assert data == {
         "config_version": config_version(setup),
         "selections": [{"output": 1, "camera_id": "cam1"}],
+        "cameras": [{"camera_id": "cam1", "tally": "off", "umd": "CAM 1"}],
     }
 
 

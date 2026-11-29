@@ -348,6 +348,30 @@ class OutputSelection(StrictModel):
     camera_id: str | None
 
 
+Tally = Literal["off", "pvw", "pgm"]
+
+
+class TallyIn(StrictModel):
+    camera_id: Identifier
+    tally: Tally
+
+
+class UmdIn(StrictModel):
+    camera_id: Identifier
+    # Empty or null: back to the camera's label. One line, no control character
+    # (ptzview.conf is line based).
+    text: Annotated[str, Field(max_length=64, pattern=r"^[^\x00-\x1f\x7f]*$")] | None = None
+
+
+class CameraStateOut(StrictModel):
+    camera_id: str
+    label: str
+    tally: Tally
+    # Text forced on the UMD (None: the label), and the text actually shown.
+    umd: str | None
+    umd_text: str
+
+
 class MatrixSource(StrictModel):
     camera_id: str
     label: str
