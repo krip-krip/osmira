@@ -67,7 +67,7 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - [x] Les caméras deviennent des **sources** (ADR 0017) : type de flux (`srt`),
   `via` direct par défaut ou serveur média, source « contrôlable » = caméra ;
   Core et agent renommés ensemble (base du Core recréée).
-- [ ] Matrice en grille de couleurs : bleu = affichée (état remonté par le
+- [x] Matrice en grille de couleurs : bleu = affichée (état remonté par le
   poste), vert = décodée et prête, orange = demandée pas encore acquittée,
   vide = non décodée, X = pas de droit ; état envoyé aussitôt après une bascule.
 - [ ] Essai de l'agent renommé sur panelTest.

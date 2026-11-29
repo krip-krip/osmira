@@ -192,10 +192,28 @@ poste, 1 par défaut). Le choix est un état, hors configuration versionnée.
   "sources": [{"source_id": "cam1", "label": "CAM 1"}, …],
   "destinations": [
     {"station_id": "panelTest", "station_label": "Cadreur 1", "output": 1,
-     "selected": "cam2", "allowed": ["cam1", "cam2", "cam3", "cam4"]}
+     "selected": "cam2", "allowed": ["cam1", "cam2", "cam3", "cam4"],
+     "cells": {"cam1": "shown", "cam2": "pending", "cam3": "ready",
+               "cam4": "idle", "cam5": "forbidden"}}
   ]
 }
 ```
+
+`cells` : état de chaque source sur cette sortie, couleur de la case dans la
+page Matrix (une couleur, pas de texte) ; du plus fort au plus faible :
+
+| État | Couleur | Sens |
+|---|---|---|
+| `shown` | bleu | à l'écran, d'après l'état remonté par le poste |
+| `pending` | orange | demandée par le Core, pas encore à l'écran ; le reste tant que le poste ne l'affiche pas (hors ligne compris) |
+| `ready` | vert | décodée par le poste avec du signal : bascule immédiate |
+| `no_signal` | vert pâle | décodée, sans signal en ce moment |
+| `idle` | vide | droit `view`, mais pas décodée (au-delà des entrées de `ptzview`, poste hors ligne) |
+| `forbidden` | X | pas de droit `view` |
+
+Le poste envoie son état **aussitôt après chaque bascule** (en plus du signal
+de vie de 5 s) et la grille se recharge chaque seconde : l'orange passe au
+bleu en une seconde environ.
 
 Retirer le droit `view` (ou supprimer la source, ou la sortie) efface la
 sélection correspondante.
@@ -299,7 +317,7 @@ curl -N localhost:8000/api/stations/panelTest/events
   station en ligne ce qu'elle dit de cette sortie : `connected`, `screen`,
   `shown` (`null` si inconnu : hors ligne, agent ancien, lecteur arrêté).
   L'interface affiche « ▣ écran », « no screen », et « showing … » quand la
-  source à l'écran n'est pas celle choisie.
+  source à l'écran n'est pas celle choisie. `cells` en découle (voir Matrice).
 - L'état contient aussi `metrics` (toutes les 5 s) : `cpu_pct`, `load1`,
   `cpu_mhz`, `temp_c`, `throttled` (drapeaux du Pi : bit 0 sous-tension, 1
   fréquence limitée, 2 bridage, 3 limite thermique ; bits 16–19 : depuis le
