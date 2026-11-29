@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from osmiracore.models import Right, Selection, Source, Station
 from osmiracore.schemas import (
+    CellState,
     Matrix,
     MatrixDestination,
     MatrixSource,
@@ -43,13 +44,42 @@ def output_selections(session: Session, station: Station) -> list[OutputSelectio
     ]
 
 
+# ptzview input state with pictures arriving (see osmiracam/player/src/config.c).
+STREAMING = "streaming"
+
+
+def cell_state(
+    source_id: str,
+    *,
+    allowed: bool,
+    selected: str | None,
+    shown: str | None,
+    decoded: dict[str, str | None],
+) -> CellState:
+    """State of one cell. `selected`: the Core's choice for the output;
+    `shown`: what the station reports on it (None: unknown, e.g. offline);
+    `decoded`: source id -> player state, for the sources the station decodes."""
+    if shown == source_id:
+        return "shown"
+    if selected == source_id:
+        return "pending"  # stays so until the station shows it, online or not
+    if not allowed:
+        return "forbidden"
+    if source_id in decoded:
+        return "ready" if decoded[source_id] == STREAMING else "no_signal"
+    return "idle"
+
+
 def build_matrix(
     session: Session,
     online: set[str] | None = None,
     outputs: dict[tuple[str, int], PlayerOutput] | None = None,
+    decoded: dict[str, dict[str, str | None]] | None = None,
 ) -> Matrix:
     """`online`: ids of the stations currently online; `outputs`: what they
-    report for each output (see services.status.output_states)."""
+    report for each output (see services.status.output_states); `decoded`:
+    per online station, the sources it decodes and their state
+    (services.status.decoded_sources)."""
     sources = [
         MatrixSource(source_id=c.id, label=c.label)
         for c in session.scalars(select(Source).order_by(Source.id))
@@ -66,6 +96,18 @@ def build_matrix(
         )
         for selection in output_selections(session, station):
             state = (outputs or {}).get((station.id, selection.output))
+            shown = state.shown_source if state else None
+            station_decoded = (decoded or {}).get(station.id, {})
+            cells = {
+                s.source_id: cell_state(
+                    s.source_id,
+                    allowed=s.source_id in allowed,
+                    selected=selection.source_id,
+                    shown=shown,
+                    decoded=station_decoded,
+                )
+                for s in sources
+            }
             destinations.append(
                 MatrixDestination(
                     station_id=station.id,
@@ -76,7 +118,8 @@ def build_matrix(
                     online=station.id in (online or set()),
                     connected=state.connected if state else None,
                     screen=state.screen if state else None,
-                    shown=state.shown_source if state else None,
+                    shown=shown,
+                    cells=cells,
                 )
             )
     return Matrix(sources=sources, destinations=destinations)

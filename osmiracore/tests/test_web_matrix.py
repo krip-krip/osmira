@@ -51,7 +51,7 @@ def test_matrix_shows_sources_and_destinations(setup):
     assert page.count("out 1") >= 1 and page.count("out 2") >= 1
     # cam3: no view right -> disabled cells, no button for it
     assert '"source_id": "cam3"' not in page
-    assert page.count('class="cell disabled"') == 2  # 2 outputs
+    assert page.count('<span class="cell forbidden" title') == 2  # 2 outputs
 
 
 def test_click_selects_and_returns_the_grid(setup):
@@ -60,7 +60,8 @@ def test_click_selects_and_returns_the_grid(setup):
     assert response.status_code == 200
     assert 'id="grid"' in response.text
     assert "<html" not in response.text  # fragment only
-    assert response.text.count('aria-pressed="true"') == 1
+    # No station reports it yet: asked, not acknowledged.
+    assert response.text.count('<button class="cell pending"') == 1
     outputs = setup.get("/api/stations/panelTest/outputs").json()
     assert outputs == [{"output": 1, "source_id": None}, {"output": 2, "source_id": "cam2"}]
 
@@ -90,8 +91,8 @@ def test_grid_fragment_is_polled(setup):
 
     grid = setup.get("/matrix/grid").text
 
-    assert 'hx-trigger="every 2s"' in grid
-    assert grid.count('aria-pressed="true"') == 1
+    assert 'hx-trigger="every 1s"' in grid
+    assert grid.count('<button class="cell pending"') == 1
 
 
 def test_sources_are_rows_and_station_outputs_are_columns(setup):
