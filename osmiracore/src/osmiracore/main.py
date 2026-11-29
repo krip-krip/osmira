@@ -27,6 +27,7 @@ from osmiracore.api import (
     media_servers,
     srt,
     stations,
+    tally,
 )
 from osmiracore.db import init_db, make_engine
 from osmiracore.services.errors import ConflictError, InvalidError, NotFoundError
@@ -37,6 +38,7 @@ from osmiracore.web import admin, media
 from osmiracore.web import links as links_web
 from osmiracore.web import profiles as profiles_web
 from osmiracore.web import routes as web
+from osmiracore.web import tally as tally_web
 
 
 def close_on_signals(callback: Callable[[], None]) -> None:
@@ -124,11 +126,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(media_servers.router)
     app.include_router(srt.router)
     app.include_router(links.router)
+    app.include_router(tally.router)
     app.include_router(web.router)
     app.include_router(admin.router)
     app.include_router(profiles_web.router)
     app.include_router(media.router)
     app.include_router(links_web.router)
+    app.include_router(tally_web.router)
     app.mount("/static", StaticFiles(directory=web.STATIC_DIR), name="static")
     return app
 

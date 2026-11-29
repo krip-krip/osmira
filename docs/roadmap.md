@@ -60,7 +60,9 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - [x] Core : fermer les flux SSE à l'arrêt (l'ancien processus uvicorn
   attendait la fin des flux des postes et ne s'arrêtait pas ; constaté le
   2026-11-28).
-- [ ] Tally/UMD par SSE.
+- [x] Core : tally et UMD par caméra (`POST /api/tally`, `POST /api/umd`),
+  événements SSE `tally` et `umd`, page Tally.
+- [ ] Agent : tally et UMD sur `ptzview`, barre lumineuse rouge/verte.
 
 ## Étape 4 — Pilotage PTZ (conception : `pilotage.md`, ADR 0015)
 - [x] Architecture du pilotage : entrées, mappage, contrôleur, pilotes, catalogue.

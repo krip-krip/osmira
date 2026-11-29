@@ -1,9 +1,10 @@
 """Events pushed to stations over SSE (ADR 0005).
 
-The bus keeps, for each station, the last state it announced (config version
-and selected camera per output). After every change in the database, `sync`
-recomputes these states and publishes only what changed. Cascades (a deleted
-camera, a removed right...) are thus announced without special cases.
+The bus keeps, for each station, the last state it announced (config version,
+selected camera per output, tally and UMD text of the cameras it decodes).
+After every change in the database, `sync` recomputes these states and
+publishes only what changed. Cascades (a deleted camera, a removed right...)
+are thus announced without special cases.
 
 At shutdown, `close` ends every stream: uvicorn waits for open requests to
 finish before it stops the application, so streams must end by themselves.
@@ -15,12 +16,12 @@ from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
 
-from osmiracore.services import config, selection, stations
+from osmiracore.services import config, selection, stations, tally
 
 
 @dataclass(frozen=True)
 class Event:
-    name: str  # "config_changed" | "select" | "state"
+    name: str  # "state" | "config_changed" | "select" | "tally" | "umd"
     data: dict[str, object]
 
 
@@ -29,6 +30,8 @@ class StationState:
     config_version: str
     # output number -> camera id (None: nothing chosen by the Core)
     selections: dict[int, str | None] = field(default_factory=dict)
+    # camera id -> tally and UMD text, for the cameras the station decodes
+    cameras: dict[str, tally.Shown] = field(default_factory=dict)
 
     def as_event(self) -> Event:
         return Event(
@@ -37,6 +40,10 @@ class StationState:
                 "config_version": self.config_version,
                 "selections": [
                     {"output": o, "camera_id": c} for o, c in sorted(self.selections.items())
+                ],
+                "cameras": [
+                    {"camera_id": c, "tally": s.tally, "umd": s.umd_text}
+                    for c, s in self.cameras.items()
                 ],
             },
         )
@@ -47,6 +54,7 @@ def station_state(session: Session, station_id: str) -> StationState:
     return StationState(
         config_version=config.build_station_config(session, station_id).version,
         selections={s.output: s.camera_id for s in selection.output_selections(session, station)},
+        cameras=tally.station_cameras(session, station_id),
     )
 
 
@@ -110,6 +118,22 @@ class EventBus:
                     if camera_id != old.selections.get(output) and output in new.selections:
                         self._publish(
                             station_id, Event("select", {"output": output, "camera_id": camera_id})
+                        )
+                for camera_id, shown in new.cameras.items():
+                    # A camera new to the station starts as its config says:
+                    # tally off, its label on the UMD.
+                    before = old.cameras.get(camera_id) or tally.Shown(
+                        "off", shown.label, shown.label
+                    )
+                    if shown.tally != before.tally:
+                        self._publish(
+                            station_id,
+                            Event("tally", {"camera_id": camera_id, "tally": shown.tally}),
+                        )
+                    if shown.umd_text != before.umd_text:
+                        self._publish(
+                            station_id,
+                            Event("umd", {"camera_id": camera_id, "text": shown.umd_text}),
                         )
             self._states = current
 
