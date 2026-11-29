@@ -24,3 +24,6 @@ CLAUDE.local.md
 # Divers
 *.log
 .DS_Store
+
+# Manufacturer manuals: local only (summary in docs/drivers/)
+docs/PTZ_manuals/

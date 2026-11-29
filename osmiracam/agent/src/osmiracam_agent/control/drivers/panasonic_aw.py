@@ -1,6 +1,6 @@
 """Panasonic AW PTZ cameras (AW-UE150, AW-HE145...) over HTTP CGI.
 
-Protocol: docs/PTZ_manuals/AW-UE150HE145_InterfaceSpecification_E.pdf.
+Protocol: docs/drivers/Panasonic_AW-HUE150.md.
 - GET /cgi-bin/aw_ptz?cmd=%23<command>&res=1, answer 200 with an echo
   ("pTS5050", "zS50", "s00"...) or an error "eR1:" (unsupported command),
   "eR2:" (busy, standby), "eR3:" (value out of range);
