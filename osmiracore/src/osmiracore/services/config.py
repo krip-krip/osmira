@@ -6,7 +6,7 @@ import json
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import InputProfile, Right, Source
+from osmiracore.models import Driver, InputProfile, Right, Source
 from osmiracore.schemas import (
     ConfigControl,
     ConfigInput,
@@ -46,7 +46,7 @@ def build_station_config(session: Session, station_id: str) -> StationConfig:
                 height=source.media_height,
                 fps=source.media_fps,
             ),
-            control=_control(source) if right.control else None,
+            control=_control(session, source) if right.control else None,
         )
         for right, source in rows
     ]
@@ -65,10 +65,13 @@ def build_station_config(session: Session, station_id: str) -> StationConfig:
     )
 
 
-def _control(source: Source) -> ConfigControl | None:
-    """Sent only to stations with the "control" right (credentials included)."""
+def _control(session: Session, source: Source) -> ConfigControl | None:
+    """Sent only to stations with the "control" right (credentials included).
+    A declarative driver goes with its definition (ADR 0018): changing it
+    changes the version of the configs that use it."""
     if source.control_driver == "none":
         return None
+    declarative = session.get(Driver, source.control_driver)
     return ConfigControl(
         driver=source.control_driver,
         host=source.control_host,
@@ -76,6 +79,7 @@ def _control(source: Source) -> ConfigControl | None:
         username=source.control_username,
         password=source.control_password,
         options=source.control_options or {},
+        definition=declarative.definition if declarative else None,
     )
 
 

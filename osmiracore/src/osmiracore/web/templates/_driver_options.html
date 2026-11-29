@@ -2,6 +2,9 @@
     Fields come from the driver description the stations reported (catalog). -#}
 <div id="driver-options" class="contents">
   {% if form.driver == "none" %}
+  {% elif driver and driver.declarative %}
+    <p class="note">Driver written in the Core: everything is in
+      <a href="/drivers/{{ driver.name }}">its definition</a> (no option here).</p>
   {% elif driver %}
     {% for o in driver.options %}
       {% set value = form.option_text(o.name) %}

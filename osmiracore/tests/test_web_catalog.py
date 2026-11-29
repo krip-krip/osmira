@@ -20,7 +20,9 @@ def test_menu_offers_the_reported_drivers(reported):
 
 
 def test_menu_without_any_catalog(client):
-    assert "No station reported its drivers yet" in client.get("/sources/new").text
+    page = client.get("/sources/new").text
+
+    assert 'value="none" selected' in page and 'href="/drivers"' in page
 
 
 def test_option_fields_follow_the_driver(reported):

@@ -49,6 +49,17 @@ class Source(Base):
     control_options: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
 
+class Driver(Base):
+    """Declarative camera driver written in the Core (ADR 0018): a JSON
+    definition sent to the stations with the control block."""
+
+    __tablename__ = "drivers"
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    label: Mapped[str]
+    definition: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
 class Station(Base):
     """An OsmiraCam station (one Raspberry Pi), called "poste" in the docs."""
 

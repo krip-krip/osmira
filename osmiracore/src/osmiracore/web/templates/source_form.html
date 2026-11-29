@@ -55,13 +55,13 @@
               hx-target="#driver-options" hx-swap="outerHTML">
         <option value="none" {% if form.driver == "none" %}selected{% endif %}>none (no PTZ control)</option>
         {% for d in drivers.values() %}
-          <option value="{{ d.name }}" {% if form.driver == d.name %}selected{% endif %}>{{ d.label or d.name }} · {{ d.name }}</option>
+          <option value="{{ d.name }}" {% if form.driver == d.name %}selected{% endif %}>{{ d.label or d.name }} · {{ d.name }}{% if d.declarative %} (Core){% endif %}</option>
         {% endfor %}
         {% if form.driver != "none" and form.driver not in drivers %}
           <option value="{{ form.driver }}" selected>{{ form.driver }} (not reported by any station)</option>
         {% endif %}
       </select>
-      <small>{% if drivers %}Drivers the stations reported.{% else %}No station reported its drivers yet: start an agent.{% endif %}</small>
+      <small>Drivers written in the Core (<a href="/drivers">Drivers</a> page) and drivers built into the agents that reported them.</small>
     </label>
     <label>Host <input name="host" value="{{ form.host }}" placeholder="192.168.105.51"></label>
     <label>Port <input name="port" value="{{ form.port }}" type="number" min="1" max="65535" placeholder="driver default"></label>
