@@ -80,6 +80,8 @@ class FakePtzview:
         self.output_selects: list[tuple[int, int]] = []  # (output, slot), outputs 2..
         self.inputs: list[tuple[int, str, int]] = []  # (slot, url, latency) set live
         self.labels: list[tuple[int, str]] = []
+        self.tallies: list[tuple[int, str]] = []
+        self.status = PTZVIEW_STATUS
         self.down = False
         self.old_version = False  # ptzview without /input
 
@@ -88,7 +90,11 @@ class FakePtzview:
             raise httpx2.ConnectError("connection refused")
         path = request.url.path
         if path == "/status":
-            return httpx2.Response(200, json=PTZVIEW_STATUS)
+            return httpx2.Response(200, json=self.status)
+        if path.startswith("/tally/"):
+            _, _, slot_text, state = path.split("/")
+            self.tallies.append((int(slot_text), state))
+            return httpx2.Response(200, json={})
         slot = int(path.rsplit("/", 1)[1])
         form = dict(parse_qsl(request.content.decode(), keep_blank_values=True))
         if path.startswith("/input/"):
