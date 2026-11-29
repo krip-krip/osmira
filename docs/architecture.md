@@ -74,21 +74,24 @@
 ### OsmiraCore (Python, FastAPI)
 - Modèle de données (première version, à détailler dans `docs/api.md`) :
   - **Site** : lieu physique, avec ses points d'accès (MediaMTX, réseau caméras).
-  - **Caméra** : nom, site, bloc **média** (URL SRT, latence, codec, résolution,
-    cadence), bloc **contrôle** (pilote, adresse, port, identifiants, options).
+  - **Source** (ADR 0017) : flux reçu dans le système (SRT pour l'instant),
+    en direct depuis l'émetteur ou via un serveur média ; Id et Label (texte de
+    l'UMD par défaut), site, bloc **média** (type, via, URL SRT, latence, codec,
+    résolution, cadence). Une source peut être une **caméra** : bloc
+    **contrôle** en plus (pilote, adresse, port, identifiants, options).
   - **Poste** : un Pi OsmiraCam, identifiant fixe, site, capacités (nombre de
     décodages possibles).
   - **Profil d'entrée** : bibliothèque de mappages de manette ; chaque poste
     en choisit un, et la sortie vidéo que suit sa manette (ADR 0016).
   - **Catalogue** : pilotes et types d'entrée annoncés par chaque poste.
-  - **Droits** : par poste et par caméra : voir, décoder, piloter.
-  - **État** : tally et UMD par caméra.
+  - **Droits** : par poste et par source : voir, décoder, piloter.
+  - **État** : tally et UMD par source.
 - Calcule pour chaque poste sa configuration (adresses média et contrôle selon
   le site du poste ; respect de la capacité de décodage).
-- Matrice (ADR 0009) : choisit la caméra affichée sur chaque sortie vidéo de
+- Matrice (ADR 0009) : choisit la source affichée sur chaque sortie vidéo de
   chaque poste ; envoyée par SSE, exécutée par le poste. La manette pourra
   aussi commuter (la dernière commande gagne).
-- Distingue dès le modèle « caméra affichée » et « caméra pilotée » (identiques
+- Distingue dès le modèle « source affichée » et « caméra pilotée » (identiques
   au départ).
 - Prise de main / arbitrage entre opérateurs : géré par le Core ; en cas de
   coupure, les derniers droits connus s'appliquent.

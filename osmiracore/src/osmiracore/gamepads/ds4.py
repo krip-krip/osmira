@@ -3,7 +3,7 @@
 Same codes as the agent (controllers/ds4.py) and same default profile as the
 agent's built-in one (control/profiles.py), from the bench tests of
 2026-11-28: sticks up = -1 (tilt and zoom inverted), dead zone 0.15, linear
-zoom, focus limited to 0.4, D-pad left/right = previous/next camera, no stop
+zoom, focus limited to 0.4, D-pad left/right = previous/next source, no stop
 button, no rumble.
 """
 
@@ -49,15 +49,15 @@ DS4 = GamepadModel(
             "ABS_RY": {"action": "zoom", "deadzone": 0.15, "curve": 1.0, "invert": True},
             "ABS_Z": {"action": "focus", **TRIGGER, "direction": -1},
             "ABS_RZ": {"action": "focus", **TRIGGER, "direction": 1},
-            "ABS_HAT0X": {"action": "select_camera"},
+            "ABS_HAT0X": {"action": "select_source"},
         },
         "buttons": {
             "BTN_SOUTH": {"action": "preset", "number": 1},
             "BTN_EAST": {"action": "preset", "number": 2},
             "BTN_WEST": {"action": "preset", "number": 3},
             "BTN_NORTH": {"action": "preset", "number": 4},
-            "BTN_TL": {"action": "select_camera", "target": "previous"},
-            "BTN_TR": {"action": "select_camera", "target": "next"},
+            "BTN_TL": {"action": "select_source", "target": "previous"},
+            "BTN_TR": {"action": "select_source", "target": "next"},
             "BTN_THUMBR": {"action": "autofocus", "on": True},
             "BTN_THUMBL": {"action": "autofocus", "on": False},
         },

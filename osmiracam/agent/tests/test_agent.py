@@ -203,7 +203,7 @@ async def test_unchanged_config_does_not_restart(settings):
     assert len(spawner.processes) == 1
 
 
-async def test_new_camera_only_touches_its_input(settings):
+async def test_new_source_only_touches_its_input(settings):
     core = FakeCore(core_config([("cam1", 1, True)]))
     spawner, ptzview = FakeSpawner(), FakePtzview()
     agent = make_agent(settings, core, spawner, ptzview)
@@ -220,11 +220,11 @@ async def test_new_camera_only_touches_its_input(settings):
     assert "read:cam2" in settings.ptzview.conf_path.read_text()  # for the next start
 
 
-def settings_url(camera_id: str) -> str:
-    return f"srt://192.168.104.253:8890?mode=caller&streamid=read:{camera_id}:::station=panelTest"
+def settings_url(source_id: str) -> str:
+    return f"srt://192.168.104.253:8890?mode=caller&streamid=read:{source_id}:::station=panelTest"
 
 
-async def test_removed_camera_disables_its_input_only(settings):
+async def test_removed_source_disables_its_input_only(settings):
     four = [("cam1", 1, True), ("cam2", 2, True), ("cam3", 3, True), ("cam4", 4, True)]
     core = FakeCore(core_config(four))
     spawner, ptzview = FakeSpawner(), FakePtzview()
@@ -240,7 +240,7 @@ async def test_removed_camera_disables_its_input_only(settings):
     assert len(spawner.processes) == 1
 
 
-async def test_new_camera_takes_the_free_input(settings):
+async def test_new_source_takes_the_free_input(settings):
     core = FakeCore(core_config([("cam1", 1, True), ("cam4", 4, True)]))
     agent = make_agent(settings, core, FakeSpawner(), FakePtzview())
     await agent.refresh()
@@ -261,7 +261,7 @@ async def test_latency_change_only_reconnects_that_input(settings):
     await until(lambda: len(spawner.processes) == 1)
 
     data = core_config(TWO_CAMS, version="sha256:v2")
-    data["cameras"][1]["media"]["latency_ms"] = 40
+    data["sources"][1]["media"]["latency_ms"] = 40
     core.config = data
     await agent.refresh()
 
@@ -308,7 +308,7 @@ async def test_core_down_at_boot_uses_local_copies(settings):
 
     await until(lambda: len(spawner.processes) == 1)
     assert "read:cam1" in settings.ptzview.conf_path.read_text()
-    assert start_camera(settings) == "2"  # last camera chosen by the Core
+    assert start_camera(settings) == "2"  # last source chosen by the Core
 
 
 async def test_core_outage_keeps_ptzview_running(settings):
@@ -346,19 +346,19 @@ async def test_select_event_switches_ptzview(settings):
     agent = make_agent(settings, FakeCore(core_config(TWO_CAMS)), FakeSpawner(), ptzview)
     await agent.refresh()
 
-    await agent.on_event(CoreEvent("select", {"output": 1, "camera_id": "cam2"}))
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam2"}))
 
     await until(lambda: ptzview.selects == [2])
     assert SelectionStore(settings.state_dir).load() == {1: "cam2"}
 
 
-async def test_select_null_shows_first_viewable_camera(settings):
+async def test_select_null_shows_first_viewable_source(settings):
     ptzview = FakePtzview()
     config = core_config([("cam1", 1, False), ("cam2", 2, True)])
     agent = make_agent(settings, FakeCore(config), FakeSpawner(), ptzview)
     await agent.refresh()
 
-    await agent.on_event(CoreEvent("select", {"output": 1, "camera_id": None}))
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": None}))
 
     await until(lambda: ptzview.selects == [2])
 
@@ -368,20 +368,20 @@ async def test_other_outputs_are_ignored(settings):
     agent = make_agent(settings, FakeCore(core_config(TWO_CAMS)), FakeSpawner(), ptzview)
     await agent.refresh()
 
-    await agent.on_event(CoreEvent("select", {"output": 2, "camera_id": "cam2"}))
+    await agent.on_event(CoreEvent("select", {"output": 2, "source_id": "cam2"}))
     await asyncio.sleep(0.05)
 
     assert ptzview.selects == []
 
 
-async def test_each_output_shows_its_camera(settings):
+async def test_each_output_shows_its_source(settings):
     ptzview = FakePtzview()
     core = FakeCore(two_outputs(core_config(TWO_CAMS)))
     agent = make_agent(settings, core, FakeSpawner(), ptzview)
     await agent.refresh()
 
-    await agent.on_event(CoreEvent("select", {"output": 2, "camera_id": "cam2"}))
-    await agent.on_event(CoreEvent("select", {"output": 1, "camera_id": "cam1"}))
+    await agent.on_event(CoreEvent("select", {"output": 2, "source_id": "cam2"}))
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam1"}))
 
     await until(lambda: ptzview.output_selects == [(2, 2)] and ptzview.selects == [1])
     assert SelectionStore(settings.state_dir).load() == {1: "cam1", 2: "cam2"}
@@ -395,7 +395,7 @@ async def test_state_event_selects_every_output(settings):
     )
     await agent.refresh()
 
-    selections = [{"output": 1, "camera_id": "cam2"}, {"output": 2, "camera_id": "cam1"}]
+    selections = [{"output": 1, "source_id": "cam2"}, {"output": 2, "source_id": "cam1"}]
     await agent.on_event(
         CoreEvent("state", {"config_version": "sha256:v1", "selections": selections})
     )
@@ -403,7 +403,7 @@ async def test_state_event_selects_every_output(settings):
     await until(lambda: ptzview.selects[-1:] == [2] and ptzview.output_selects[-1:] == [(2, 1)])
 
 
-async def test_each_output_starts_on_its_stored_camera(settings):
+async def test_each_output_starts_on_its_stored_source(settings):
     ConfigStore(settings.state_dir).save(two_outputs(core_config(TWO_CAMS)))
     SelectionStore(settings.state_dir).save({1: "cam2", 2: "cam1"})
     agent = make_agent(settings, FakeCore(None), FakeSpawner())
@@ -435,7 +435,7 @@ async def test_select_waits_for_ptzview_to_be_ready(settings):
     agent = make_agent(settings, FakeCore(core_config(TWO_CAMS)), FakeSpawner(), ptzview)
     await agent.refresh()
 
-    await agent.on_event(CoreEvent("select", {"output": 1, "camera_id": "cam2"}))
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam2"}))
     await asyncio.sleep(0.1)
     ptzview.down = False
 
@@ -448,8 +448,8 @@ async def test_latest_select_wins(settings):
     agent = make_agent(settings, FakeCore(core_config(TWO_CAMS)), FakeSpawner(), ptzview)
     await agent.refresh()
 
-    await agent.on_event(CoreEvent("select", {"output": 1, "camera_id": "cam2"}))
-    await agent.on_event(CoreEvent("select", {"output": 1, "camera_id": "cam1"}))
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam2"}))
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam1"}))
     ptzview.down = False
 
     await until(lambda: ptzview.selects == [1])
@@ -457,12 +457,12 @@ async def test_latest_select_wins(settings):
     assert ptzview.selects == [1]
 
 
-async def test_new_config_keeps_the_selected_camera(settings):
+async def test_new_config_keeps_the_selected_source(settings):
     core = FakeCore(core_config(TWO_CAMS))
     ptzview = FakePtzview()
     agent = make_agent(settings, core, FakeSpawner(), ptzview)
     await agent.refresh()
-    await agent.on_event(CoreEvent("select", {"output": 1, "camera_id": "cam2"}))
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam2"}))
 
     core.config = core_config([("cam3", 1, True), *TWO_CAMS[:1], ("cam2", 3, True)], "sha256:v2")
     await agent.on_event(CoreEvent("config_changed", {"version": "sha256:v2"}))
@@ -480,7 +480,7 @@ async def test_state_event_syncs_config_and_selection(settings):
     agent = make_agent(settings, core, FakeSpawner(), ptzview)
     await agent.start()
 
-    state = {"config_version": "sha256:v2", "selections": [{"output": 1, "camera_id": "cam2"}]}
+    state = {"config_version": "sha256:v2", "selections": [{"output": 1, "source_id": "cam2"}]}
     await agent.on_event(CoreEvent("state", state))
 
     assert agent.config.version == "sha256:v2"
@@ -497,12 +497,12 @@ async def test_full_run_with_event_stream(settings):
     task = asyncio.create_task(agent.run(stop))
 
     await until(lambda: core.connections == 1 and len(spawner.processes) == 1)
-    core.push("select", {"output": 1, "camera_id": "cam2"})
+    core.push("select", {"output": 1, "source_id": "cam2"})
     await until(lambda: ptzview.selects[-1:] == [2])
 
     core.close_stream()  # Core restarted, or network cut
     await until(lambda: core.connections == 2)
-    core.push("select", {"output": 1, "camera_id": "cam1"})
+    core.push("select", {"output": 1, "source_id": "cam1"})
     await until(lambda: ptzview.selects[-1:] == [1])
 
     stop.set()
@@ -519,7 +519,7 @@ async def test_status_before_any_configuration(settings):
     status = await agent.status()
 
     assert status["config_version"] is None
-    assert status["player"] == {"running": False, "shown_camera": None, "cameras": []}
+    assert status["player"] == {"running": False, "shown_source": None, "sources": []}
     assert status["hardware"]["model"].startswith("Raspberry Pi 4")
     assert status["agent_version"] and status["hostname"]
     # The catalog goes with every status, so the Core always has the latest.
@@ -527,7 +527,7 @@ async def test_status_before_any_configuration(settings):
     assert status["catalog"]["gamepads"][0]["id"] == "ds4"
 
 
-async def test_status_maps_ptzview_inputs_to_cameras(settings):
+async def test_status_maps_ptzview_inputs_to_sources(settings):
     spawner = FakeSpawner()
     agent = make_agent(settings, FakeCore(core_config(TWO_CAMS)), spawner)
     await agent.refresh()
@@ -537,9 +537,9 @@ async def test_status_maps_ptzview_inputs_to_cameras(settings):
 
     assert status["config_version"] == "sha256:v1"
     assert status["player"]["running"] is True
-    assert status["player"]["shown_camera"] == "cam2"
-    cams = status["player"]["cameras"]
-    assert [c["camera_id"] for c in cams] == ["cam1", "cam2"]  # free inputs left out
+    assert status["player"]["shown_source"] == "cam2"
+    cams = status["player"]["sources"]
+    assert [c["source_id"] for c in cams] == ["cam1", "cam2"]  # free inputs left out
     assert cams[0]["fps"] == 49.9 and cams[0]["width"] == 1920 and cams[0]["decode_errors"] == 3
     assert cams[0]["srt"]["lost"] == 4  # receiver-side SRT figures passed through
     assert status["system"]["cma_free_mb"] == 71
@@ -549,15 +549,15 @@ async def test_status_maps_ptzview_inputs_to_cameras(settings):
             "output": 1,
             "connected": True,
             "screen": "HDMI-A-1 1920x1080@50",
-            "selected_camera": None,
-            "shown_camera": "cam2",
+            "selected_source": None,
+            "shown_source": "cam2",
         },
         {
             "output": 2,
             "connected": False,
             "screen": None,
-            "selected_camera": None,
-            "shown_camera": "cam1",
+            "selected_source": None,
+            "shown_source": "cam1",
         },
     ]
 

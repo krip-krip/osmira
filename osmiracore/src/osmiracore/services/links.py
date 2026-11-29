@@ -25,8 +25,8 @@ def link_id(kind: str, *parts: str | None) -> str:
 
 
 def _srt_link_id(row: SrtSample) -> str:
-    if row.link == "camera":
-        return link_id("camera_server", row.server_id, row.path)
+    if row.link == "source":
+        return link_id("source_server", row.server_id, row.path)
     station = row.station_id or f"?{(row.remote_addr or '').rsplit(':', 1)[0]}"
     return link_id("server_station", row.server_id, row.path, station)
 
@@ -34,16 +34,16 @@ def _srt_link_id(row: SrtSample) -> str:
 def _station_link_id(row: StationSample) -> str:
     if row.via_server_id:
         return link_id("server_station", row.via_server_id, row.via_path, row.station_id)
-    return link_id("camera_station", row.camera_id, row.station_id)
+    return link_id("source_station", row.source_id, row.station_id)
 
 
 def _ends(lid: str) -> dict[str, str | None]:
     kind, *parts = lid.split(SEP)
-    if kind == "camera_server":
+    if kind == "source_server":
         return {"kind": kind, "server_id": parts[0], "path": parts[1]}
     if kind == "server_station":
         return {"kind": kind, "server_id": parts[0], "path": parts[1], "station_id": parts[2]}
-    return {"kind": kind, "camera_id": parts[0], "station_id": parts[1]}
+    return {"kind": kind, "source_id": parts[0], "station_id": parts[1]}
 
 
 def counter_delta(new: int | None, old: int | None) -> int:
@@ -87,7 +87,7 @@ def station_srt_delta(row: StationSample, prev: StationSample) -> StationSrtDelt
 class _Acc:
     first: float = float("inf")
     last: float = 0.0
-    camera_id: str | None = None
+    source_id: str | None = None
     # SRT side
     connections: set[str] = field(default_factory=set)
     srt_prev: dict[str, SrtSample] = field(default_factory=dict)
@@ -110,13 +110,13 @@ class _Acc:
     st_rtt: list[float] = field(default_factory=list)
     st_latency: int | None = None
 
-    def seen(self, ts: float, camera_id: str | None) -> None:
+    def seen(self, ts: float, source_id: str | None) -> None:
         self.first = min(self.first, ts)
         self.last = max(self.last, ts)
-        self.camera_id = camera_id or self.camera_id
+        self.source_id = source_id or self.source_id
 
     def add_srt(self, row: SrtSample) -> None:
-        self.seen(row.ts, row.camera_id)
+        self.seen(row.ts, row.source_id)
         self.srt_samples += 1
         conn = row.connection_id or ""
         self.connections.add(conn)
@@ -133,7 +133,7 @@ class _Acc:
             self.mbps.append(row.mbps)
 
     def add_station(self, row: StationSample) -> None:
-        self.seen(row.ts, row.camera_id)
+        self.seen(row.ts, row.source_id)
         self.st_samples += 1
         prev = self.st_prev
         fps = row.fps or 0.0
@@ -171,7 +171,7 @@ def _rows(
         .where(
             StationSample.ts >= since,
             StationSample.ts <= until,
-            StationSample.camera_id.is_not(None),
+            StationSample.source_id.is_not(None),
         )
         .order_by(StationSample.ts, StationSample.id)
     ).all()
@@ -194,10 +194,10 @@ def list_links(
     for row in st:
         accs.setdefault(_station_link_id(row), _Acc()).add_station(row)
     links = [_summary(lid, acc, now, active_s) for lid, acc in accs.items()]
-    order = {"camera_server": 0, "server_station": 1, "camera_station": 2}
+    order = {"source_server": 0, "server_station": 1, "source_station": 2}
     return sorted(
         links,
-        key=lambda x: (x.camera_id or x.path or "", order[x.kind], x.station_id or ""),
+        key=lambda x: (x.source_id or x.path or "", order[x.kind], x.station_id or ""),
     )
 
 
@@ -209,7 +209,7 @@ def _summary(lid: str, acc: _Acc, now: float, active_s: float) -> LinkSummary:
     return LinkSummary(
         id=lid,
         kind=ends["kind"],  # checked by the schema
-        camera_id=ends.get("camera_id") or acc.camera_id,
+        source_id=ends.get("source_id") or acc.source_id,
         server_id=ends.get("server_id"),
         path=ends.get("path"),
         station_id=ends.get("station_id"),

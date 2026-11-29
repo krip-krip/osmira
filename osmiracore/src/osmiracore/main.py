@@ -19,12 +19,12 @@ from sqlalchemy.orm import sessionmaker
 
 from osmiracore import __version__
 from osmiracore.api import (
-    cameras,
     catalog,
     input_profiles,
     links,
     matrix,
     media_servers,
+    sources,
     srt,
     stations,
     tally,
@@ -118,7 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Liveness check, also reports the running version."""
         return {"status": "ok", "version": __version__}
 
-    app.include_router(cameras.router)
+    app.include_router(sources.router)
     app.include_router(catalog.router)
     app.include_router(stations.router)
     app.include_router(input_profiles.router)

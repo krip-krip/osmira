@@ -70,10 +70,10 @@
                   </label>
                 {% endif %}
               </span>
-              <span data-show="pan tilt zoom focus select_camera">
+              <span data-show="pan tilt zoom focus select_source">
                 <label class="check"><input type="checkbox" name="{{ k }}.invert" {% if values.get(k ~ '.invert') %}checked{% endif %}> Invert</label>
               </span>
-              <span data-show="select_camera" class="muted">← / ↑ = previous, → / ↓ = next</span>
+              <span data-show="select_source" class="muted">← / ↑ = previous, → / ↓ = next</span>
             {% else %}
               <span data-show="preset select_number">
                 <label>N° <input name="{{ k }}.number" value="{{ values.get(k ~ '.number', '') }}" type="number" min="1" max="100"></label>

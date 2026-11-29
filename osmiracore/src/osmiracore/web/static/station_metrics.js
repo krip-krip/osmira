@@ -48,11 +48,11 @@
       };
     },
     fps: (d) => {
-      const names = Object.keys(d.cameras);
+      const names = Object.keys(d.sources);
       const errors = d.t.map((_, i) => {
         let sum = null;
         for (const n of names) {
-          const e = d.cameras[n].decode_errors[i];
+          const e = d.sources[n].decode_errors[i];
           if (e !== null) sum = (sum || 0) + e;
         }
         return sum;
@@ -60,12 +60,12 @@
       return {
         series: [...names.map((n, i) => line(`${n} fps`, i)), line("decode errors", 4, "e")],
         axes: [axis("fps"), axis("errors", "e", 1)],
-        data: [...names.map((n) => d.cameras[n].fps), errors],
+        data: [...names.map((n) => d.sources[n].fps), errors],
       };
     },
     // Receiver-side SRT (ADR 0013): loss on the left, dropped packets (dashed) on the right.
     srt: (d) => {
-      const names = Object.keys(d.cameras);
+      const names = Object.keys(d.sources);
       return {
         series: [
           ...names.map((n, i) => line(`${n} loss %`, i)),
@@ -73,8 +73,8 @@
         ],
         axes: [axis("loss %"), axis("dropped", "p", 1)],
         data: [
-          ...names.map((n) => d.cameras[n].srt_loss_percent),
-          ...names.map((n) => d.cameras[n].srt_dropped),
+          ...names.map((n) => d.sources[n].srt_loss_percent),
+          ...names.map((n) => d.sources[n].srt_dropped),
         ],
       };
     },

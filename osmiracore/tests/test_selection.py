@@ -10,7 +10,7 @@ def setup(client):
     client.post("/api/stations", json=STATION)
     for n in range(1, 6):
         client.post(
-            "/api/cameras",
+            "/api/sources",
             json={"id": f"cam{n}", "label": f"CAM {n}", "media": {"srt_url": "srt://m"}},
         )
     for n in range(1, 4):
@@ -19,14 +19,14 @@ def setup(client):
     return client
 
 
-def put_right(client, camera_id: str, position: int, **levels):
+def put_right(client, source_id: str, position: int, **levels):
     body = {"position": position, **levels}
-    return client.put(f"/api/stations/panelTest/rights/{camera_id}", json=body)
+    return client.put(f"/api/stations/panelTest/rights/{source_id}", json=body)
 
 
-def select(client, output: int, camera_id: str):
+def select(client, output: int, source_id: str):
     url = f"/api/stations/panelTest/outputs/{output}/selection"
-    return client.put(url, json={"camera_id": camera_id})
+    return client.put(url, json={"source_id": source_id})
 
 
 def outputs(client) -> list:
@@ -35,19 +35,19 @@ def outputs(client) -> list:
 
 def test_outputs_start_empty(setup):
     assert outputs(setup) == [
-        {"output": 1, "camera_id": None},
-        {"output": 2, "camera_id": None},
+        {"output": 1, "source_id": None},
+        {"output": 2, "source_id": None},
     ]
 
 
-def test_select_camera_on_each_output(setup):
-    assert select(setup, 1, "cam2").json() == {"output": 1, "camera_id": "cam2"}
+def test_select_source_on_each_output(setup):
+    assert select(setup, 1, "cam2").json() == {"output": 1, "source_id": "cam2"}
     select(setup, 2, "cam3")
     select(setup, 1, "cam1")
 
     assert outputs(setup) == [
-        {"output": 1, "camera_id": "cam1"},
-        {"output": 2, "camera_id": "cam3"},
+        {"output": 1, "source_id": "cam1"},
+        {"output": 2, "source_id": "cam3"},
     ]
 
 
@@ -61,7 +61,7 @@ def test_select_unknown_things(setup):
     assert select(setup, 0, "cam1").status_code == 404
     assert select(setup, 1, "nope").status_code == 404
     url = "/api/stations/nope/outputs/1/selection"
-    assert setup.put(url, json={"camera_id": "cam1"}).status_code == 404
+    assert setup.put(url, json={"source_id": "cam1"}).status_code == 404
 
 
 def test_selection_is_not_part_of_config_version(setup):
@@ -77,7 +77,7 @@ def test_selection_is_not_part_of_config_version(setup):
     [
         lambda c: put_right(c, "cam2", 2, decode=True),  # view removed
         lambda c: c.delete("/api/stations/panelTest/rights/cam2"),
-        lambda c: c.delete("/api/cameras/cam2"),
+        lambda c: c.delete("/api/sources/cam2"),
     ],
 )
 def test_losing_the_view_right_clears_the_selection(setup, remove):
@@ -87,8 +87,8 @@ def test_losing_the_view_right_clears_the_selection(setup, remove):
     remove(setup)
 
     assert outputs(setup) == [
-        {"output": 1, "camera_id": None},
-        {"output": 2, "camera_id": "cam3"},
+        {"output": 1, "source_id": None},
+        {"output": 2, "source_id": "cam3"},
     ]
 
 
@@ -99,7 +99,7 @@ def test_removing_an_output_clears_its_selection(setup):
     assert setup.put("/api/stations/panelTest", json={**update, "outputs": 1}).status_code == 200
     assert setup.put("/api/stations/panelTest", json={**update, "outputs": 2}).status_code == 200
 
-    assert outputs(setup)[1] == {"output": 2, "camera_id": None}
+    assert outputs(setup)[1] == {"output": 2, "source_id": None}
 
 
 # Output state of a station that is offline (or never seen).
@@ -112,7 +112,7 @@ def test_matrix(setup):
 
     matrix = setup.get("/api/matrix").json()
 
-    assert [s["camera_id"] for s in matrix["sources"]] == ["cam1", "cam2", "cam3", "cam4", "cam5"]
+    assert [s["source_id"] for s in matrix["sources"]] == ["cam1", "cam2", "cam3", "cam4", "cam5"]
     assert matrix["destinations"] == [
         {
             "station_id": "panelTest",

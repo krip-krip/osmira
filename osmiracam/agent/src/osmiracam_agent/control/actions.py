@@ -49,8 +49,8 @@ class AutoFocus:
 
 
 @dataclass(frozen=True)
-class SelectCamera:
-    """Switch the shown (and controlled) camera: previous, next or a position."""
+class SelectSource:
+    """Switch the shown (and controlled) source: previous, next or a position."""
 
     target: Literal["previous", "next"] | int
 
@@ -60,4 +60,4 @@ class Stop:
     """Stop every axis of the controlled camera."""
 
 
-Action = Speed | PresetRecall | PresetStore | AutoFocus | SelectCamera | Stop
+Action = Speed | PresetRecall | PresetStore | AutoFocus | SelectSource | Stop

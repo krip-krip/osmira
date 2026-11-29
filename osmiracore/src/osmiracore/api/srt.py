@@ -19,7 +19,7 @@ MAX_SAMPLES = 100_000
 @router.get("/links")
 def links(session: SessionDep, settings: SettingsDep) -> list[SrtLink]:
     """SRT links seen recently, with loss and retransmission rates over their
-    last interval. link "camera": camera -> media server (receiver side);
+    last interval. link "source": source -> media server (receiver side);
     link "station": media server -> station (sender side)."""
     return srt.latest_links(session, active_s=settings.srt_interval_s * 3)
 
@@ -29,9 +29,9 @@ def samples(
     session: SessionDep,
     since: datetime,
     until: datetime | None = None,
-    camera_id: str | None = None,
+    source_id: str | None = None,
     station_id: str | None = None,
-    link: Literal["camera", "station"] | None = None,
+    link: Literal["source", "station"] | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_SAMPLES)] = 10_000,
 ) -> list[dict[str, Any]]:
     """Raw samples (cumulative counters), oldest first. Times: ISO 8601,
@@ -39,8 +39,8 @@ def samples(
     query = select(SrtSample).where(SrtSample.ts >= since.timestamp())
     if until is not None:
         query = query.where(SrtSample.ts <= until.timestamp())
-    if camera_id is not None:
-        query = query.where(SrtSample.camera_id == camera_id)
+    if source_id is not None:
+        query = query.where(SrtSample.source_id == source_id)
     if station_id is not None:
         query = query.where(SrtSample.station_id == station_id)
     if link is not None:

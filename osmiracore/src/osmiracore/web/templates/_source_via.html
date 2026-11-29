@@ -1,20 +1,20 @@
-{#- Source block of the camera form, redrawn by htmx whenever it changes. -#}
-<fieldset id="source" hx-post="/cameras/source" hx-trigger="change" hx-include="closest form"
+{#- Via block of the source form, redrawn by htmx whenever it changes. -#}
+<fieldset id="via" hx-post="/sources/via" hx-trigger="change" hx-include="closest form"
           hx-target="this" hx-swap="outerHTML">
-  <legend>Source (how stations receive the picture)</legend>
+  <legend>Via (how stations receive the stream)</legend>
 
-  <div class="choices wide" role="radiogroup" aria-label="source">
+  <div class="choices wide" role="radiogroup" aria-label="via">
     <label class="choice">
-      <input type="radio" name="source" value="media_server" {% if form.source == "media_server" %}checked{% endif %}>
+      <input type="radio" name="via" value="media_server" {% if form.via == "media_server" %}checked{% endif %}>
       <span><strong>Via a media server</strong><small>A path of a MediaMTX the stations read from.</small></span>
     </label>
     <label class="choice">
-      <input type="radio" name="source" value="direct" {% if form.source == "direct" %}checked{% endif %}>
-      <span><strong>Direct from the camera</strong><small>SRT between the camera and the station.</small></span>
+      <input type="radio" name="via" value="direct" {% if form.via == "direct" %}checked{% endif %}>
+      <span><strong>Direct from the sender</strong><small>SRT between the sender (camera, encoder…) and the station.</small></span>
     </label>
   </div>
 
-  {% if form.source == "media_server" %}
+  {% if form.via == "media_server" %}
     {% if not servers %}
       <p class="note wide warn">No media server yet: <a href="/media-servers/new">declare one</a>, or choose Direct.</p>
     {% else %}
@@ -37,11 +37,11 @@
   {% else %}
     <label>Station mode
       <select name="direct_mode">
-        <option value="caller" {% if form.direct_mode != "listener" %}selected{% endif %}>Caller (the station calls the camera)</option>
-        <option value="listener" {% if form.direct_mode == "listener" %}selected{% endif %}>Listener (the camera calls the station)</option>
+        <option value="caller" {% if form.direct_mode != "listener" %}selected{% endif %}>Caller (the station calls the source)</option>
+        <option value="listener" {% if form.direct_mode == "listener" %}selected{% endif %}>Listener (the source calls the station)</option>
       </select>
     </label>
-    <label>{{ "Camera address" if form.direct_mode != "listener" else "Listen address (optional)" }}
+    <label>{{ "Source address" if form.direct_mode != "listener" else "Listen address (optional)" }}
       <input name="direct_host" value="{{ form.direct_host }}" autocomplete="off"
              placeholder="{{ '192.168.105.51' if form.direct_mode != 'listener' else 'all addresses' }}">
     </label>
@@ -49,14 +49,14 @@
       <input name="direct_port" value="{{ form.direct_port }}" type="number" min="1" max="65535" placeholder="2020">
     </label>
     {% if form.direct_mode == "listener" %}
-    <p class="note wide">Listener: the camera must call this station's address on this port. Only one
-      station can receive a camera this way.</p>
+    <p class="note wide">Listener: the source must call this station's address on this port. Only one
+      station can receive a source this way.</p>
     {% endif %}
   {% endif %}
 
   <div class="url wide">
     <span class="muted">Computed URL</span>
-    <code id="computed-url">{{ computed or "— incomplete source —" }}</code>
+    <code id="computed-url">{{ computed or "— incomplete settings —" }}</code>
   </div>
   <label class="wide">Override URL
     <span class="override">
@@ -66,6 +66,6 @@
               {% if not form.srt_url %}disabled{% endif %}>Use computed URL</button>
     </span>
     {% if form.srt_url %}<small class="warn">Override active: stations use this URL, not the computed one.</small>
-    {% else %}<small>Leave empty to follow the source (the URL then changes with it).</small>{% endif %}
+    {% else %}<small>Leave empty to follow these settings (the URL then changes with it).</small>{% endif %}
   </label>
 </fieldset>

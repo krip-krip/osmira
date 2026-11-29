@@ -19,7 +19,7 @@
 {% else %}
 <div class="scroll">
   <table class="list">
-    <thead><tr><th>Path</th><th>State</th><th>Source</th><th>Video</th><th>Readers</th><th>Cameras</th><th></th></tr></thead>
+    <thead><tr><th>Path</th><th>State</th><th>Source</th><th>Video</th><th>Readers</th><th>Sources</th><th></th></tr></thead>
     <tbody>
       {% for p in found.paths %}
       <tr>
@@ -28,9 +28,9 @@
         <td>{{ p.source_type or "–" }}</td>
         <td>{% if p.codec %}{{ p.codec|upper }}{% if p.width %} {{ p.width }}x{{ p.height }}{% endif %}{% else %}<span class="muted">–</span>{% endif %}</td>
         <td>{{ p.readers }}</td>
-        <td>{% for c in p.cameras %}<a href="/cameras/{{ c }}">{{ c }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">–</span>{% endfor %}</td>
+        <td>{% for c in p.sources %}<a href="/sources/{{ c }}">{{ c }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">–</span>{% endfor %}</td>
         <td class="actions">
-          {% if not p.cameras %}<a href="/cameras/new?source=media_server&amp;media_server_id={{ server.id }}&amp;path={{ p.name|urlencode }}&amp;id={{ p.name|urlencode }}&amp;label={{ p.name|upper|urlencode }}">Create camera</a>{% endif %}
+          {% if not p.sources %}<a href="/sources/new?via=media_server&amp;media_server_id={{ server.id }}&amp;path={{ p.name|urlencode }}&amp;id={{ p.name|urlencode }}&amp;label={{ p.name|upper|urlencode }}">Create source</a>{% endif %}
         </td>
       </tr>
       {% endfor %}

@@ -14,13 +14,13 @@ def status_body(config_version: str | None = None, **extra) -> dict:
         "hostname": "panelTest",
         "addresses": ["10.7.1.30", "100.83.219.117"],
         "config_version": config_version,
-        "selected_camera": "cam1",
+        "selected_source": "cam1",
         "player": {
             "running": True,
-            "shown_camera": "cam1",
-            "cameras": [
+            "shown_source": "cam1",
+            "sources": [
                 {
-                    "camera_id": "cam1",
+                    "source_id": "cam1",
                     "state": "streaming",
                     "fps": 49.9,
                     "mbps": 16.2,
@@ -45,7 +45,7 @@ def status_body(config_version: str | None = None, **extra) -> dict:
 def setup(client):
     client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
     client.post(
-        "/api/cameras", json={"id": "cam1", "label": "CAM 1", "media": {"srt_url": "srt://m"}}
+        "/api/sources", json={"id": "cam1", "label": "CAM 1", "media": {"srt_url": "srt://m"}}
     )
     client.put(
         "/api/stations/panelTest/rights/cam1", json={"position": 1, "decode": True, "view": True}
@@ -82,13 +82,13 @@ def test_status_makes_the_station_online(setup):
     assert st["online"] is True
     assert st["config_up_to_date"] is True
     assert st["status"]["hardware"]["model"].startswith("Raspberry Pi 4")
-    assert st["status"]["player"]["cameras"][0]["fps"] == 49.9
+    assert st["status"]["player"]["sources"][0]["fps"] == 49.9
 
 
 def test_config_up_to_date_follows_the_core(setup):
     post_status(setup, status_body(current_version(setup)))
 
-    setup.put("/api/cameras/cam1", json={"label": "WIDE", "media": {"srt_url": "srt://m"}})
+    setup.put("/api/sources/cam1", json={"label": "WIDE", "media": {"srt_url": "srt://m"}})
 
     assert setup.get("/api/stations/panelTest/status").json()["config_up_to_date"] is False
 
@@ -147,15 +147,15 @@ def two_output_body() -> dict:
             "output": 1,
             "connected": True,
             "screen": "HDMI-A-1 1920x1080@50",
-            "selected_camera": "cam1",
-            "shown_camera": "cam1",
+            "selected_source": "cam1",
+            "shown_source": "cam1",
         },
         {
             "output": 2,
             "connected": False,
             "screen": None,
-            "selected_camera": "cam2",
-            "shown_camera": "cam2",
+            "selected_source": "cam2",
+            "shown_source": "cam2",
         },
     ]
     return body
@@ -167,7 +167,7 @@ def two_outputs(setup):
         "/api/stations/panelTest", json={"label": "Cadreur 1", "max_decoders": 4, "outputs": 2}
     )
     setup.post(
-        "/api/cameras", json={"id": "cam2", "label": "CAM 2", "media": {"srt_url": "srt://m"}}
+        "/api/sources", json={"id": "cam2", "label": "CAM 2", "media": {"srt_url": "srt://m"}}
     )
     setup.put(
         "/api/stations/panelTest/rights/cam2", json={"position": 2, "decode": True, "view": True}
@@ -188,7 +188,7 @@ def test_output_states_are_kept(two_outputs):
 
 
 def test_matrix_shows_what_each_output_reports(two_outputs):
-    two_outputs.put("/api/stations/panelTest/outputs/1/selection", json={"camera_id": "cam2"})
+    two_outputs.put("/api/stations/panelTest/outputs/1/selection", json={"source_id": "cam2"})
     post_status(two_outputs, two_output_body())  # output 1 still shows cam1
 
     dest = two_outputs.get("/api/matrix").json()["destinations"]

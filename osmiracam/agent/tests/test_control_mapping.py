@@ -11,7 +11,7 @@ from osmiracam_agent.control.actions import (
     Axis,
     PresetRecall,
     PresetStore,
-    SelectCamera,
+    SelectSource,
     Speed,
     Stop,
 )
@@ -93,13 +93,13 @@ def test_match_profile():
         ({"axes": {"ABS_Z": {"action": "focus", "range": "pedal"}}}, "'range'"),
         ({"buttons": {"BTN_SOUTH": {"action": "preset", "number": 101}}}, "1 to 100"),
         ({"buttons": {"BTN_SOUTH": {"action": "jump"}}}, "unknown action 'jump'"),
-        ({"buttons": {"BTN_TL": {"action": "select_camera", "target": "up"}}}, "'target'"),
+        ({"buttons": {"BTN_TL": {"action": "select_source", "target": "up"}}}, "'target'"),
         ({"buttons": {"BTN_START": {"action": "autofocus"}}}, "'on'"),
         ({"match": {"usb_ids": "054c:09cc"}}, "usb_ids"),
         ({"rumble": "yes"}, "'rumble'"),
         ({"rumble": {"camera_error": "yes"}}, "rumble.camera_error"),
         ({"rumble": {"always": True}}, "unknown rumble setting 'always'"),
-        ({"axes": {"ABS_HAT0X": {"action": "select_camera", "invert": 1}}}, "'invert'"),
+        ({"axes": {"ABS_HAT0X": {"action": "select_source", "invert": 1}}}, "'invert'"),
     ],
 )
 def test_invalid_profiles_are_explained(change, message):
@@ -224,8 +224,8 @@ async def test_other_buttons():
         await bench.send(base.Button(PAD, code, True), base.Button(PAD, code, False))
 
     assert bench.only() == [
-        SelectCamera("previous"),
-        SelectCamera("next"),
+        SelectSource("previous"),
+        SelectSource("next"),
         AutoFocus(True),
         AutoFocus(False),
     ]  # Options (BTN_START) and PS (BTN_MODE): no function by default
@@ -271,7 +271,7 @@ async def test_device_without_profile_is_ignored(caplog):
     assert "no profile" in caplog.text
 
 
-async def test_d_pad_switches_cameras_once_per_push():
+async def test_d_pad_switches_sources_once_per_push():
     bench = await plugged()
     await bench.send(
         base.Axis(PAD, "ABS_HAT0X", 1.0),  # right
@@ -281,20 +281,40 @@ async def test_d_pad_switches_cameras_once_per_push():
         base.Axis(PAD, "ABS_HAT0X", 0.0),
     )
 
-    assert bench.only() == [SelectCamera("next"), SelectCamera("previous")]
+    assert bench.only() == [SelectSource("next"), SelectSource("previous")]
 
 
 async def test_d_pad_up_down_inverted():
     up_down = Profile.from_dict(
-        {"id": "ud", "axes": {"ABS_HAT0Y": {"action": "select_camera", "invert": True}}}
+        {"id": "ud", "axes": {"ABS_HAT0Y": {"action": "select_source", "invert": True}}}
     )
     bench = await plugged(profile=up_down)
     await bench.send(base.Axis(PAD, "ABS_HAT0Y", -1.0), base.Axis(PAD, "ABS_HAT0Y", 0.0))
 
-    assert bench.only() == [SelectCamera("next")]  # up (-1, inverted) = next
+    assert bench.only() == [SelectSource("next")]  # up (-1, inverted) = next
 
 
 def test_rumble_settings():
     profile = Profile.from_dict({"id": "r", "rumble": {"preset_store": True}})
 
     assert profile.rumble == Rumble(camera_error=False, preset_store=True, preset_recall=False)
+
+
+def test_older_select_camera_name_is_still_read():
+    """Profiles saved before ADR 0017 say "select_camera"."""
+    profile = Profile.from_dict(
+        {
+            "id": "old",
+            "axes": {"ABS_HAT0X": {"action": "select_camera"}},
+            "buttons": {"BTN_TL": {"action": "select_camera", "target": "previous"}},
+        }
+    )
+    new = Profile.from_dict(
+        {
+            "id": "old",
+            "axes": {"ABS_HAT0X": {"action": "select_source"}},
+            "buttons": {"BTN_TL": {"action": "select_source", "target": "previous"}},
+        }
+    )
+
+    assert profile == new

@@ -45,7 +45,7 @@ def setup(client):
     client.post("/api/stations", json={"id": "other", "label": "Cadreur 2"})
     for n in (1, 2):
         client.post(
-            "/api/cameras",
+            "/api/sources",
             json={"id": f"cam{n}", "label": f"CAM {n}", "media": {"srt_url": "srt://m"}},
         )
     client.put(
@@ -58,9 +58,9 @@ def config_version(client) -> str:
     return client.get("/api/stations/panelTest/config").json()["version"]
 
 
-def select(client, camera_id: str, station: str = "panelTest"):
+def select(client, source_id: str, station: str = "panelTest"):
     url = f"/api/stations/{station}/outputs/1/selection"
-    assert client.put(url, json={"camera_id": camera_id}).status_code == 200
+    assert client.put(url, json={"source_id": source_id}).status_code == 200
 
 
 def test_unknown_station_is_404(client):
@@ -77,8 +77,8 @@ def test_first_event_is_the_current_state(setup):
     assert name == "state"
     assert data == {
         "config_version": config_version(setup),
-        "selections": [{"output": 1, "camera_id": "cam1"}],
-        "cameras": [{"camera_id": "cam1", "tally": "off", "umd": "CAM 1"}],
+        "selections": [{"output": 1, "source_id": "cam1"}],
+        "sources": [{"source_id": "cam1", "tally": "off", "umd": "CAM 1"}],
     }
 
 
@@ -89,7 +89,7 @@ def test_select_event(setup):
 
         select(setup, "cam1")
 
-        assert events.next() == ("select", {"output": 1, "camera_id": "cam1"})
+        assert events.next() == ("select", {"output": 1, "source_id": "cam1"})
 
 
 def test_config_changed_event(setup):
@@ -105,16 +105,16 @@ def test_config_changed_event(setup):
         assert events.next() == ("config_changed", {"version": config_version(setup)})
 
 
-def test_deleting_the_shown_camera_sends_both_events(setup):
+def test_deleting_the_shown_source_sends_both_events(setup):
     select(setup, "cam1")
     with setup.stream("GET", URL) as response:
         events = EventReader(response.iter_lines())
         events.next()  # state
 
-        setup.delete("/api/cameras/cam1")
+        setup.delete("/api/sources/cam1")
 
         assert events.next() == ("config_changed", {"version": config_version(setup)})
-        assert events.next() == ("select", {"output": 1, "camera_id": None})
+        assert events.next() == ("select", {"output": 1, "source_id": None})
 
 
 def test_other_stations_changes_are_not_sent(setup):
@@ -124,11 +124,11 @@ def test_other_stations_changes_are_not_sent(setup):
         events.next()  # state
 
         select(setup, "cam2", station="other")
-        setup.put("/api/cameras/cam2", json={"label": "RENAMED", "media": {"srt_url": "srt://m"}})
+        setup.put("/api/sources/cam2", json={"label": "RENAMED", "media": {"srt_url": "srt://m"}})
         select(setup, "cam1")
 
         # The first event received is the one about this station.
-        assert events.next() == ("select", {"output": 1, "camera_id": "cam1"})
+        assert events.next() == ("select", {"output": 1, "source_id": "cam1"})
 
 
 def test_no_event_when_nothing_changes(setup):
@@ -137,7 +137,7 @@ def test_no_event_when_nothing_changes(setup):
         events = EventReader(response.iter_lines())
         events.next()  # state
 
-        select(setup, "cam1")  # same camera again: no event
+        select(setup, "cam1")  # same source again: no event
         setup.put("/api/stations/panelTest", json={"label": "Cadreur 1"})  # no real change
         setup.put("/api/stations/panelTest", json={"label": "Renamed"})
 

@@ -8,20 +8,22 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from osmiracore.db import Base
 
 
-class Camera(Base):
-    __tablename__ = "cameras"
+class Source(Base):
+    __tablename__ = "sources"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     label: Mapped[str]
 
-    # Media block: how a station receives the picture.
-    # Source: "media_server" (path of a MediaMTX) or "direct" (from the camera).
-    media_source: Mapped[str] = mapped_column(default="direct")
+    # Media block: how a station receives the stream.
+    # Type of stream; only "srt" for now (ADR 0017).
+    media_type: Mapped[str] = mapped_column(default="srt")
+    # Via: "media_server" (path of a MediaMTX) or "direct" (from the source).
+    media_via: Mapped[str] = mapped_column(default="direct")
     media_server_id: Mapped[str | None] = mapped_column(
         ForeignKey("media_servers.id", ondelete="RESTRICT")
     )
     media_path: Mapped[str | None]
-    # Direct: "caller" (the station calls the camera) or "listener" (the camera
+    # Direct: "caller" (the station calls the source) or "listener" (the source
     # calls the station).
     direct_mode: Mapped[str | None]
     direct_host: Mapped[str | None]
@@ -38,7 +40,7 @@ class Camera(Base):
     media_height: Mapped[int | None]
     media_fps: Mapped[int | None]
 
-    # Control block: how a station drives the camera (directly, never via the Core).
+    # Control block: how a station drives the source (directly, never via the Core).
     control_driver: Mapped[str]
     control_host: Mapped[str | None]
     control_port: Mapped[int | None]
@@ -61,7 +63,7 @@ class Station(Base):
 
 
 class Right(Base):
-    """What a station may do with a camera. No row means no right."""
+    """What a station may do with a source. No row means no right."""
 
     __tablename__ = "rights"
     __table_args__ = (UniqueConstraint("station_id", "position"),)
@@ -69,10 +71,10 @@ class Right(Base):
     station_id: Mapped[str] = mapped_column(
         ForeignKey("stations.id", ondelete="CASCADE"), primary_key=True
     )
-    camera_id: Mapped[str] = mapped_column(
-        ForeignKey("cameras.id", ondelete="CASCADE"), primary_key=True
+    source_id: Mapped[str] = mapped_column(
+        ForeignKey("sources.id", ondelete="CASCADE"), primary_key=True
     )
-    # Camera order on the station (cam1..camN in ptzview).
+    # Source order on the station (cam1..camN in ptzview).
     position: Mapped[int]
     decode: Mapped[bool]
     view: Mapped[bool]
@@ -80,10 +82,10 @@ class Right(Base):
 
 
 class Selection(Base):
-    """Camera shown on a station output, as chosen from the Core (ADR 0009).
+    """Source shown on a station output, as chosen from the Core (ADR 0009).
 
     Runtime state, not part of the versioned configuration. No row means
-    the Core has not chosen a camera for this output.
+    the Core has not chosen a source for this output.
     """
 
     __tablename__ = "selections"
@@ -92,24 +94,24 @@ class Selection(Base):
         ForeignKey("stations.id", ondelete="CASCADE"), primary_key=True
     )
     output: Mapped[int] = mapped_column(primary_key=True)
-    camera_id: Mapped[str] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"))
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id", ondelete="CASCADE"))
 
 
-class CameraState(Base):
-    """Tally and UMD of a camera, set from the web page or by a module (mixer)
+class SourceState(Base):
+    """Tally and UMD of a source, set from the web page or by a module (mixer)
     and pushed to the stations over SSE.
 
     Runtime state, not part of the versioned configuration. No row means
-    tally off and the camera's label on the UMD.
+    tally off and the source's label on the UMD.
     """
 
-    __tablename__ = "camera_states"
+    __tablename__ = "source_states"
 
-    camera_id: Mapped[str] = mapped_column(
-        ForeignKey("cameras.id", ondelete="CASCADE"), primary_key=True
+    source_id: Mapped[str] = mapped_column(
+        ForeignKey("sources.id", ondelete="CASCADE"), primary_key=True
     )
     tally: Mapped[str] = mapped_column(default="off")  # "off" | "pvw" | "pgm"
-    # Text forced on the UMD; None: the camera's label.
+    # Text forced on the UMD; None: the source's label.
     umd: Mapped[str | None]
 
 
@@ -165,7 +167,7 @@ class MediaServer(Base):
 class SrtSample(Base):
     """One reading of one SRT link, every few seconds (ADR 0010).
 
-    link = "camera": camera -> media server (the server receives);
+    link = "source": source -> media server (the server receives);
     link = "station": media server -> station (the server sends).
     Counters are cumulative since the connection started, as MediaMTX gives
     them; rates over an interval come from two consecutive samples.
@@ -174,7 +176,7 @@ class SrtSample(Base):
     __tablename__ = "srt_samples"
     __table_args__ = (
         Index("ix_srt_samples_ts", "ts"),
-        Index("ix_srt_samples_camera", "camera_id", "ts"),
+        Index("ix_srt_samples_source", "source_id", "ts"),
         Index("ix_srt_samples_station", "station_id", "ts"),
     )
 
@@ -183,21 +185,21 @@ class SrtSample(Base):
     server_id: Mapped[str]
     link: Mapped[str]
     path: Mapped[str]
-    # Not foreign keys: samples outlive the cameras and stations they describe.
-    camera_id: Mapped[str | None]
+    # Not foreign keys: samples outlive the sources and stations they describe.
+    source_id: Mapped[str | None]
     station_id: Mapped[str | None]
     connection_id: Mapped[str | None]
     remote_addr: Mapped[str | None]
     rtt_ms: Mapped[float | None]
-    mbps: Mapped[float | None]  # receive rate (camera link) or send rate (station link)
+    mbps: Mapped[float | None]  # receive rate (source link) or send rate (station link)
     link_capacity_mbps: Mapped[float | None]
-    packets: Mapped[int | None]  # received (camera link) or sent (station link)
+    packets: Mapped[int | None]  # received (source link) or sent (station link)
     packets_lost: Mapped[int | None]
     packets_retrans: Mapped[int | None]
-    # Too late to be played: picture damage. Camera link: packets received
+    # Too late to be played: picture damage. Source link: packets received
     # after their play time (belated, a minimum); station link: dropped by the
     # sender. Rows stored before this fix (2026-11-28) hold MediaMTX's packetsReceivedDrop
-    # (mostly duplicates) on the camera link.
+    # (mostly duplicates) on the source link.
     packets_dropped: Mapped[int | None]
     buffer_ms: Mapped[float | None]
 
@@ -205,9 +207,9 @@ class SrtSample(Base):
 class StationSample(Base):
     """What a station reports about each stream it receives, every few seconds
     (from its status). Gives the receiver side of every link, and the only
-    statistics of direct camera -> station links.
+    statistics of direct source -> station links.
 
-    camera_id None: station-wide figures (temperature, free CMA).
+    source_id None: station-wide figures (temperature, free CMA).
     """
 
     __tablename__ = "station_samples"
@@ -219,8 +221,8 @@ class StationSample(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     ts: Mapped[float]  # Core clock when the status was received
     station_id: Mapped[str]
-    camera_id: Mapped[str | None]
-    # How the camera reached the station at that time (None, None: direct).
+    source_id: Mapped[str | None]
+    # How the source reached the station at that time (None, None: direct).
     via_server_id: Mapped[str | None]
     via_path: Mapped[str | None]
     state: Mapped[str | None]

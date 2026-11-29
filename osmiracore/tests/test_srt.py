@@ -35,8 +35,8 @@ def srt_stats(**overrides) -> dict:
 
 
 class FakeMediaMTX:
-    """Answers like MediaMTX: cam1 pulled from a camera (static SRT source),
-    read by panelTest and by an unknown reader; cam2 published by a camera."""
+    """Answers like MediaMTX: cam1 pulled from a source (static SRT source),
+    read by panelTest and by an unknown reader; cam2 published by a source."""
 
     def __init__(self) -> None:
         self.down = False
@@ -130,11 +130,11 @@ def mediamtx():
 
 @pytest.fixture
 def setup(client, mediamtx):
-    """Cameras on MediaMTX paths cam1/cam2, a media server, and a collector
+    """Sources on MediaMTX paths cam1/cam2, a media server, and a collector
     talking to the fake MediaMTX (installed in the app)."""
     for n in (1, 2):
         client.post(
-            "/api/cameras",
+            "/api/sources",
             json={
                 "id": f"cam{n}",
                 "label": f"CAM {n}",
@@ -192,18 +192,18 @@ def test_one_collection_stores_every_link(setup):
     assert collect(client, collector, now=1000.0) == 4
 
     rows = {(r.link, r.path, r.connection_id): r for r in samples(client)}
-    source = rows[("camera", "cam1", "source:2026-11-27T17:37:26+01:00")]
-    assert (source.camera_id, source.station_id) == ("cam1", None)
+    source = rows[("source", "cam1", "source:2026-11-27T17:37:26+01:00")]
+    assert (source.source_id, source.station_id) == ("cam1", None)
     assert source.mbps == 15.4 and source.packets == 1000 and source.buffer_ms == 20
     tagged = rows[("station", "cam1", "r1")]
-    assert (tagged.camera_id, tagged.station_id) == ("cam1", "panelTest")
+    assert (tagged.source_id, tagged.station_id) == ("cam1", "panelTest")
     assert tagged.remote_addr == "192.168.104.252:33662"  # behind the relay: matched by tag
     assert tagged.mbps == 16.9 and tagged.packets == 2000 and tagged.rtt_ms == 6.5
     assert rows[("station", "cam1", "r2")].station_id is None  # untagged reader
-    assert rows[("camera", "cam2", "p1")].camera_id == "cam2"  # camera publishing
+    assert rows[("source", "cam2", "p1")].source_id == "cam2"  # source publishing
 
 
-def test_camera_link_dropped_is_belated_not_duplicates(setup, mediamtx):
+def test_source_link_dropped_is_belated_not_duplicates(setup, mediamtx):
     """MediaMTX's packetsReceivedDrop counts every received packet it ignores,
     mostly duplicates of a retransmission: not picture damage. Seen on the
     bench (2026-11-28): drop == received - unique, belated == 0."""
@@ -217,13 +217,13 @@ def test_camera_link_dropped_is_belated_not_duplicates(setup, mediamtx):
         packetsReceivedBelated=0,
     )
     collect(client, collector, now=1000.0)
-    source = next(r for r in samples(client) if r.link == "camera" and r.path == "cam1")
+    source = next(r for r in samples(client) if r.link == "source" and r.path == "cam1")
     assert source.packets_dropped == 0
 
     # Two arrived after their play time: missing when played, picture damage.
     mediamtx.source = {**mediamtx.source, "packetsReceivedDrop": 7, "packetsReceivedBelated": 2}
     collect(client, collector, now=1005.0)
-    last = [r for r in samples(client) if r.link == "camera" and r.path == "cam1"][-1]
+    last = [r for r in samples(client) if r.link == "source" and r.path == "cam1"][-1]
     assert last.packets_dropped == 2
 
 
@@ -235,18 +235,18 @@ def test_station_link_dropped_stays_the_sender_drop(setup, mediamtx):
     assert tagged.packets_dropped == 3
 
 
-def test_server_state_and_camera_source(setup):
+def test_server_state_and_server_stream(setup):
     client, collector = setup
     collect(client, collector, now=time.time())
 
     server = client.get("/api/media-servers/mtx").json()
-    cam1 = client.get("/api/cameras/cam1").json()
-    cam2 = client.get("/api/cameras/cam2").json()
+    cam1 = client.get("/api/sources/cam1").json()
+    cam2 = client.get("/api/sources/cam2").json()
 
     assert server["state"]["reachable"] is True
     assert server["state"]["version"] == "v1.21.4"
     assert server["state"]["paths"] == 3
-    assert cam1["source"] == {
+    assert cam1["server_stream"] == {
         "server_id": "mtx",
         "path": "cam1",
         "ready": True,
@@ -254,7 +254,7 @@ def test_server_state_and_camera_source(setup):
         "width": 1920,
         "height": 1080,
     }
-    assert cam2["source"]["codec"] == "h264"
+    assert cam2["server_stream"]["codec"] == "h264"
 
 
 def test_declared_codec_differing_from_the_server_is_flagged(setup):
@@ -262,7 +262,7 @@ def test_declared_codec_differing_from_the_server_is_flagged(setup):
     collect(client, collector, now=time.time())
 
     client.put(
-        "/api/cameras/cam2",
+        "/api/sources/cam2",
         json={
             "label": "CAM 2",
             "media": {
@@ -272,7 +272,7 @@ def test_declared_codec_differing_from_the_server_is_flagged(setup):
         },
     )
 
-    assert client.get("/api/cameras/cam2").json()["warnings"] == [
+    assert client.get("/api/sources/cam2").json()["warnings"] == [
         "declared hevc, media server has h264"
     ]
 
@@ -374,11 +374,11 @@ def test_samples_endpoint_filters(setup):
     url = "/api/srt/samples?since=2020-01-01T00:00:00Z"
     everything = client.get(url).json()
     station = client.get(url + "&station_id=panelTest").json()
-    cameras = client.get(url + "&link=camera").json()
+    sources = client.get(url + "&link=source").json()
 
     assert len(everything) == 4
     assert [s["connection_id"] for s in station] == ["r1"]
-    assert {s["path"] for s in cameras} == {"cam1", "cam2"}
+    assert {s["path"] for s in sources} == {"cam1", "cam2"}
 
 
 # --- pages ------------------------------------------------------------------------
@@ -404,10 +404,10 @@ def test_media_server_pages(setup):
     assert refused.status_code == 422
 
 
-def test_camera_page_shows_the_codec(setup):
+def test_source_page_shows_the_codec(setup):
     client, collector = setup
     collect(client, collector, now=time.time())
 
-    page = client.get("/cameras").text
+    page = client.get("/sources").text
 
     assert "HEVC" in page and "mtx/cam1" in page

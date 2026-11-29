@@ -27,25 +27,25 @@ router = APIRouter(include_in_schema=False)
 
 DEFAULT_GAMEPAD = "ds4"
 AXIS_ACTIONS = ("pan", "tilt", "zoom", "focus")  # also the axes of a "speed" button
-# Functions of an axis in the form: a speed, or camera switching (D-pad).
+# Functions of an axis in the form: a speed, or source switching (D-pad).
 AXIS_FUNCTIONS = (
     ("pan", "Pan"),
     ("tilt", "Tilt"),
     ("zoom", "Zoom"),
     ("focus", "Focus"),
-    ("select_camera", "Previous / next camera"),
+    ("select_source", "Previous / next source"),
 )
 RUMBLE_EVENTS = (
     ("camera_error", "Camera error"),
     ("preset_store", "Preset stored"),
     ("preset_recall", "Preset recalled"),
 )
-# Button functions in the form; select_camera and autofocus are split by target.
+# Button functions in the form; select_source and autofocus are split by target.
 BUTTON_ACTIONS = (
     ("preset", "Preset (short = recall, long = store)"),
-    ("select_previous", "Previous camera"),
-    ("select_next", "Next camera"),
-    ("select_number", "Camera n°"),
+    ("select_previous", "Previous source"),
+    ("select_next", "Next source"),
+    ("select_number", "Source n°"),
     ("autofocus_on", "Autofocus on"),
     ("autofocus_off", "Autofocus off"),
     ("stop", "Stop"),
@@ -74,9 +74,9 @@ def to_values(profile_id: str, label: str, data: Mapping[str, Any]) -> dict[str,
         values[f"{code}.invert"] = "on" if axis.get("invert") else ""
     for code, button in data.get("buttons", {}).items():
         match button["action"]:
-            case "select_camera" if button["target"] in ("previous", "next"):
+            case "select_source" if button["target"] in ("previous", "next"):
                 values[f"{code}.action"] = f"select_{button['target']}"
-            case "select_camera":
+            case "select_source":
                 values[f"{code}.action"] = "select_number"
                 values[f"{code}.number"] = str(button["target"])
             case "autofocus":
@@ -104,7 +104,7 @@ def to_data(model: GamepadModel, values: Mapping[str, str]) -> dict[str, Any]:
             continue
         if control.is_axis:
             axis: dict[str, Any] = {"action": action, "invert": bool(values.get(f"{code}.invert"))}
-            if action == "select_camera":
+            if action == "select_source":
                 axes[code] = axis
                 continue
             for key in ("deadzone", "curve", "max_speed"):
@@ -120,9 +120,9 @@ def to_data(model: GamepadModel, values: Mapping[str, str]) -> dict[str, Any]:
             case "preset":
                 buttons[code] = {"action": "preset", "number": number}
             case "select_previous" | "select_next":
-                buttons[code] = {"action": "select_camera", "target": action.split("_")[1]}
+                buttons[code] = {"action": "select_source", "target": action.split("_")[1]}
             case "select_number":
-                buttons[code] = {"action": "select_camera", "target": number}
+                buttons[code] = {"action": "select_source", "target": number}
             case "autofocus_on" | "autofocus_off":
                 buttons[code] = {"action": "autofocus", "on": action == "autofocus_on"}
             case "speed":
@@ -147,7 +147,7 @@ def _text(value: object) -> str:
 
 
 def _numbers(data: dict[str, Any]) -> dict[str, Any]:
-    """Numbers typed in the form are text: "3" for a preset, a camera."""
+    """Numbers typed in the form are text: "3" for a preset, a source."""
     for button in data["buttons"].values():
         for key in ("number", "target"):
             value = button.get(key)

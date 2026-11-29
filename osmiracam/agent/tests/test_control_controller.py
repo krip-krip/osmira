@@ -7,7 +7,7 @@ import pytest
 from osmiracam_agent.control.actions import (
     Axis,
     PresetRecall,
-    SelectCamera,
+    SelectSource,
     Speed,
     Stop,
 )
@@ -196,16 +196,16 @@ async def test_a_move_during_the_start_up_stop_goes_after_it():
     await ctl.close()
 
 
-async def test_select_camera_is_passed_on():
-    asked: list[SelectCamera] = []
+async def test_select_source_is_passed_on():
+    asked: list[SelectSource] = []
 
-    async def on_select(action: SelectCamera) -> None:
+    async def on_select(action: SelectSource) -> None:
         asked.append(action)
 
     ctl = Controller(on_select=on_select)
-    await ctl.handle("pad", SelectCamera("next"))
+    await ctl.handle("pad", SelectSource("next"))
 
-    assert asked == [SelectCamera("next")]
+    assert asked == [SelectSource("next")]
 
 
 async def test_a_camera_controllable_after_start_is_stopped_first():

@@ -6,13 +6,13 @@ import json
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import Camera, InputProfile, Right
+from osmiracore.models import InputProfile, Right, Source
 from osmiracore.schemas import (
-    ConfigCamera,
     ConfigControl,
     ConfigInput,
     ConfigMedia,
     ConfigProfile,
+    ConfigSource,
     ProfileData,
     RightLevels,
     StationConfig,
@@ -21,60 +21,61 @@ from osmiracore.services import input_profiles, stations
 
 
 def build_station_config(session: Session, station_id: str) -> StationConfig:
-    """Cameras the station decodes, in position order, how to drive those it
+    """Sources the station decodes, in position order, how to drive those it
     may control, and its gamepad settings, with a content version."""
     station = stations.get_station(session, station_id)
     rows = session.execute(
-        select(Right, Camera)
-        .join(Camera, Camera.id == Right.camera_id)
+        select(Right, Source)
+        .join(Source, Source.id == Right.source_id)
         .where(Right.station_id == station_id, Right.decode)
         .order_by(Right.position)
     ).all()
 
-    config_cameras = [
-        ConfigCamera(
-            id=camera.id,
-            label=camera.label,
+    config_sources = [
+        ConfigSource(
+            id=source.id,
+            label=source.label,
             position=right.position,
             rights=RightLevels(decode=right.decode, view=right.view, control=right.control),
             media=ConfigMedia(
-                srt_url=camera.media_srt_url,
-                latency_ms=camera.media_latency_ms,
-                codec=camera.media_codec,
-                width=camera.media_width,
-                height=camera.media_height,
-                fps=camera.media_fps,
+                srt_url=source.media_srt_url,
+                type=source.media_type,
+                latency_ms=source.media_latency_ms,
+                codec=source.media_codec,
+                width=source.media_width,
+                height=source.media_height,
+                fps=source.media_fps,
             ),
-            control=_control(camera) if right.control else None,
+            control=_control(source) if right.control else None,
         )
-        for right, camera in rows
+        for right, source in rows
     ]
     station_out = stations.to_out(station)
     config_input = _input(session, station_id)
     content = {
         "station": station_out.model_dump(),
-        "cameras": [c.model_dump() for c in config_cameras],
+        "sources": [c.model_dump() for c in config_sources],
         "input": config_input.model_dump(),
     }
     return StationConfig(
         station=station_out,
         version=fingerprint(content),
-        cameras=config_cameras,
+        sources=config_sources,
         input=config_input,
     )
 
 
-def _control(camera: Camera) -> ConfigControl | None:
+def _control(source: Source) -> ConfigControl | None:
     """Sent only to stations with the "control" right (credentials included)."""
-    if camera.control_driver == "none":
+    if source.control_driver == "none":
         return None
     return ConfigControl(
-        driver=camera.control_driver,
-        host=camera.control_host,
-        port=camera.control_port,
-        username=camera.control_username,
-        password=camera.control_password,
-        options=camera.control_options or {},
+        driver=source.control_driver,
+        host=source.control_host,
+        port=source.control_port,
+        username=source.control_username,
+        password=source.control_password,
+        options=source.control_options or {},
     )
 
 

@@ -11,19 +11,19 @@ def anyio_backend():
     return "asyncio"
 
 
-def core_config(cameras: list[tuple[str, int, bool]], version: str = "sha256:v1") -> dict:
-    """Configuration as sent by OsmiraCore: cameras = [(id, position, view), ...]."""
+def core_config(sources: list[tuple[str, int, bool]], version: str = "sha256:v1") -> dict:
+    """Configuration as sent by OsmiraCore: sources = [(id, position, view), ...]."""
     return {
         "station": {"id": "panelTest", "label": "Cadreur 1", "max_decoders": 4, "outputs": 1},
         "version": version,
-        "cameras": [
+        "sources": [
             {
-                "id": camera_id,
-                "label": camera_id.upper(),
+                "id": source_id,
+                "label": source_id.upper(),
                 "position": position,
                 "rights": {"decode": True, "view": view, "control": False},
                 "media": {
-                    "srt_url": f"srt://192.168.104.253:8890?mode=caller&streamid=read:{camera_id}",
+                    "srt_url": f"srt://192.168.104.253:8890?mode=caller&streamid=read:{source_id}",
                     "latency_ms": 20,
                     "codec": "hevc",
                     "width": 1920,
@@ -31,7 +31,7 @@ def core_config(cameras: list[tuple[str, int, bool]], version: str = "sha256:v1"
                     "fps": 50,
                 },
             }
-            for camera_id, position, view in cameras
+            for source_id, position, view in sources
         ],
     }
 

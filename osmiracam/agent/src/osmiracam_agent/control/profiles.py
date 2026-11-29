@@ -31,15 +31,15 @@ DS4_DEFAULT: dict[str, Any] = {
         "ABS_RY": {"action": "zoom", "deadzone": 0.15, "curve": 1.0, "invert": True},
         "ABS_Z": {"action": "focus", **TRIGGER, "direction": -1},  # L2: near
         "ABS_RZ": {"action": "focus", **TRIGGER, "direction": 1},  # R2: far
-        "ABS_HAT0X": {"action": "select_camera"},  # D-pad left/right: previous/next
+        "ABS_HAT0X": {"action": "select_source"},  # D-pad left/right: previous/next
     },
     "buttons": {
         "BTN_SOUTH": {"action": "preset", "number": 1},  # cross
         "BTN_EAST": {"action": "preset", "number": 2},  # circle
         "BTN_WEST": {"action": "preset", "number": 3},  # square
         "BTN_NORTH": {"action": "preset", "number": 4},  # triangle
-        "BTN_TL": {"action": "select_camera", "target": "previous"},
-        "BTN_TR": {"action": "select_camera", "target": "next"},
+        "BTN_TL": {"action": "select_source", "target": "previous"},
+        "BTN_TR": {"action": "select_source", "target": "next"},
         "BTN_THUMBR": {"action": "autofocus", "on": True},
         "BTN_THUMBL": {"action": "autofocus", "on": False},
     },

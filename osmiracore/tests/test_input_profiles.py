@@ -70,7 +70,7 @@ def test_crud(client):
         ({"axes": {"ABS_WHEEL": {"action": "pan"}}}, "not an axis"),
         ({"buttons": {"ABS_X": {"action": "stop"}}}, "not a button"),
         ({"buttons": {"BTN_SOUTH": {"action": "preset", "number": 101}}}, "number"),
-        ({"buttons": {"BTN_TL": {"action": "select_camera", "target": "up"}}}, "target"),
+        ({"buttons": {"BTN_TL": {"action": "select_source", "target": "up"}}}, "target"),
         ({"buttons": {"BTN_START": {"action": "jump"}}}, "action"),
         ({"rumble": "yes"}, "rumble"),
         ({"rumble": {"camera_error": "yes"}}, "camera_error"),
@@ -167,7 +167,7 @@ def test_profile_and_output_in_the_config(setup):
     assert block["output"] == 2
     assert block["profile"]["id"] == "soft"
     assert block["profile"]["rumble"]["preset_store"] is True
-    assert block["profile"]["axes"]["ABS_HAT0X"]["action"] == "select_camera"
+    assert block["profile"]["axes"]["ABS_HAT0X"]["action"] == "select_source"
     assert block["profile"]["match"] == {"input": "evdev", "usb_ids": ["054c:05c4", "054c:09cc"]}
     assert block["profile"]["buttons"]["BTN_SOUTH"] == {"action": "preset", "number": 1}
 

@@ -7,7 +7,7 @@
   <script src="/static/links.js" defer></script>
 {% endblock %}
 {% block content %}
-{%- macro cam(id) -%}{{ names.camera.get(id, id) if id else "unknown camera" }}{%- endmacro -%}
+{%- macro cam(id) -%}{{ names.source.get(id, id) if id else "unknown source" }}{%- endmacro -%}
 {%- macro srv(id) -%}{{ names.server.get(id, id) }}{%- endmacro -%}
 <p class="crumbs"><a href="/links?{{ period.query }}">Links</a> /</p>
 {% if not link %}
@@ -17,9 +17,9 @@
 {% else %}
 {% set x = link %}
 <h1>
-  {% if x.kind == "camera_server" %}{{ cam(x.camera_id) }} → {{ srv(x.server_id) }}
-  {% elif x.kind == "server_station" %}{{ srv(x.server_id) }} → {{ x.station_id }} <span class="muted">({{ cam(x.camera_id) }})</span>
-  {% else %}{{ cam(x.camera_id) }} → {{ x.station_id }} <span class="badge">direct</span>{% endif %}
+  {% if x.kind == "source_server" %}{{ cam(x.source_id) }} → {{ srv(x.server_id) }}
+  {% elif x.kind == "server_station" %}{{ srv(x.server_id) }} → {{ x.station_id }} <span class="muted">({{ cam(x.source_id) }})</span>
+  {% else %}{{ cam(x.source_id) }} → {{ x.station_id }} <span class="badge">direct</span>{% endif %}
 </h1>
 {% include "_period.html" %}
 {% set side = " (media server)" if x.kind == "server_station" else "" %}
@@ -29,7 +29,7 @@
   {% if x.packets is not none %}
   <div class="card {{ 'warn' if x.loss_percent and x.loss_percent > 1 }}"><span>Loss{{ side }}</span><strong>{{ x.loss_percent|num(2) }} %</strong><small>{{ x.packets_lost|num }} of {{ x.packets|num }} packets</small></div>
   <div class="card"><span>Retransmitted{{ side }}</span><strong>{{ x.packets_retrans|num }}</strong><small>packets</small></div>
-  {% if x.kind == "camera_server" %}
+  {% if x.kind == "source_server" %}
   <div class="card {{ 'bad' if x.packets_dropped }}" title="MediaMTX does not report a packet that never arrives: see the station side for the damage"><span>Too late</span><strong>{{ x.packets_dropped|num }}</strong><small>received after play time (minimum)</small></div>
   {% else %}
   <div class="card {{ 'bad' if x.packets_dropped }}"><span>Dropped{{ side }}</span><strong>{{ x.packets_dropped|num }}</strong><small>too late to be sent</small></div>
@@ -50,13 +50,13 @@
 </div>
 <div id="charts" data-series="{{ series_url }}" data-kind="{{ x.kind }}" data-live="{{ 'true' if period.until is none else 'false' }}">
   {# A direct link has SRT curves only when the station reports them (ADR 0013). #}
-  {% set srt = x.kind != "camera_station" or x.station_packets is not none %}
+  {% set srt = x.kind != "source_station" or x.station_packets is not none %}
   {% if srt %}
   <section class="chart"><h2>RTT (ms)</h2><div data-chart="rtt"></div></section>
   <section class="chart"><h2>Loss (%) and retransmissions (/s)</h2><div data-chart="loss"></div></section>
   {% endif %}
   <section class="chart"><h2>Bitrate (Mb/s)</h2><div data-chart="mbps"></div></section>
-  {% if x.kind != "camera_server" %}
+  {% if x.kind != "source_server" %}
   <section class="chart"><h2>Frame rate at the station and decode errors</h2><div data-chart="fps"></div></section>
   {% endif %}
   {% if srt %}

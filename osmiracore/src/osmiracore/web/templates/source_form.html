@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}{{ "New camera" if is_new else form.id }}{% endblock %}
+{% block title %}{{ "New source" if is_new else form.id }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/cameras">Cameras</a> /</p>
-<h1>{{ "New camera" if is_new else "Camera " ~ form.id }}</h1>
+<p class="crumbs"><a href="/sources">Sources</a> /</p>
+<h1>{{ "New source" if is_new else "Source " ~ form.id }}</h1>
 {% include "_errors.html" %}
 <form method="post" class="form">
-  {% include "_camera_source.html" %}
+  {% include "_source_via.html" %}
 
   <fieldset>
-    <legend>Camera</legend>
+    <legend>Source</legend>
     <label>Id
       {% if is_new %}
         <input name="id" value="{{ form.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" placeholder="cam1">
@@ -22,6 +22,10 @@
 
   <fieldset>
     <legend>Stream</legend>
+    <label>Type
+      <select name="type" disabled><option selected>SRT</option></select>
+      <small>Only SRT for now.</small>
+    </label>
     <label>SRT latency (ms) <input name="latency_ms" value="{{ form.latency_ms }}" type="number" min="0" max="10000"></label>
     <label>Codec
       <select name="codec">
@@ -34,15 +38,20 @@
     <label>Frame rate <input name="fps" value="{{ form.fps }}" type="number" min="1" max="120" placeholder="auto"></label>
     <p class="note wide">
       Codec, size and frame rate are optional: leave them on <em>auto</em> and the
-      Cameras page shows what the stations actually receive. A declared value
+      Sources page shows what the stations actually receive. A declared value
       becomes an expectation: a different stream is flagged.
     </p>
   </fieldset>
 
-  <fieldset>
-    <legend>Control (PTZ)</legend>
+  <fieldset class="control">
+    <legend>Camera</legend>
+    <label class="check wide">
+      <input type="checkbox" name="controllable" value="true" {% if form.controllable %}checked{% endif %}>
+      Controllable (PTZ camera): the stations with the <em>control</em> right drive it
+    </label>
+    <div class="contents control-fields">
     <label>Driver
-      <select name="driver" hx-post="/cameras/driver-options" hx-include="closest form"
+      <select name="driver" hx-post="/sources/driver-options" hx-include="closest form"
               hx-target="#driver-options" hx-swap="outerHTML">
         <option value="none" {% if form.driver == "none" %}selected{% endif %}>none (no PTZ control)</option>
         {% for d in drivers.values() %}
@@ -64,18 +73,19 @@
       <small>Never displayed. Leave empty to keep the current one.</small>
     </label>
     {% include "_driver_options.html" %}
+    </div>
   </fieldset>
 
   <div class="buttons">
     <button type="submit" class="primary">{{ "Create" if is_new else "Save" }}</button>
-    <a class="button" href="/cameras">Cancel</a>
+    <a class="button" href="/sources">Cancel</a>
   </div>
 </form>
 
 {% if not is_new %}
-<form method="post" action="/cameras/{{ form.id }}/delete" class="danger-zone"
-      onsubmit="return confirm('Delete camera {{ form.id }}? Its station rights and matrix selections go with it.')">
-  <button type="submit" class="danger">Delete this camera</button>
+<form method="post" action="/sources/{{ form.id }}/delete" class="danger-zone"
+      onsubmit="return confirm('Delete source {{ form.id }}? Its station rights and matrix selections go with it.')">
+  <button type="submit" class="danger">Delete this source</button>
 </form>
 {% endif %}
 {% endblock %}

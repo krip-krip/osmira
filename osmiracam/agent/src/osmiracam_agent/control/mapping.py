@@ -8,19 +8,19 @@ A profile is plain JSON (the Core will keep a library of them):
      "rumble": {"camera_error": false, "preset_store": false, "preset_recall": false},
      "axes": {"ABS_X": {"action": "pan", "deadzone": 0.15, "curve": 2.0},
               "ABS_Z": {"action": "focus", "range": "trigger", "direction": -1},
-              "ABS_HAT0X": {"action": "select_camera"}},
+              "ABS_HAT0X": {"action": "select_source"}},
      "buttons": {"BTN_SOUTH": {"action": "preset", "number": 1},
-                 "BTN_TL": {"action": "select_camera", "target": "previous"}}}
+                 "BTN_TL": {"action": "select_source", "target": "previous"}}}
 
 Axes: pan, tilt, zoom or focus, with a dead zone, a curve (exponent), an
 inversion and a maximum speed. A "trigger" rests at -1 and gives 0..1, signed
 by "direction". Several controls on the same axis of one device add up (L2 =
-focus near, R2 = focus far). An axis can also switch cameras
-("select_camera", the D-pad): pushed to the negative side = previous camera,
+focus near, R2 = focus far). An axis can also switch sources
+("select_source", the D-pad): pushed to the negative side = previous source,
 to the positive side = next ("invert" swaps them), once per push.
 
 Buttons: "speed" (an axis at a speed while held), "preset" (short press =
-recall on release, held `long_press_s` = store), "select_camera", "stop",
+recall on release, held `long_press_s` = store), "select_source", "stop",
 "autofocus".
 
 "rumble": the device vibrates on a camera error, a preset stored, a preset
@@ -41,7 +41,7 @@ from osmiracam_agent.control.actions import (
     Axis,
     PresetRecall,
     PresetStore,
-    SelectCamera,
+    SelectSource,
     Speed,
     Stop,
     clamp,
@@ -92,7 +92,7 @@ class AxisMap:
 
 @dataclass(frozen=True)
 class SelectAxis:
-    """An axis that switches cameras: negative = previous, positive = next."""
+    """An axis that switches sources: negative = previous, positive = next."""
 
     invert: bool = False
     threshold: float = 0.5
@@ -134,7 +134,7 @@ class PresetButton:
 
 @dataclass(frozen=True)
 class ActionButton:
-    action: SelectCamera | Stop | AutoFocus
+    action: SelectSource | Stop | AutoFocus
 
 
 ButtonMap = SpeedButton | PresetButton | ActionButton
@@ -237,7 +237,7 @@ def _rumble(spec: object, where: str) -> Rumble:
 def _axis_map(spec: object, where: str) -> AxisMap | SelectAxis:
     if not isinstance(spec, Mapping):
         raise ProfileError(f"{where}: must be an object")
-    if spec.get("action") == "select_camera":
+    if spec.get("action") in ("select_source", "select_camera"):  # older name
         invert = spec.get("invert", False)
         if not isinstance(invert, bool):
             raise ProfileError(f"{where}: 'invert' must be true or false")
@@ -276,14 +276,14 @@ def _button_map(spec: object, where: str) -> ButtonMap:
             if not 1 <= number <= PRESETS_MAX:
                 raise ProfileError(f"{where}: preset number must be 1 to {PRESETS_MAX}")
             return PresetButton(number)
-        case "select_camera":
+        case "select_source" | "select_camera":  # select_camera: name before ADR 0017
             target = spec.get("target")
             valid = target in ("previous", "next") or (
                 isinstance(target, int) and not isinstance(target, bool) and target >= 1
             )
             if not valid:
                 raise ProfileError(f"{where}: 'target' must be 'previous', 'next' or a number")
-            return ActionButton(SelectCamera(target))
+            return ActionButton(SelectSource(target))
         case "stop":
             return ActionButton(Stop())
         case "autofocus":
@@ -294,7 +294,7 @@ def _button_map(spec: object, where: str) -> ButtonMap:
         case other:
             raise ProfileError(
                 f"{where}: unknown action {other!r} "
-                "(speed, preset, select_camera, stop or autofocus)"
+                "(speed, preset, select_source, stop or autofocus)"
             )
 
 
@@ -308,7 +308,7 @@ class _Device:
     contributions: dict[str, tuple[Axis, float]] = field(default_factory=dict)  # code -> speed
     sent: dict[Axis, float] = field(default_factory=dict)  # last speed emitted per axis
     held: dict[str, asyncio.Task[None] | None] = field(default_factory=dict)  # preset buttons
-    pushed: dict[str, int] = field(default_factory=dict)  # select_camera axes: -1, 0, +1
+    pushed: dict[str, int] = field(default_factory=dict)  # select_source axes: -1, 0, +1
 
 
 class Mapper:
@@ -405,11 +405,11 @@ class Mapper:
             await self._emit(source, Speed(axis, total))
 
     async def _select(self, source: str, device: _Device, code: str, direction: int) -> None:
-        """One camera switch per push: back to rest before the next one."""
+        """One source switch per push: back to rest before the next one."""
         before = device.pushed.get(code, 0)
         device.pushed[code] = direction
         if direction != 0 and before == 0:
-            await self._emit(source, SelectCamera("next" if direction > 0 else "previous"))
+            await self._emit(source, SelectSource("next" if direction > 0 else "previous"))
 
     async def _button(
         self, source: str, device: _Device, code: str, button: ButtonMap, pressed: bool

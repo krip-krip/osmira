@@ -1,4 +1,4 @@
-"""Tally page: tally and UMD of every camera. Thin layer over services."""
+"""Tally page: tally and UMD of every source. Thin layer over services."""
 
 from typing import Annotated
 
@@ -33,12 +33,12 @@ def tally_set(
     request: Request,
     session: SessionDep,
     bus: BusDep,
-    camera_id: Annotated[str, Form()],
+    source_id: Annotated[str, Form()],
     tally_value: Annotated[str, Form(alias="tally")],
 ) -> HTMLResponse:
     try:
-        data = TallyIn(camera_id=camera_id, tally=tally_value)  # type: ignore[arg-type]
-        tally.set_tally(session, data.camera_id, data.tally)
+        data = TallyIn(source_id=source_id, tally=tally_value)  # type: ignore[arg-type]
+        tally.set_tally(session, data.source_id, data.tally)
     except (ValidationError, NotFoundError) as exc:
         session.rollback()
         return _table(request, session, _message(exc))
@@ -51,12 +51,12 @@ def tally_umd(
     request: Request,
     session: SessionDep,
     bus: BusDep,
-    camera_id: Annotated[str, Form()],
+    source_id: Annotated[str, Form()],
     text: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
     try:
-        data = UmdIn(camera_id=camera_id, text=text)
-        tally.set_umd(session, data.camera_id, data.text)
+        data = UmdIn(source_id=source_id, text=text)
+        tally.set_umd(session, data.source_id, data.text)
     except (ValidationError, NotFoundError) as exc:
         session.rollback()
         return _table(request, session, _message(exc))

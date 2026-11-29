@@ -16,7 +16,7 @@ PANASONIC = {
         {"name": "note", "type": "str", "default": ""},
     ],
 }
-FAKE = {"name": "fake", "label": "Fake camera (tests)", "options": []}
+FAKE = {"name": "fake", "label": "Fake source (tests)", "options": []}
 
 
 def catalog(*drivers: dict) -> dict:
@@ -35,9 +35,9 @@ def post_status(client, station_id: str, cat: dict | None, version: str = "0.1.0
     assert response.status_code == 204, response.text
 
 
-def camera(client, cam_id: str, driver: str = "none", options: dict | None = None):
+def source(client, cam_id: str, driver: str = "none", options: dict | None = None):
     return client.post(
-        "/api/cameras",
+        "/api/sources",
         json={
             "id": cam_id,
             "label": cam_id.upper(),
@@ -113,7 +113,7 @@ def test_unknown_station(client):
 def test_options_of_a_known_driver_are_checked(two_stations):
     post_status(two_stations, "p1", catalog(PANASONIC))
 
-    ok = camera(
+    ok = source(
         two_stations,
         "cam1",
         "panasonic_aw",
@@ -130,42 +130,42 @@ def test_options_of_a_known_driver_are_checked(two_stations):
         {"note": 3},
         {"colour": "red"},
     ):
-        response = camera(two_stations, "cam2", "panasonic_aw", bad)
+        response = source(two_stations, "cam2", "panasonic_aw", bad)
         assert response.status_code == 422, bad
 
 
 def test_null_option_means_driver_default(two_stations):
     post_status(two_stations, "p1", catalog(PANASONIC))
-    camera(two_stations, "cam1", "panasonic_aw", {"min_interval_ms": None, "auth": "basic"})
-    options = two_stations.get("/api/cameras/cam1").json()["control"]["options"]
+    source(two_stations, "cam1", "panasonic_aw", {"min_interval_ms": None, "auth": "basic"})
+    options = two_stations.get("/api/sources/cam1").json()["control"]["options"]
     assert options == {"auth": "basic"}
 
 
 def test_driver_nobody_reported_is_accepted_as_is(two_stations):
-    response = camera(two_stations, "cam1", "sony_fr7", {"anything": [1, 2]})
+    response = source(two_stations, "cam1", "sony_fr7", {"anything": [1, 2]})
     assert response.status_code == 201
-    assert two_stations.get("/api/cameras/cam1").json()["control"]["options"] == {
+    assert two_stations.get("/api/sources/cam1").json()["control"]["options"] == {
         "anything": [1, 2]
     }
 
 
 def test_no_driver_has_no_options(two_stations):
-    camera(two_stations, "cam1", "none", {"min_interval_ms": 40})
-    assert two_stations.get("/api/cameras/cam1").json()["control"]["options"] == {}
+    source(two_stations, "cam1", "none", {"min_interval_ms": 40})
+    assert two_stations.get("/api/sources/cam1").json()["control"]["options"] == {}
 
 
 def test_unknown_option_types_from_a_newer_agent_are_accepted(two_stations):
     newer = {**PANASONIC, "options": [{"name": "addr", "type": "ip"}]}
     post_status(two_stations, "p1", catalog(newer))
-    assert camera(two_stations, "cam1", "panasonic_aw", {"addr": "10.0.0.2"}).status_code == 201
+    assert source(two_stations, "cam1", "panasonic_aw", {"addr": "10.0.0.2"}).status_code == 201
 
 
 # --- warnings -----------------------------------------------------------------
 
 
 def test_driver_warnings(two_stations, client):
-    camera(two_stations, "cam1", "panasonic_aw")
-    camera(two_stations, "cam2", "none")
+    source(two_stations, "cam1", "panasonic_aw")
+    source(two_stations, "cam2", "none")
     full = {"decode": True, "view": True, "control": True}
     for sid in ("p1", "p2"):
         for pos, cam in enumerate(("cam1", "cam2"), start=1):

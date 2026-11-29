@@ -3,7 +3,7 @@
 import pytest
 
 from osmiracore.models import StationMetric
-from osmiracore.schemas import PlayerCamera, PlayerStatus, StationStatusIn
+from osmiracore.schemas import PlayerSource, PlayerStatus, StationStatusIn
 from osmiracore.services import station_metrics
 from osmiracore.services import status as heartbeat
 
@@ -37,8 +37,8 @@ def status(m: dict, fps: float = 50.0, decode_errors: int = 0) -> StationStatusI
         agent_version="0.1.0",
         player=PlayerStatus(
             running=True,
-            cameras=[
-                PlayerCamera(camera_id="cam1", fps=fps, connects=1, decode_errors=decode_errors)
+            sources=[
+                PlayerSource(source_id="cam1", fps=fps, connects=1, decode_errors=decode_errors)
             ],
         ),
         metrics=m,
@@ -84,8 +84,8 @@ def test_curves_per_bucket(setup):
     assert s.series["under_voltage"] == [0.0, 1.0, 0.0]
     assert s.series["throttled"] == [0.0, 1.0, 0.0]
     assert s.net["eth0"]["rx_mbps"] == [16.0, 16.0, 16.0]
-    assert s.cameras["cam1"]["fps"] == [50.0, 50.0, 0.0]
-    assert s.cameras["cam1"]["decode_errors"] == [None, 3, 0]
+    assert s.sources["cam1"]["fps"] == [50.0, 50.0, 0.0]
+    assert s.sources["cam1"]["decode_errors"] == [None, 3, 0]
 
 
 def test_dips_are_kept_when_buckets_are_merged(setup):

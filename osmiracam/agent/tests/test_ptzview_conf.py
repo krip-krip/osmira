@@ -7,7 +7,7 @@ from osmiracam_agent.ptzview_conf import (
     UNUSED_SLOT_URL,
     display_slot,
     render,
-    slot_cameras,
+    slot_sources,
     tag_streamid,
 )
 from osmiracam_agent.station_config import StationConfig
@@ -30,7 +30,7 @@ def parse(text: str) -> dict[str, dict[str, str]]:
     return sections
 
 
-def test_cameras_fill_slots_in_position_order(settings):
+def test_sources_fill_slots_in_position_order(settings):
     config = StationConfig.from_json(core_config([("cam3", 5, True), ("cam1", 2, True)]))
 
     conf = parse(render(config, settings.ptzview))
@@ -45,7 +45,7 @@ def test_cameras_fill_slots_in_position_order(settings):
 
 def test_general_section(settings):
     data = core_config([("cam1", 1, True), ("cam2", 2, True)])
-    data["cameras"][1]["media"]["latency_ms"] = 40
+    data["sources"][1]["media"]["latency_ms"] = 40
     config = StationConfig.from_json(data)
 
     general = parse(render(config, settings.ptzview))["general"]
@@ -71,7 +71,7 @@ def test_number_of_inputs_follows_slots(settings):
     assert conf["cam6"]["url"] == UNUSED_SLOT_URL
 
 
-def test_start_on_first_viewable_camera(settings):
+def test_start_on_first_viewable_source(settings):
     config = StationConfig.from_json(core_config([("cam1", 1, False), ("cam2", 2, True)]))
 
     general = parse(render(config, settings.ptzview))["general"]
@@ -89,11 +89,11 @@ def test_empty_config_gives_four_free_slots(settings):
     assert conf["general"]["srt_latency_ms"] == "20"
 
 
-def test_extra_cameras_are_left_out(settings):
-    cameras = [(f"cam{n}", n, True) for n in range(1, 7)]
-    config = StationConfig.from_json(core_config(cameras))
+def test_extra_sources_are_left_out(settings):
+    sources = [(f"cam{n}", n, True) for n in range(1, 7)]
+    config = StationConfig.from_json(core_config(sources))
 
-    slots = slot_cameras(config, 4)
+    slots = slot_sources(config, 4)
 
     assert [c.id for c in slots if c] == ["cam1", "cam2", "cam3", "cam4"]
     assert "cam5" not in render(config, settings.ptzview)
@@ -101,7 +101,7 @@ def test_extra_cameras_are_left_out(settings):
 
 def test_newline_in_label_cannot_break_the_file(settings):
     data = core_config([("cam1", 1, True)])
-    data["cameras"][0]["label"] = "PLATEAU\n[general]\nhttp_port = 1"
+    data["sources"][0]["label"] = "PLATEAU\n[general]\nhttp_port = 1"
     config = StationConfig.from_json(data)
 
     conf = parse(render(config, settings.ptzview))
@@ -122,7 +122,7 @@ def test_display_slot(settings):
     assert display_slot(StationConfig.from_json(core_config([])), 4, None) == 1
 
 
-def test_start_on_the_selected_camera(settings):
+def test_start_on_the_selected_source(settings):
     config = StationConfig.from_json(core_config([("cam1", 1, True), ("cam2", 2, True)]))
 
     general = parse(render(config, settings.ptzview, {1: "cam2"}))["general"]

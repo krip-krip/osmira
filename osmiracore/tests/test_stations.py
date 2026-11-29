@@ -4,22 +4,22 @@ STATION = {"id": "panelTest", "label": "Cadreur 1", "max_decoders": 4, "outputs"
 FULL = {"decode": True, "view": True, "control": True}
 
 
-def camera(camera_id: str) -> dict:
-    return {"id": camera_id, "label": camera_id.upper(), "media": {"srt_url": "srt://mediamtx"}}
+def source(source_id: str) -> dict:
+    return {"id": source_id, "label": source_id.upper(), "media": {"srt_url": "srt://mediamtx"}}
 
 
 @pytest.fixture
 def setup(client):
-    """A station and five cameras, no rights yet."""
+    """A station and five sources, no rights yet."""
     client.post("/api/stations", json=STATION)
     for n in range(1, 6):
-        client.post("/api/cameras", json=camera(f"cam{n}"))
+        client.post("/api/sources", json=source(f"cam{n}"))
     return client
 
 
-def put_right(client, camera_id: str, position: int, **levels):
+def put_right(client, source_id: str, position: int, **levels):
     body = {"position": position, **levels}
-    return client.put(f"/api/stations/panelTest/rights/{camera_id}", json=body)
+    return client.put(f"/api/stations/panelTest/rights/{source_id}", json=body)
 
 
 # --- stations ---------------------------------------------------------------
@@ -51,9 +51,9 @@ def test_set_and_list_rights_sorted_by_position(setup):
 
     rights = setup.get("/api/stations/panelTest/rights").json()
 
-    assert [r["camera_id"] for r in rights] == ["cam1", "cam2"]
+    assert [r["source_id"] for r in rights] == ["cam1", "cam2"]
     assert rights[0] == {
-        "camera_id": "cam1",
+        "source_id": "cam1",
         "position": 1,
         "decode": True,
         "view": True,
@@ -69,7 +69,7 @@ def test_put_replaces_existing_right(setup):
     assert response.status_code == 200
     rights = setup.get("/api/stations/panelTest/rights").json()
     assert rights == [
-        {"camera_id": "cam1", "position": 3, "decode": True, "view": False, "control": False}
+        {"source_id": "cam1", "position": 3, "decode": True, "view": False, "control": False}
     ]
 
 
@@ -112,7 +112,7 @@ def test_cannot_lower_capacity_below_current_decodes(setup):
     assert setup.put("/api/stations/panelTest", json=lowered).status_code == 200
 
 
-def test_unknown_station_or_camera_is_404(setup):
+def test_unknown_station_or_source_is_404(setup):
     assert put_right(setup, "nope", 1, decode=True).status_code == 404
     assert setup.put("/api/stations/nope/rights/cam1", json={"position": 1}).status_code == 404
     assert setup.get("/api/stations/nope/rights").status_code == 404
@@ -126,14 +126,14 @@ def test_delete_right(setup):
     assert setup.get("/api/stations/panelTest/rights").json() == []
 
 
-def test_deleting_a_camera_removes_its_rights(setup):
+def test_deleting_a_source_removes_its_rights(setup):
     put_right(setup, "cam1", 1, decode=True)
     put_right(setup, "cam2", 2, decode=True)
 
-    setup.delete("/api/cameras/cam1")
+    setup.delete("/api/sources/cam1")
 
     rights = setup.get("/api/stations/panelTest/rights").json()
-    assert [r["camera_id"] for r in rights] == ["cam2"]
+    assert [r["source_id"] for r in rights] == ["cam2"]
 
 
 def test_deleting_a_station_removes_its_rights(setup):

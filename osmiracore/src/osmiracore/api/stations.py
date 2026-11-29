@@ -81,18 +81,18 @@ def list_rights(station_id: str, session: SessionDep) -> list[RightOut]:
     return [stations.right_to_out(r) for r in stations.list_rights(session, station_id)]
 
 
-@router.put("/{station_id}/rights/{camera_id}")
+@router.put("/{station_id}/rights/{source_id}")
 def set_right(
-    station_id: str, camera_id: str, data: RightIn, session: SessionDep, bus: BusDep
+    station_id: str, source_id: str, data: RightIn, session: SessionDep, bus: BusDep
 ) -> RightOut:
-    right = stations.set_right(session, station_id, camera_id, data)
+    right = stations.set_right(session, station_id, source_id, data)
     bus.sync(session)
     return stations.right_to_out(right)
 
 
-@router.delete("/{station_id}/rights/{camera_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_right(station_id: str, camera_id: str, session: SessionDep, bus: BusDep) -> None:
-    stations.delete_right(session, station_id, camera_id)
+@router.delete("/{station_id}/rights/{source_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_right(station_id: str, source_id: str, session: SessionDep, bus: BusDep) -> None:
+    stations.delete_right(session, station_id, source_id)
     bus.sync(session)
 
 
@@ -148,10 +148,10 @@ def list_outputs(station_id: str, session: SessionDep) -> list[OutputSelection]:
 def set_selection(
     station_id: str, output: int, data: SelectionIn, session: SessionDep, bus: BusDep
 ) -> OutputSelection:
-    """Show a camera on a station output. The station needs the 'view' right on it."""
-    selection.set_selection(session, station_id, output, data.camera_id)
+    """Show a source on a station output. The station needs the 'view' right on it."""
+    selection.set_selection(session, station_id, output, data.source_id)
     bus.sync(session)
-    return OutputSelection(output=output, camera_id=data.camera_id)
+    return OutputSelection(output=output, source_id=data.source_id)
 
 
 # --- status (heartbeat) -------------------------------------------------------
@@ -187,7 +187,7 @@ def get_metrics(
 ) -> StationMetricsSeries:
     """System figures of the station over a period (default: since the Core
     started): CPU, load, frequency, temperature, power flags, memory, CMA,
-    disk, processes, network per interface, and frame rate per camera."""
+    disk, processes, network per interface, and frame rate per source."""
     stations.get_station(session, station_id)
     start = since.timestamp() if since else request.app.state.started_at
     return station_metrics.series(

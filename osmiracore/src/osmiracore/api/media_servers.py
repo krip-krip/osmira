@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request, status
 from osmiracore.api.deps import BusDep, CollectorDep, SessionDep
 from osmiracore.models import MediaServer
 from osmiracore.schemas import ExposedMedia, MediaServerCreate, MediaServerOut, MediaServerUpdate
-from osmiracore.services import cameras, media_servers, srt
+from osmiracore.services import media_servers, sources, srt
 
 router = APIRouter(prefix="/api/media-servers", tags=["media servers"])
 
@@ -41,7 +41,7 @@ def update_server(
     collector: CollectorDep,
     bus: BusDep,
 ) -> MediaServerOut:
-    """A new SRT address changes the URL of its cameras (and the station configs)."""
+    """A new SRT address changes the URL of its sources (and the station configs)."""
     server = media_servers.update_server(session, server_id, data)
     bus.sync(session)
     return _out(server, collector)
@@ -53,7 +53,7 @@ async def exposed_paths(server_id: str, request: Request, session: SessionDep) -
     readers), and its SRT address read in the MediaMTX configuration."""
     server = media_servers.get_server(session, server_id)
     return await srt.exposed_media(
-        request.app.state.http, server, cameras.cameras_of_server(session, server_id)
+        request.app.state.http, server, sources.sources_of_server(session, server_id)
     )
 
 

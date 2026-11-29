@@ -1,12 +1,12 @@
-"""Station management and station rights on cameras."""
+"""Station management and station rights on sources."""
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from osmiracore.models import Right, Selection, Station
 from osmiracore.schemas import RightIn, RightOut, StationCreate, StationOut, StationUpdate
-from osmiracore.services.cameras import get_camera
 from osmiracore.services.errors import ConflictError, NotFoundError
+from osmiracore.services.sources import get_source
 
 
 def to_out(station: Station) -> StationOut:
@@ -20,7 +20,7 @@ def to_out(station: Station) -> StationOut:
 
 def right_to_out(right: Right) -> RightOut:
     return RightOut(
-        camera_id=right.camera_id,
+        source_id=right.source_id,
         position=right.position,
         decode=right.decode,
         view=right.view,
@@ -55,7 +55,7 @@ def update_station(session: Session, station_id: str, data: StationUpdate) -> St
     decoding = _count_decode(session, station_id)
     if data.max_decoders < decoding:
         raise ConflictError(
-            f"station '{station_id}' decodes {decoding} cameras: "
+            f"station '{station_id}' decodes {decoding} sources: "
             f"remove decode rights before lowering max_decoders to {data.max_decoders}"
         )
     station.label = data.label
@@ -81,16 +81,16 @@ def list_rights(session: Session, station_id: str) -> list[Right]:
     return list(session.scalars(query))
 
 
-def set_right(session: Session, station_id: str, camera_id: str, data: RightIn) -> Right:
-    """Create or replace the right of a station on a camera."""
+def set_right(session: Session, station_id: str, source_id: str, data: RightIn) -> Right:
+    """Create or replace the right of a station on a source."""
     station = get_station(session, station_id)
-    get_camera(session, camera_id)
+    get_source(session, source_id)
 
     taken = session.scalar(
-        select(Right.camera_id).where(
+        select(Right.source_id).where(
             Right.station_id == station_id,
             Right.position == data.position,
-            Right.camera_id != camera_id,
+            Right.source_id != source_id,
         )
     )
     if taken is not None:
@@ -99,46 +99,46 @@ def set_right(session: Session, station_id: str, camera_id: str, data: RightIn) 
         )
 
     if data.decode:
-        decoding = _count_decode(session, station_id, excluding_camera=camera_id)
+        decoding = _count_decode(session, station_id, excluding_source=source_id)
         if decoding + 1 > station.max_decoders:
             raise ConflictError(
-                f"station '{station_id}' can decode at most {station.max_decoders} cameras"
+                f"station '{station_id}' can decode at most {station.max_decoders} sources"
             )
 
-    right = session.get(Right, (station_id, camera_id))
+    right = session.get(Right, (station_id, source_id))
     if right is None:
-        right = Right(station_id=station_id, camera_id=camera_id)
+        right = Right(station_id=station_id, source_id=source_id)
         session.add(right)
     right.position = data.position
     right.decode = data.decode
     right.view = data.view
     right.control = data.control
     if not data.view:
-        _clear_selections(session, station_id, camera_id)
+        _clear_selections(session, station_id, source_id)
     session.commit()
     return right
 
 
-def delete_right(session: Session, station_id: str, camera_id: str) -> None:
-    right = session.get(Right, (station_id, camera_id))
+def delete_right(session: Session, station_id: str, source_id: str) -> None:
+    right = session.get(Right, (station_id, source_id))
     if right is None:
-        raise NotFoundError(f"station '{station_id}' has no right on camera '{camera_id}'")
+        raise NotFoundError(f"station '{station_id}' has no right on source '{source_id}'")
     session.delete(right)
-    _clear_selections(session, station_id, camera_id)
+    _clear_selections(session, station_id, source_id)
     session.commit()
 
 
-def _clear_selections(session: Session, station_id: str, camera_id: str) -> None:
-    """A camera the station may no longer view leaves the station's outputs."""
+def _clear_selections(session: Session, station_id: str, source_id: str) -> None:
+    """A source the station may no longer view leaves the station's outputs."""
     session.execute(
         delete(Selection).where(
-            Selection.station_id == station_id, Selection.camera_id == camera_id
+            Selection.station_id == station_id, Selection.source_id == source_id
         )
     )
 
 
-def _count_decode(session: Session, station_id: str, excluding_camera: str | None = None) -> int:
+def _count_decode(session: Session, station_id: str, excluding_source: str | None = None) -> int:
     query = select(func.count()).where(Right.station_id == station_id, Right.decode)
-    if excluding_camera is not None:
-        query = query.where(Right.camera_id != excluding_camera)
+    if excluding_source is not None:
+        query = query.where(Right.source_id != excluding_source)
     return session.scalar(query) or 0

@@ -19,14 +19,16 @@ SrtUrl = Annotated[str, Field(pattern=r"^srt://", max_length=500)]
 class Media(StrictModel):
     """How the stations receive the picture.
 
-    source "media_server": a path of a media server (the station calls it).
-    source "direct": straight from the camera, the station as SRT caller (it
-    calls host:port) or listener (it waits for the camera on port).
+    via "media_server": a path of a media server (the station calls it).
+    via "direct": straight from the source, the station as SRT caller (it
+    calls host:port) or listener (it waits for the source on port).
     srt_url: send it only to impose a URL instead of the computed one; null or
     the computed URL itself means "use the computed URL".
     """
 
-    source: Literal["media_server", "direct"] = "direct"
+    # Type of stream: only SRT for now, others may come (ADR 0017).
+    type: Literal["srt"] = "srt"
+    via: Literal["media_server", "direct"] = "direct"
     media_server_id: Identifier | None = None
     path: Annotated[str, Field(pattern=r"^[^\s:?&]{1,200}$")] | None = None
     mode: Literal["caller", "listener"] = "caller"
@@ -42,15 +44,15 @@ class Media(StrictModel):
     fps: Annotated[int, Field(gt=0, le=120)] | None = None
 
     @model_validator(mode="after")
-    def check_source(self) -> Self:
-        if self.source == "media_server":
+    def check_via(self) -> Self:
+        if self.via == "media_server":
             if not self.media_server_id:
-                raise ValueError("a media server is required for source 'media_server'")
+                raise ValueError("a media server is required for via 'media_server'")
             if not self.path and not self.srt_url:
-                raise ValueError("a path (or an SRT URL) is required for source 'media_server'")
+                raise ValueError("a path (or an SRT URL) is required for via 'media_server'")
         elif not self.srt_url:
             if not self.port:
-                raise ValueError("a port (or an SRT URL) is required for source 'direct'")
+                raise ValueError("a port (or an SRT URL) is required for via 'direct'")
             if self.mode == "caller" and not self.host:
                 raise ValueError("a host (or an SRT URL) is required in caller mode")
         return self
@@ -59,18 +61,19 @@ class Media(StrictModel):
 class MediaOut(Media):
     # Effective URL sent to the stations (override or computed).
     srt_url: str
-    # URL computed from the source (None if it cannot be computed).
+    # URL computed from "via" (None if it cannot be computed).
     srt_url_computed: str | None
     srt_url_overridden: bool
 
     @model_validator(mode="after")
-    def check_source(self) -> Self:  # stored data is already valid
+    def check_via(self) -> Self:  # stored data is already valid
         return self
 
 
 class ConfigMedia(StrictModel):
-    """What a station needs to receive the picture."""
+    """What a station needs to receive the stream."""
 
+    type: str
     srt_url: str
     latency_ms: int
     codec: str | None
@@ -90,8 +93,8 @@ class ReceivedMedia(StrictModel):
     seconds_since: float
 
 
-class SourceMedia(StrictModel):
-    """The camera's stream as the media server sees it."""
+class ServerStream(StrictModel):
+    """The source's stream as the media server sees it."""
 
     server_id: str
     path: str
@@ -102,7 +105,7 @@ class SourceMedia(StrictModel):
 
 
 class ControlBase(StrictModel):
-    # Name of the agent-side driver; "none" means the camera cannot be driven.
+    # Name of the agent-side driver; "none": not a camera, the source cannot be driven.
     driver: Annotated[str, Field(pattern=r"^[a-z0-9_]{1,32}$")] = "none"
     host: Annotated[str, Field(max_length=253)] | None = None
     port: Annotated[int, Field(ge=1, le=65535)] | None = None
@@ -119,17 +122,17 @@ class ControlOut(ControlBase):
     password_set: bool
 
 
-class CameraUpdate(StrictModel):
+class SourceUpdate(StrictModel):
     label: Annotated[str, Field(min_length=1, max_length=64)]
     media: Media
     control: ControlIn = Field(default_factory=ControlIn)
 
 
-class CameraCreate(CameraUpdate):
+class SourceCreate(SourceUpdate):
     id: Identifier
 
 
-class CameraOut(StrictModel):
+class SourceOut(StrictModel):
     id: str
     label: str
     media: MediaOut
@@ -137,7 +140,7 @@ class CameraOut(StrictModel):
     # What online stations actually receive (None: no station streams it now).
     received: ReceivedMedia | None = None
     # The stream as the media server sees it (None: no media server knows it).
-    source: SourceMedia | None = None
+    server_stream: ServerStream | None = None
     # Declared values that differ from what is received.
     warnings: list[str] = Field(default_factory=list)
 
@@ -176,7 +179,7 @@ class RightIn(StrictModel):
 
 
 class RightOut(RightIn):
-    camera_id: str
+    source_id: str
 
 
 # --- input profiles (ADR 0016; format of osmiracam_agent/control/mapping.py) ------
@@ -193,9 +196,9 @@ class ProfileMatch(StrictModel):
 
 
 class AxisMapping(StrictModel):
-    # select_camera (D-pad): negative side = previous camera, positive = next;
+    # select_source (D-pad): negative side = previous source, positive = next;
     # only "invert" applies then.
-    action: AxisAction | Literal["select_camera"]
+    action: AxisAction | Literal["select_source"]
     deadzone: Annotated[float, Field(ge=0, le=0.9)] = 0.1
     curve: Annotated[float, Field(ge=0.2, le=5)] = 1.0
     invert: StrictBool = False
@@ -216,8 +219,8 @@ class PresetButton(StrictModel):
     number: Annotated[int, Field(ge=1, le=100)]
 
 
-class SelectCameraButton(StrictModel):
-    action: Literal["select_camera"]
+class SelectSourceButton(StrictModel):
+    action: Literal["select_source"]
     target: Literal["previous", "next"] | Annotated[int, Field(ge=1)]
 
 
@@ -231,7 +234,7 @@ class AutofocusButton(StrictModel):
 
 
 ButtonMapping = Annotated[
-    SpeedButton | PresetButton | SelectCameraButton | StopButton | AutofocusButton,
+    SpeedButton | PresetButton | SelectSourceButton | StopButton | AutofocusButton,
     Field(discriminator="action"),
 ]
 
@@ -299,7 +302,7 @@ class StationControlOut(StationControlIn):
 
 
 class ConfigControl(StrictModel):
-    """How the station reaches the camera to drive it (right "control" only)."""
+    """How the station reaches the source to drive it (right "control" only)."""
 
     driver: str
     host: str | None
@@ -328,7 +331,7 @@ class RightLevels(StrictModel):
     control: bool
 
 
-class ConfigCamera(StrictModel):
+class ConfigSource(StrictModel):
     id: str
     label: str
     position: int
@@ -339,32 +342,32 @@ class ConfigCamera(StrictModel):
 
 
 class SelectionIn(StrictModel):
-    camera_id: Identifier
+    source_id: Identifier
 
 
 class OutputSelection(StrictModel):
     output: int
-    # None: the Core has not chosen a camera for this output.
-    camera_id: str | None
+    # None: the Core has not chosen a source for this output.
+    source_id: str | None
 
 
 Tally = Literal["off", "pvw", "pgm"]
 
 
 class TallyIn(StrictModel):
-    camera_id: Identifier
+    source_id: Identifier
     tally: Tally
 
 
 class UmdIn(StrictModel):
-    camera_id: Identifier
-    # Empty or null: back to the camera's label. One line, no control character
+    source_id: Identifier
+    # Empty or null: back to the source's label. One line, no control character
     # (ptzview.conf is line based).
     text: Annotated[str, Field(max_length=64, pattern=r"^[^\x00-\x1f\x7f]*$")] | None = None
 
 
-class CameraStateOut(StrictModel):
-    camera_id: str
+class SourceStateOut(StrictModel):
+    source_id: str
     label: str
     tally: Tally
     # Text forced on the UMD (None: the label), and the text actually shown.
@@ -373,7 +376,7 @@ class CameraStateOut(StrictModel):
 
 
 class MatrixSource(StrictModel):
-    camera_id: str
+    source_id: str
     label: str
 
 
@@ -382,7 +385,7 @@ class MatrixDestination(StrictModel):
     station_label: str
     output: int
     selected: str | None
-    # Cameras this output may show (station has the "view" right on them).
+    # Sources this output may show (station has the "view" right on them).
     allowed: list[str]
     # The station reported its status recently.
     online: bool = False
@@ -393,7 +396,7 @@ class MatrixDestination(StrictModel):
 
 
 class Matrix(StrictModel):
-    """Routing matrix: sources (cameras) x destinations (station outputs)."""
+    """Routing matrix: sources x destinations (station outputs)."""
 
     sources: list[MatrixSource]
     destinations: list[MatrixDestination]
@@ -420,8 +423,8 @@ class PlayerSrt(LenientModel):
     belated: int | None = None
 
 
-class PlayerCamera(LenientModel):
-    camera_id: str
+class PlayerSource(LenientModel):
+    source_id: str
     state: str | None = None
     fps: float | None = None
     mbps: float | None = None
@@ -439,15 +442,15 @@ class PlayerOutput(LenientModel):
     output: int
     connected: bool | None = None  # a screen was found when the player started
     screen: str | None = None  # "HDMI-A-1 1920x1080@50", None without a screen
-    selected_camera: str | None = None  # chosen by the Core, as the station knows it
-    shown_camera: str | None = None  # actually on this output
+    selected_source: str | None = None  # chosen by the Core, as the station knows it
+    shown_source: str | None = None  # actually on this output
 
 
 class PlayerStatus(LenientModel):
     running: bool = False
-    shown_camera: str | None = None  # output 1
-    cameras: list[PlayerCamera] = Field(default_factory=list)
-    # Empty: older agent (only shown_camera, for output 1).
+    shown_source: str | None = None  # output 1
+    sources: list[PlayerSource] = Field(default_factory=list)
+    # Empty: older agent (only shown_source, for output 1).
     outputs: list[PlayerOutput] = Field(default_factory=list)
 
 
@@ -502,8 +505,8 @@ class StationStatusIn(LenientModel):
     addresses: list[str] = Field(default_factory=list)
     # Version of the configuration the station applies.
     config_version: str | None = None
-    # Camera the Core chose for output 1, as the station knows it.
-    selected_camera: str | None = None
+    # Source the Core chose for output 1, as the station knows it.
+    selected_source: str | None = None
     player: PlayerStatus = Field(default_factory=PlayerStatus)
     # Model, architecture, RAM, OS, kernel...
     hardware: dict[str, Any] = Field(default_factory=dict)
@@ -556,7 +559,7 @@ class StationConfig(StrictModel):
     station: StationOut
     # "sha256:<hex>" fingerprint of the rest of the document.
     version: str
-    cameras: list[ConfigCamera]
+    sources: list[ConfigSource]
     input: ConfigInput
 
 
@@ -599,10 +602,10 @@ class MediaServerOut(StrictModel):
 class SrtLink(StrictModel):
     """Latest state of one SRT link, with rates over the last interval."""
 
-    link: Literal["camera", "station"]
+    link: Literal["source", "station"]
     server_id: str
     path: str
-    camera_id: str | None
+    source_id: str | None
     station_id: str | None
     remote_addr: str | None
     seen: str  # ISO 8601 UTC
@@ -633,8 +636,8 @@ class ExposedPath(StrictModel):
     width: int | None
     height: int | None
     readers: int
-    # Cameras of the Core already using this path.
-    cameras: list[str] = Field(default_factory=list)
+    # Sources of the Core already using this path.
+    sources: list[str] = Field(default_factory=list)
 
 
 class ExposedMedia(StrictModel):
@@ -646,20 +649,20 @@ class ExposedMedia(StrictModel):
     paths: list[ExposedPath]
 
 
-LinkKind = Literal["camera_server", "server_station", "camera_station"]
+LinkKind = Literal["source_server", "server_station", "source_station"]
 
 
 class LinkSummary(StrictModel):
     """One link (pair of ends) over a period, all its connections together.
 
-    camera_server: camera -> media server (MediaMTX, receiver side);
+    source_server: source -> media server (MediaMTX, receiver side);
     server_station: media server -> station (MediaMTX sender side, plus what
-    the station reports); camera_station: direct, station reports only.
+    the station reports); source_station: direct, station reports only.
     """
 
     id: str
     kind: LinkKind
-    camera_id: str | None
+    source_id: str | None
     server_id: str | None
     path: str | None
     station_id: str | None
@@ -678,7 +681,7 @@ class LinkSummary(StrictModel):
     rtt_max_ms: float | None
     mbps_avg: float | None
     # SRT seen by the station (receiver side, ADR 0013); None when the
-    # station does not report it (camera -> server links, older players).
+    # station does not report it (source -> server links, older players).
     station_packets: int | None
     station_lost: int | None
     station_retrans: int | None
@@ -686,7 +689,7 @@ class LinkSummary(StrictModel):
     station_loss_percent: float | None
     station_rtt_avg_ms: float | None
     station_latency_ms: int | None  # last negotiated SRT latency
-    # What the station reports (None for camera -> server links).
+    # What the station reports (None for source -> server links).
     fps_avg: float | None
     fps_min: float | None
     no_picture_s: float | None
@@ -728,8 +731,8 @@ class StationMetricsSeries(StrictModel):
     series: dict[str, list[float | None]]
     # interface -> rx_mbps, tx_mbps, rx_dropped, errors
     net: dict[str, dict[str, list[float | None]]]
-    # camera -> fps, decode_errors, srt_dropped, srt_loss_percent
-    cameras: dict[str, dict[str, list[float | None]]]
+    # source -> fps, decode_errors, srt_dropped, srt_loss_percent
+    sources: dict[str, dict[str, list[float | None]]]
     # Latest row (None if the station never sent figures) and its age.
     latest: dict[str, Any] | None
     # Over the period: cpu_max, temp_max, cma_free_min, mem_available_min,
