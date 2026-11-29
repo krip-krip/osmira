@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ station.id }} · metrics{% endblock %}
 {% block head %}
-  <link rel="stylesheet" href="/static/uPlot.min.css">
-  <script src="/static/uPlot.iife.min.js" defer></script>
-  <script src="/static/station_metrics.js" defer></script>
+  <link rel="stylesheet" href="{{ static_url("uPlot.min.css") }}">
+  <script src="{{ static_url("uPlot.iife.min.js") }}" defer></script>
+  <script src="{{ static_url("station_metrics.js") }}" defer></script>
 {% endblock %}
 {% block content %}
 <p class="crumbs"><a href="/stations">Stations</a> / <a href="/stations/{{ station.id }}">{{ station.id }}</a> /</p>

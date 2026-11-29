@@ -36,6 +36,14 @@ def test_static_files_are_served(client):
     assert client.get("/static/style.css").status_code == 200
 
 
+def test_static_links_carry_a_version(client):
+    """A changed style sheet is reloaded by the browser, not taken from its cache."""
+    page = client.get("/matrix").text
+
+    assert "/static/style.css?v=" in page and "/static/htmx.min.js?v=" in page
+    assert client.get("/static/style.css?v=x").status_code == 200
+
+
 def test_empty_matrix_explains_what_to_do(client):
     page = client.get("/matrix").text
 
