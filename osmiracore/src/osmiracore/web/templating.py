@@ -1,11 +1,29 @@
 """Jinja2 templates and static files of the web interface."""
 
+import hashlib
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
 TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
 STATIC_DIR = Path(__file__).parent / "static"
+
+_versions: dict[str, tuple[float, str]] = {}  # file name -> (mtime, short hash)
+
+
+def static_url(name: str) -> str:
+    """/static/<name>?v=<hash of its content>: a browser reloads the file as
+    soon as it changes instead of keeping an old copy in its cache."""
+    path = STATIC_DIR / name
+    mtime = path.stat().st_mtime
+    cached = _versions.get(name)
+    if cached is None or cached[0] != mtime:
+        cached = (mtime, hashlib.sha256(path.read_bytes()).hexdigest()[:10])
+        _versions[name] = cached
+    return f"/static/{name}?v={cached[1]}"
+
+
+TEMPLATES.env.globals["static_url"] = static_url
 
 
 def ago(seconds: float | None) -> str:

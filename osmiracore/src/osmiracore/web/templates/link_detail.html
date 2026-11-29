@@ -2,9 +2,9 @@
 {% block title %}Link{% endblock %}
 {% block head %}
   {# uPlot 1.6.31, served locally. #}
-  <link rel="stylesheet" href="/static/uPlot.min.css">
-  <script src="/static/uPlot.iife.min.js" defer></script>
-  <script src="/static/links.js" defer></script>
+  <link rel="stylesheet" href="{{ static_url("uPlot.min.css") }}">
+  <script src="{{ static_url("uPlot.iife.min.js") }}" defer></script>
+  <script src="{{ static_url("links.js") }}" defer></script>
 {% endblock %}
 {% block content %}
 {%- macro cam(id) -%}{{ names.source.get(id, id) if id else "unknown source" }}{%- endmacro -%}

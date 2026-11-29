@@ -78,6 +78,9 @@ class Agent:
         self._refresh_lock = asyncio.Lock()
         # Switch still waiting for ptzview, per output (the latest choice wins).
         self._select_tasks: dict[int, asyncio.Task[None]] = {}
+        # Set after a switch: the status goes at once, so that the Core's
+        # matrix sees the switch acknowledged (orange -> blue) without waiting.
+        self._report_now = asyncio.Event()
         self._core_reachable: bool | None = None
         self._events_connected: bool | None = None
         self.config: StationConfig | None = None
@@ -225,6 +228,7 @@ class Agent:
                 await asyncio.sleep(SELECT_RETRY_INTERVAL_S)
             else:
                 self.shown_slots[output] = slot
+                self._report_now.set()
                 log.info(
                     "output %d: showing input %d (%s)",
                     output,
@@ -533,8 +537,10 @@ class Agent:
         }
 
     async def report(self, stop: asyncio.Event) -> None:
-        """Send the status every status_interval_s: the Core's heartbeat."""
+        """Send the status every status_interval_s (the Core's heartbeat), and
+        right after each switch."""
         while not stop.is_set():
+            self._report_now.clear()
             try:
                 await self._core.post_status(await self.status())
             except CoreUnavailable as exc:
@@ -544,7 +550,7 @@ class Agent:
             else:
                 self._status_error = None
             await self.send_pending()  # gamepad switches made while the Core was away
-            await _wait(stop, self._settings.status_interval_s)
+            await _wait_either(stop, self._report_now, self._settings.status_interval_s)
 
     # --- main loop ----------------------------------------------------------------
 
@@ -568,7 +574,7 @@ class Agent:
         await stop.wait()
         log.info("stopping")
         if pilot is not None:
-            await pilot  # stops the sources it may drive, then closes
+            await pilot  # stops the cameras it may drive, then closes
         for task in [*tasks, *self._select_tasks.values()]:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -580,6 +586,16 @@ async def _wait(stop: asyncio.Event, seconds: float) -> None:
     """Sleep, but wake up at once when the agent stops."""
     with contextlib.suppress(TimeoutError):
         await asyncio.wait_for(stop.wait(), seconds)
+
+
+async def _wait_either(stop: asyncio.Event, wake: asyncio.Event, seconds: float) -> None:
+    """Sleep `seconds`, but wake up at once when the agent stops or `wake` is set."""
+    waiters = [asyncio.ensure_future(stop.wait()), asyncio.ensure_future(wake.wait())]
+    try:
+        await asyncio.wait(waiters, timeout=seconds, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for waiter in waiters:
+            waiter.cancel()
 
 
 def _write_atomic(path: Path, text: str) -> None:

@@ -2,6 +2,7 @@
 fake ptzview process."""
 
 import asyncio
+import dataclasses
 import json
 from urllib.parse import parse_qsl
 
@@ -573,6 +574,26 @@ async def test_run_reports_status_regularly(settings):
     await asyncio.wait_for(task, 2)
 
     assert core.statuses[-1]["config_version"] == "sha256:v1"
+
+
+async def test_status_goes_at_once_after_a_switch(settings):
+    """The Core's matrix shows a switch as acknowledged (orange -> blue) only
+    when the status arrives: it must not wait for the next heartbeat."""
+    settings = dataclasses.replace(settings, status_interval_s=30)
+    core = FakeCore(core_config(TWO_CAMS))
+    spawner = FakeSpawner()
+    agent = make_agent(settings, core, spawner)
+    await agent.refresh()
+    await until(lambda: len(spawner.processes) == 1)
+    stop = asyncio.Event()
+    task = asyncio.create_task(agent.report(stop))
+    await until(lambda: len(core.statuses) == 1)  # the first heartbeat
+
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam2"}))
+
+    await until(lambda: len(core.statuses) == 2)  # long before 30 s
+    stop.set()
+    await asyncio.wait_for(task, 2)
 
 
 async def test_unknown_station_is_logged_once(settings, caplog):

@@ -171,6 +171,22 @@ def output_states(
     return found
 
 
+def decoded_sources(
+    session: Session, timeout_s: float, now: float | None = None
+) -> dict[str, dict[str, str | None]]:
+    """Station id -> {source id: player state} for what each online station
+    decodes now (its ptzview inputs, player running)."""
+    now = time.time() if now is None else now
+    found: dict[str, dict[str, str | None]] = {}
+    for row in session.scalars(select(StationStatus)):
+        if now - row.received_at > timeout_s:
+            continue
+        player = StationStatusIn.model_validate(row.payload).player
+        if player.running:
+            found[row.station_id] = {s.source_id: s.state for s in player.sources}
+    return found
+
+
 def received_media(
     session: Session, timeout_s: float, now: float | None = None
 ) -> dict[str, ReceivedMedia]:

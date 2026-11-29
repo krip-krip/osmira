@@ -380,6 +380,14 @@ class MatrixSource(StrictModel):
     label: str
 
 
+# State of one matrix cell (source x station output), most important first:
+# shown: on the output now (reported by the station); pending: chosen by the
+# Core, not shown yet; ready: decoded with signal (immediate switch);
+# no_signal: decoded, no signal now; idle: may be shown, not decoded now;
+# forbidden: no "view" right.
+CellState = Literal["shown", "pending", "ready", "no_signal", "idle", "forbidden"]
+
+
 class MatrixDestination(StrictModel):
     station_id: str
     station_label: str
@@ -393,6 +401,8 @@ class MatrixDestination(StrictModel):
     connected: bool | None = None
     screen: str | None = None
     shown: str | None = None
+    # source id -> state of the cell (every source of the matrix).
+    cells: dict[str, CellState] = Field(default_factory=dict)
 
 
 class Matrix(StrictModel):

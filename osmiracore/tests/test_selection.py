@@ -106,6 +106,9 @@ def test_removing_an_output_clears_its_selection(setup):
 NOTHING_REPORTED = {"connected": None, "screen": None, "shown": None}
 
 
+IDLE_123 = {"cam1": "idle", "cam2": "idle", "cam3": "idle"}
+
+
 def test_matrix(setup):
     setup.post("/api/stations", json={"id": "other", "label": "Cadreur 2"})
     select(setup, 2, "cam3")
@@ -122,6 +125,7 @@ def test_matrix(setup):
             "allowed": ["cam1", "cam2", "cam3"],
             "online": False,
             **NOTHING_REPORTED,
+            "cells": {**IDLE_123, "cam4": "forbidden", "cam5": "forbidden"},
         },
         {
             "station_id": "panelTest",
@@ -131,6 +135,8 @@ def test_matrix(setup):
             "allowed": ["cam1", "cam2", "cam3"],
             "online": False,
             **NOTHING_REPORTED,
+            # Asked, never acknowledged (station offline): stays pending.
+            "cells": {**IDLE_123, "cam3": "pending", "cam4": "forbidden", "cam5": "forbidden"},
         },
         {
             "station_id": "other",
@@ -140,5 +146,86 @@ def test_matrix(setup):
             "allowed": [],
             "online": False,
             **NOTHING_REPORTED,
+            "cells": {f"cam{n}": "forbidden" for n in range(1, 6)},
         },
     ]
+
+
+# --- colours of the matrix (cell states) --------------------------------------------
+
+
+def report(client, shown: str | None, decoded: dict[str, str], output: int = 1):
+    """Status of panelTest: `shown` on `output`, `decoded` = {source: player state}."""
+    body = {
+        "agent_version": "0.1.0",
+        "player": {
+            "running": True,
+            "sources": [{"source_id": s, "state": state} for s, state in decoded.items()],
+            "outputs": [{"output": output, "connected": True, "shown_source": shown}],
+        },
+    }
+    assert client.post("/api/stations/panelTest/status", json=body).status_code == 204
+
+
+def cells(client, output: int = 1) -> dict[str, str]:
+    for dest in client.get("/api/matrix").json()["destinations"]:
+        if dest["station_id"] == "panelTest" and dest["output"] == output:
+            return dest["cells"]
+    raise AssertionError("no such destination")
+
+
+def test_cells_follow_what_the_station_reports(setup):
+    # cam1 shown, cam2 decoded with pictures, cam3 decoded without signal.
+    report(setup, "cam1", {"cam1": "streaming", "cam2": "streaming", "cam3": "waiting"})
+
+    assert cells(setup) == {
+        "cam1": "shown",
+        "cam2": "ready",
+        "cam3": "no_signal",
+        "cam4": "forbidden",  # decode right only: cannot be shown
+        "cam5": "forbidden",
+    }
+
+
+def test_asked_source_is_pending_until_the_station_shows_it(setup):
+    report(setup, "cam1", {"cam1": "streaming", "cam2": "streaming"})
+    select(setup, 1, "cam2")
+
+    assert cells(setup)["cam2"] == "pending"
+    assert cells(setup)["cam1"] == "shown"  # still on the screen
+
+    report(setup, "cam2", {"cam1": "streaming", "cam2": "streaming"})
+
+    assert cells(setup)["cam2"] == "shown"
+    assert cells(setup)["cam1"] == "ready"
+
+
+def test_allowed_source_not_decoded_is_idle(setup):
+    report(setup, "cam1", {"cam1": "streaming"})  # cam2, cam3 beyond the inputs
+
+    assert cells(setup)["cam2"] == "idle" and cells(setup)["cam3"] == "idle"
+
+
+STREAM = {"a": "streaming"}
+
+
+@pytest.mark.parametrize(
+    ("allowed", "selected", "shown", "decoded", "expected"),
+    [
+        (True, "a", "a", {}, "shown"),
+        (False, None, "a", {}, "shown"),  # what is on screen always shows
+        (True, "a", "b", STREAM, "pending"),
+        (True, "a", None, {}, "pending"),  # station offline: stays pending
+        (True, None, None, STREAM, "ready"),
+        (True, None, None, {"a": "connecting"}, "no_signal"),
+        (True, None, None, {"a": None}, "no_signal"),
+        (True, None, None, {}, "idle"),
+        (False, None, None, STREAM, "forbidden"),
+    ],
+)
+def test_cell_state_priority(allowed, selected, shown, decoded, expected):
+    from osmiracore.services.selection import cell_state
+
+    state = cell_state("a", allowed=allowed, selected=selected, shown=shown, decoded=decoded)
+
+    assert state == expected

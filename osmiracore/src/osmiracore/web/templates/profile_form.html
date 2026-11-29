@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ "New profile" if is_new else values.id }}{% endblock %}
-{% block head %}<script src="/static/profile_editor.js" defer></script>{% endblock %}
+{% block head %}<script src="{{ static_url("profile_editor.js") }}" defer></script>{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="/profiles">Profiles</a> /</p>
 <h1>{{ "New " ~ model.label ~ " profile" if is_new else "Profile " ~ values.id }}</h1>

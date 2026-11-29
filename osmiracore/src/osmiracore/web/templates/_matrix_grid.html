@@ -1,6 +1,15 @@
-{#- Reloaded every 2 s so that switches made elsewhere (API, gamepad) show up.
+{%- set STATE_TEXT = {
+  "shown": "routed",
+  "pending": "asked, not routed yet",
+  "ready": "decoded, immediate switch",
+  "no_signal": "decoded, no signal",
+  "idle": "allowed, not decoded",
+  "forbidden": "no view right",
+} -%}
+{#- Reloaded every second: switches made elsewhere (API, gamepad) and the
+    stations' acknowledgements show up quickly.
     Sources are rows, destinations (station outputs) are columns. -#}
-<div id="grid" hx-get="/matrix/grid" hx-trigger="every 2s" hx-swap="outerHTML">
+<div id="grid" hx-get="/matrix/grid" hx-trigger="every 1s" hx-swap="outerHTML">
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   {% if not matrix.sources or not matrix.destinations %}
     <p class="empty">
@@ -38,18 +47,16 @@
             {{ source.label }} <span class="source-id">{{ source.source_id }}</span>
           </th>
           {% for dest in matrix.destinations %}
-            {% set selected = dest.selected == source.source_id %}
+            {% set state = dest.cells.get(source.source_id, "forbidden") %}
+            {% set what = source.label ~ " → " ~ dest.station_id ~ " out " ~ dest.output ~ ": " ~ STATE_TEXT[state] %}
             <td>
-              {% if source.source_id in dest.allowed %}
-                <button class="cell{% if selected %} selected{% endif %}"
+              {% if state != "forbidden" %}
+                <button class="cell {{ state }}" title="{{ what }}" aria-label="{{ what }}"
                         hx-post="/matrix/select" hx-target="#grid" hx-swap="outerHTML"
                         hx-vals='{"station_id": "{{ dest.station_id }}", "output": "{{ dest.output }}", "source_id": "{{ source.source_id }}"}'
-                        aria-pressed="{{ 'true' if selected else 'false' }}"
-                        title="{{ source.label }} → {{ dest.station_id }} out {{ dest.output }}">
-                  {{ source.label }}
-                </button>
+                        aria-pressed="{{ 'true' if state == 'shown' else 'false' }}"></button>
               {% else %}
-                <span class="cell disabled" title="no view right">–</span>
+                <span class="cell forbidden" title="{{ what }}" aria-label="{{ what }}"></span>
               {% endif %}
             </td>
           {% endfor %}
@@ -58,5 +65,10 @@
       </tbody>
     </table>
   </div>
+  <ul class="legend" aria-label="legend">
+    {% for state in ("shown", "pending", "ready", "no_signal", "idle", "forbidden") %}
+      <li><span class="cell {{ state }}"></span>{{ STATE_TEXT[state] }}</li>
+    {% endfor %}
+  </ul>
   {% endif %}
 </div>
