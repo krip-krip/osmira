@@ -122,10 +122,13 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
   ~100 ms de pilotage + ~200 ms de rampe de la caméra, puis **~400 ms de
   chemin vidéo**, dont ~350 ms dans la caméra (même son MJPEG : ~200 ms).
   Piste : réglages de streaming de l'UE150 (`mesures/2026-11-29-ptz-to-picture-latency.md`).
+  Réglages essayés (débit 16–24 Mb/s, 25 i/s, SRT H.264) : aucun gain, le
+  réglage d'origine SRT H.265 1080p50 reste le meilleur (~350 ms)
+  (`mesures/2026-11-29-ue150-streaming-settings.md`).
 - Stabilité de la CMA sur une endurance de 30 min et plus. Essai du 27/11 :
   CMA libre 21–28 Mo (basse), coupure simultanée des 4 flux quand un seul cale
   (défaut libsrt 1.5.4, contourné : ADR 0012) ; voir `mesures/2026-11-27-endurance-30min.md`.
 - Comportement de chaque marque de caméra si elle ne reçoit plus de commandes.
-- Panasonic AW-UE150 : type d'authentification quand « User auth » est activé
-  (Digest ou Basic) ; « User auth » est désactivé sur la caméra de test.
+- Panasonic AW-UE150 : Digest vérifié sur le niveau Admin (2026-11-29) ; à
+  confirmer pour le pilotage quand « User auth » est activé.
 - Nom définitif du moteur vidéo (`ptzview` aujourd'hui).
