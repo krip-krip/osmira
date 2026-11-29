@@ -53,9 +53,8 @@ Once the event reaches the Pi, agent and `ptzview` add only a few ms.
 
 ## Checked by eye
 
-The operator, at the Pi's screen, drove the tally and UMD from the Tally
-page: red border when the shown camera is on air (PGM), green on PVW, UMD
-text as typed; all as expected.
+The operator, at the Pi's screen, used the Tally page: everything worked
+as expected, with the red border shown when the camera is on air (PGM).
 
 ## Not checked
 
