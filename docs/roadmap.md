@@ -106,9 +106,10 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - [ ] Déploiement : Docker pour le Core, services systemd sur les Pi, CD.
 
 ## Questions ouvertes
-- Origine des pertes SRT toutes les 12 s (VPN, relais `.252`, PC, MediaMTX ?).
-  Premier relevé (2026-11-27) : 0 % caméras → MediaMTX, 7–8,5 % MediaMTX → Pi
-  (via `.252`), rattrapées par les retransmissions (voir `mesures/`).
+- Origine des pertes SRT MediaMTX → Pi : trouvée le 2026-11-28, c'était le
+  tunnel NetBird fait par le Pi (7–8,5 %) ; ~0,3 % avec le VPN sur le routeur
+  du site (`mesures/2026-11-28-vpn-routeur.md`). Reste à confirmer en
+  endurance, et à savoir pourquoi le tunnel du Pi perdait autant.
 - Latence SRT définitive : 20 ou 40 ms ? À 20 ms, beaucoup de retransmissions
   MediaMTX → Pi arrivent après l'heure de lecture (`belated` : 20 000–32 000
   par entrée en 18 min environ) et quelques dizaines de paquets sont jetés

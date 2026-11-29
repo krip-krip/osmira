@@ -42,10 +42,15 @@ Vérifications utiles :
   liaisons caméra → MediaMTX.
 
 ## Réseau
-- Pi sur site distant, WAN 1 Gb/s, VPN WireGuard géré par NetBird (`wt0`).
-- RTT mesuré dans le tunnel : 4,2–4,9 ms.
-- Vérifier : `netbird status -d` en P2P (pas Relayed) ; MTU de `wt0` compatible
-  avec les paquets SRT (~1360 octets).
+- Pi sur site distant, WAN 1 Gb/s. Le VPN WireGuard (NetBird) est fait par le
+  **routeur du site** depuis le 2026-11-28 : le Pi joint MediaMTX et les
+  caméras par `eth0` (passerelle 10.7.1.1), sans NetBird. Avec NetBird sur le
+  Pi (`wt0`), les pertes MediaMTX → Pi étaient de ~8 % ; ~0,3 % avec le
+  tunnel sur le routeur (`mesures/2026-11-28-vpn-routeur.md`).
+- RTT Pi → MediaMTX : ~4 ms (ping 3,8 ms en moyenne). Dans l'ancien tunnel du
+  Pi : 4,2–4,9 ms.
+- Si un poste doit porter son propre tunnel : `netbird status -d` en P2P (pas
+  Relayed) ; MTU de `wt0` compatible avec les paquets SRT (~1360 octets).
 
 ## Raspberry Pi (poste OsmiraCam de test)
 - Pi 4 Model B Rev 1.5, 1 Go, Raspberry Pi OS Trixie sans bureau.
