@@ -6,16 +6,30 @@ Osmira est un système de production vidéo à distance, construit par modules.
 Premier module : **OsmiraCam** — un Raspberry Pi par cadreur, qui affiche une
 caméra PTZ choisie parmi plusieurs (latence minimale, bascule instantanée) et
 pilote cette caméra avec une manette. **OsmiraCore** est le serveur central qui
-configure les postes OsmiraCam et leur envoie tally et UMD.
+configure les instances OsmiraCam et leur envoie tally et UMD.
 
 Vision et contraintes : @docs/vision.md
 Architecture : @docs/architecture.md
 
+## Vocabulaire
+
+Glossaire (à respecter partout : code, docs, interface, commits) :
+@docs/glossary.md
+
+- **Un node héberge, une instance fait, l'agent relie** (ADR 0019).
+- Ne jamais utiliser « station » ni « poste » pour un node (une machine).
+  « Poste cadreur » n'est qu'un libellé d'interface pour une instance OsmiraCam.
+- Le Core n'est pas un module.
+- Refonte en cours (ADR 0019, une PR par étape) : le code garde ses anciens
+  noms (`station`, `ptzview`, `osmiracam_agent`, `MediaServer`) jusqu'à
+  l'étape qui les change (tableau « Legacy names » du glossaire). Ne pas les
+  renommer à la volée.
+
 ## Langue et façon de travailler
 
 - Réponds en français. **Tout le code en anglais** : identifiants, routes
-  d'API, champs JSON, commentaires, messages de commit (un poste OsmiraCam =
-  `station`). **Depuis le 2026-11-29, tout nouveau document du dépôt
+  d'API, champs JSON, commentaires, messages de commit (termes du glossaire
+  ci-dessus). **Depuis le 2026-11-29, tout nouveau document du dépôt
   (`docs/`, README, ADR, mesures) et tout nom de fichier sont aussi en
   anglais.** Les documents existants en français restent tels quels tant
   qu'on ne les retraduit pas. Les échanges avec l'utilisateur restent en

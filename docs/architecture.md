@@ -1,5 +1,10 @@
 # Architecture
 
+> Architecture cible en cours de mise en place : nodes, agent générique,
+> modules et instances ([ADR 0019](decisions/0019-nodes-agents-modules-instances.md),
+> [glossaire](glossary.md)). Ce document décrit l'état actuel ; il sera
+> réécrit en anglais à l'étape 4 de la refonte.
+
 ## Trois chemins séparés
 
 | Chemin | Trajet | Exigence | Si OsmiraCore tombe |

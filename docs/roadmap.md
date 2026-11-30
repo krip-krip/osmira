@@ -115,6 +115,20 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - [ ] Essai du pilote déclaratif Panasonic sur l'UE150 (`osmiracam-ptz
   --definition`, puis par l'agent).
 
+## Refonte nodes / agent / modules / instances (ADR 0019)
+Une PR par étape, système fonctionnel et CI verte après chacune.
+- [x] 1. Vocabulaire (`glossary.md`) et ADR 0019, sans code.
+- [ ] 2. Réorganisation du dépôt (`core/`, `agent/`, `modules/osmiracam/`…),
+  déplacements seuls, CI comprise.
+- [ ] 3. Agent générique (`osmira_agent`, `ModuleAdapter`, supervision par
+  instance) + adapter OsmiraCam ; `ptzview` renommé `osmiracam-player` ;
+  Core inchangé.
+- [ ] 4. Core en nodes + instances (base recréée), pages Nodes et Instances,
+  agent sur `/api/nodes/...` ; architecture, modèle et API réécrits en anglais.
+- [ ] 5. Module MediaMTX : adapter côté Core et côté agent (ADR 0010 complété
+  ou remplacé).
+- [ ] 6. Essai sur le banc (`bench-checklist.md`, résultats dans `mesures/`).
+
 ## Ensuite
 - [ ] Pilotes Sony FR7, Canon (déclaratifs si leur API HTTP le permet ;
   moteur VISCA over IP à décider).
