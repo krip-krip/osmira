@@ -55,8 +55,9 @@ Rules on the real cameras: **never store or delete a preset** (no
       the menu once the agent has reported; the "no catalog" warning is gone.
 
 ## 2. Matrix colours (#57)
-- [ ] Click a cell: **orange**, then **blue** in about 1 s (the status is
-      sent right after the switch).
+- [ ] Click a cell: **orange**, then **blue** in less than 0.5 s (the status
+      is sent right after the switch, about 0.2 s; the grid is reloaded every
+      300 ms while a cell is orange).
 - [ ] Gamepad switch: the blue cell follows the gamepad.
 - [ ] **Green** for every source the instance decodes with pictures;
       **pale green** for an input without signal (unplug one camera or test

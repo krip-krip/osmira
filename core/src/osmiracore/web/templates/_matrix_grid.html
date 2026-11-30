@@ -7,9 +7,21 @@
   "forbidden": "no view right",
 } -%}
 {#- Reloaded every second: switches made elsewhere (API, gamepad) and the
-    instances' acknowledgements show up quickly.
+    instances' acknowledgements show up quickly. While a switch waits for
+    the acknowledgement of an online instance (orange cell), every 300 ms:
+    the instance answers in about 0.2 s, the page should not add a second to
+    it. An offline instance cannot answer: 1 s.
+    A cell reacts on press (pointerdown), not on click: a click is lost when
+    the grid is replaced between press and release. Keyboard: click with
+    detail 0. htmx reads a filter name `x` as `event.x ? event.x :
+    window.x`: a value 0 is lost, hence `buttons==1` and `!detail`. While a click is sent, the polls wait (hx-sync on #grid), so an
+    older grid cannot come back over the answer.
     Sources are rows, destinations (instance outputs) are columns. -#}
-<div id="grid" hx-get="/matrix/grid" hx-trigger="every 1s" hx-swap="outerHTML">
+{%- set ns = namespace(pending=false) -%}
+{%- for dest in matrix.destinations if dest.online and "pending" in dest.cells.values() -%}
+  {%- set ns.pending = true -%}
+{%- endfor -%}
+<div id="grid" hx-get="/matrix/grid" hx-trigger="every {{ '300ms' if ns.pending else '1s' }}" hx-swap="outerHTML">
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   {% if not matrix.sources or not matrix.destinations %}
     <p class="empty">
@@ -53,6 +65,7 @@
               {% if state != "forbidden" %}
                 <button class="cell {{ state }}" title="{{ what }}" aria-label="{{ what }}"
                         hx-post="/matrix/select" hx-target="#grid" hx-swap="outerHTML"
+                        hx-trigger="pointerdown[buttons==1], click[!detail]" hx-sync="#grid:replace"
                         hx-vals='{"instance_id": "{{ dest.instance_id }}", "output": "{{ dest.output }}", "source_id": "{{ source.source_id }}"}'
                         aria-pressed="{{ 'true' if state == 'shown' else 'false' }}"></button>
               {% else %}

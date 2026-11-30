@@ -1,5 +1,5 @@
 import pytest
-from conftest import add_node_instance
+from conftest import add_node_instance, node_status
 
 INSTANCE = {"id": "panelTest", "label": "Cadreur 1", "max_decoders": 4, "outputs": 2}
 
@@ -96,12 +96,41 @@ def test_click_sends_the_event_to_the_instance(setup):
 
 
 def test_grid_fragment_is_polled(setup):
-    select(setup, "cam1")
-
     grid = setup.get("/matrix/grid").text
 
     assert 'hx-trigger="every 1s"' in grid
+    assert '<button class="cell pending"' not in grid
+
+
+def test_grid_is_polled_faster_while_an_online_instance_acknowledges(setup):
+    """Orange cell of an online instance: reloaded every 300 ms, so the
+    acknowledgement (about 0.2 s) shows without waiting for the next second."""
+    status = node_status("panelTest", {"agent_version": "0.1.0"})
+    assert setup.post("/api/nodes/panelTest/status", json=status).status_code == 204
+    response = select(setup, "cam1")
+    grid = setup.get("/matrix/grid").text
+
+    for fragment in (response.text, grid):
+        assert 'hx-trigger="every 300ms"' in fragment
+        assert fragment.count('<button class="cell pending"') == 1
+
+
+def test_offline_instance_does_not_speed_the_polling_up(setup):
+    """Nobody can acknowledge: the orange cell stays, the grid stays at 1 s."""
+    grid = select(setup, "cam1").text
+
     assert grid.count('<button class="cell pending"') == 1
+    assert 'hx-trigger="every 1s"' in grid
+
+
+def test_cells_react_on_press_and_hold_the_polls(setup):
+    """A click is lost when the grid is replaced between press and release:
+    cells react on press (keyboard: click with detail 0), and a poll cannot
+    bring an older grid back over the answer of a click."""
+    grid = setup.get("/matrix/grid").text
+
+    assert grid.count('hx-trigger="pointerdown[buttons==1], click[!detail]"') == 4
+    assert grid.count('hx-sync="#grid:replace"') == 4
 
 
 def test_sources_are_rows_and_instance_outputs_are_columns(setup):
