@@ -38,6 +38,7 @@ Règles :
 | [0016](0016-manette-dualshock4.md) | Manette DualShock 4 : mappage, retour et bascule | Accepté |
 | [0017](0017-sources.md) | Sources instead of cameras (stream type, via, controllable source) | Accepted |
 | [0018](0018-declarative-drivers.md) | Declarative camera drivers stored in the Core (HTTP engine) | Accepted |
+| [0019](0019-nodes-agents-modules-instances.md) | Nodes, agent, modules, instances (one generic agent per node, module adapters) | Accepted |
 
 ## Modèle
 
