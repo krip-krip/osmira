@@ -90,8 +90,16 @@ if the Core falls, nothing stops — the agent keeps each instance's last config
 - The generic agent must run on **Windows** (paths, signals and clean stop,
   process supervision, Windows service later). Linux-only parts (evdev, udev,
   Pi system info, KMS) stay in modules or behind a platform check.
-- Open points, settled in plan mode at steps 3–4: format and uniqueness of
-  `instance_id`; whether outputs belong to the node (physical HDMI) or the
-  instance, and how two instances are kept from claiming the same HDMI port;
-  access token per node and its storage in the Core; config version per
-  instance only or per node too; a `windows-latest` CI job for the agent.
+- Open points, settled in plan mode at steps 3–4 (2026-11-30):
+  - `instance_id` is chosen by the user, same format as the other ids, and
+    **unique in the whole system** (one id names an instance everywhere; an
+    instance may move to another node and keep it);
+  - video outputs: the **node declares its capacity** (physical HDMI
+    outputs), **each instance the number it uses**; the Core refuses when
+    the sum exceeds the node's, as for decoders (shared by the node's
+    instances). The connector of each output stays a local setting;
+  - access token: **later**, one per node, stored hashed in the Core, sent by
+    the agent in a header (authentication is out of scope today);
+  - configuration version **per instance and per node**: the agent reapplies
+    only the instances whose version changed; `config_changed` lists them;
+  - CI: the generic agent is tested on Linux and **Windows** (`agent-windows`).

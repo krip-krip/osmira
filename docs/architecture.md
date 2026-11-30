@@ -1,130 +1,134 @@
 # Architecture
 
-> Architecture cible en cours de mise en place : nodes, agent générique,
-> modules et instances ([ADR 0019](decisions/0019-nodes-agents-modules-instances.md),
-> [glossaire](glossary.md)). Ce document décrit l'état actuel ; il sera
-> réécrit en anglais à l'étape 4 de la refonte.
+Vocabulary: [glossary](glossary.md) — **a node hosts, an instance does, the
+agent links**. Decision: [ADR 0019](decisions/0019-nodes-agents-modules-instances.md).
 
-## Trois chemins séparés
+## Three separate paths
 
-| Chemin | Trajet | Exigence | Si OsmiraCore tombe |
+| Path | Route | Requirement | If OsmiraCore falls |
 |---|---|---|---|
-| **Vidéo** | caméras → MediaMTX → Pi (SRT) | latence minimale | continue |
-| **PTZ** | manette (DualShock 4…) → Pi → caméra, en direct | latence minimale | continue |
-| **Contrôle** | OsmiraCore ↔ Pi (REST + SSE) | fiabilité, pas de temps réel | le Pi garde sa dernière config ; tally/UMD figés |
+| **Video** | senders (cameras…) → (MediaMTX) → node (SRT) | lowest latency | goes on |
+| **PTZ** | gamepad (DualShock 4…) → node → camera, directly | lowest latency | goes on |
+| **Control** | OsmiraCore ↔ agent of each node (REST + SSE) | reliability, not real time | the node keeps its last configuration; tally/UMD frozen |
 
 ```
-                 ┌──────────────── OsmiraCore (Linux, VPS ou autre) ───────────────┐
-                 │ Modèle : caméras, sites, postes, droits, profils d'entrée       │
-                 │ Interface web · API REST · flux d'événements SSE                │
-                 └──────────────┬───────────────────────────────▲──────────────────┘
-          config, tally, UMD    │ SSE (poussé)                  │ REST (état, signal de vie)
-                                ▼                               │
-   ┌──────────────────────── Poste OsmiraCam (Raspberry Pi) ────┴───────┐
-   │  agent (Python)                                                    │
-   │   ├─ connecteur OsmiraCore (config enregistrée en local)           │
-   │   ├─ entrées : manette (evdev) → événements génériques             │
-   │   ├─ mappage : événements → actions (profil venant du Core)        │
-   │   ├─ pilotes caméras : Panasonic, Sony, Canon…  ──────────────► caméras PTZ
-   │   └─ pilote osmiracam-player en HTTP local                         │
-   │  osmiracam-player (C) : N décodages HEVC permanents → HDMI, calques│
-   └────────────────────▲───────────────────────────────────────────────┘
+                    ┌──────────────── OsmiraCore (Linux, VPS or else) ───────────────┐
+                    │ nodes · instances · sources · rights · matrix · tally · drivers │
+                    │ web interface · REST API · SSE event stream (one per node)      │
+                    └──────────────┬──────────────────────────────▲──────────────────┘
+        config, select, tally, UMD │ SSE (pushed)                 │ REST (status, heartbeat)
+                                   ▼                              │  the agent always connects
+   ┌────────────────────────── Node "panelTest" (Raspberry Pi 4) ─┴──────────────────┐
+   │ osmira-agent (Python, generic): Core client, saved config, node metrics,        │
+   │   supervises each instance through the adapter of its module                    │
+   │   └─ adapter osmiracam ─► instance "cam-op1" (module OsmiraCam)                 │
+   │        ├─ camera control: inputs → mapping → controller → drivers ─────────────►│ PTZ cameras
+   │        └─ osmiracam-player (C, local HTTP): N permanent HEVC decodes → HDMI     │
+   └────────────────────▲────────────────────────────────────────────────────────────┘
                         │ SRT/H.265
-                   MediaMTX ◄──── caméras (SRT listener)
+                   MediaMTX ◄──── cameras (SRT)
 ```
 
-## Composants
+Three independent contracts:
 
-### osmiracam-player — moteur vidéo d'OsmiraCam (C, ex-`osmiracam-player`)
-- Reçoit 4 flux SRT (MPEG-TS/HEVC) depuis MediaMTX et les décode en permanence
-  (FFmpeg `+rpt`, hwaccel `drm`, décodeur `rpi-hevc-dec`, images DRM PRIME en
-  zéro copie).
-- Affichage DRM/KMS atomique : la caméra choisie sur le plan primaire (format
-  NV12 SAND), calques tally/UMD/NO SIGNAL sur un plan ARGB au-dessus, redessinés
-  seulement quand l'état change.
-- Bascule = changement de tampon au prochain rafraîchissement : 18 à 60 ms mesurés.
-- Reconnexion automatique de chaque entrée (environ toutes les 2 s) ; dernière
-  image figée + « NO SIGNAL » en cas de perte.
-- API HTTP locale : `/status`, `/select/N`, `/tally/N/off|pvw|pgm`, `/label/N`,
-  `/input/N` (nouvelle URL d'une entrée à chaud ; vide = désactivée).
-- Nombre d'entrées réglable (`cameras`, 1 à 16, 4 par défaut ; `slots` de l'agent).
-- Plusieurs sorties vidéo (`outputs`, 1 à 4) : un thread d'affichage par écran,
-  chaque sortie montre sa caméra (`/output/M/select/N`).
+```
+Core  ── generic REST + SSE (nodes, instances, events) ──► Agent
+Agent ── Python interface ModuleAdapter ──────────────────► Adapter
+Adapter ── the module's language (local HTTP, file, API) ─► Module
+```
 
-### agent OsmiraCam (Python)
-- **Connecteur Core** : récupère la configuration complète (versionnée), l'enregistre
-  en local, écoute le flux SSE, envoie son état (signal de vie).
-- **Pilotage** (détail : `pilotage.md`, ADR 0015), quatre couches :
-  - **entrées** : un module par famille de périphériques (`evdev` : manettes,
-    d'abord la DualShock 4 en USB ; plus tard MIDI, pupitre ; ADR 0016) →
-    événements génériques (axe, bouton, périphérique perdu) ;
-  - **mappage** : profil d'entrée défini dans OsmiraCore (zone morte, courbe,
-    inversion, affectation des boutons) → actions génériques (vitesse
-    pan/tilt/zoom, focus, presets, choix de caméra…) ;
-  - **contrôleur** : caméra pilotée, fusion des entrées, sécurité « homme
-    mort » (stop si le périphérique disparaît, si la caméra pilotée change, si
-    l'agent s'arrête ou redémarre) ;
-  - **pilotes caméras** : interface commune, une implémentation par marque,
-    choisie par `control.driver`. Une base commune gère l'intervalle minimal
-    entre commandes (seule la dernière valeur part), le stop prioritaire et la
-    reconnexion.
-  - L'agent annonce son **catalogue** (pilotes, types d'entrée) dans son signal
-    de vie ; le Core s'en sert pour le menu des pilotes.
-- Pilote `osmiracam-player` (bascule, tally, UMD). Tally et UMD reçus par SSE, poussés
-  sur l'entrée de la caméra et écrits dans `osmiracam-player.conf` ; vérifiés à chaque
-  signal de vie (5 s) contre le `/status` de `osmiracam-player`. Gardés en mémoire
-  seulement : après un redémarrage de l'agent sans Core, tally éteint et nom
-  des caméras ; pendant une coupure du Core, le dernier tally reste.
+## Components
 
-### OsmiraCore (Python, FastAPI)
-- Modèle de données (première version, à détailler dans `docs/api.md`) :
-  - **Site** : lieu physique, avec ses points d'accès (MediaMTX, réseau caméras).
-  - **Source** (ADR 0017) : flux reçu dans le système (SRT pour l'instant),
-    en direct depuis l'émetteur ou via un serveur média ; Id et Label (texte de
-    l'UMD par défaut), site, bloc **média** (type, via, URL SRT, latence, codec,
-    résolution, cadence). Une source peut être une **caméra** : bloc
-    **contrôle** en plus (pilote, adresse, port, identifiants, options).
-  - **Poste** : un Pi OsmiraCam, identifiant fixe, site, capacités (nombre de
-    décodages possibles).
-  - **Profil d'entrée** : bibliothèque de mappages de manette ; chaque poste
-    en choisit un, et la sortie vidéo que suit sa manette (ADR 0016).
-  - **Catalogue** : pilotes et types d'entrée annoncés par chaque poste.
-  - **Droits** : par poste et par source : voir, décoder, piloter.
-  - **État** : tally et UMD par source.
-- Calcule pour chaque poste sa configuration (adresses média et contrôle selon
-  le site du poste ; respect de la capacité de décodage).
-- Matrice (ADR 0009) : choisit la source affichée sur chaque sortie vidéo de
-  chaque poste ; envoyée par SSE, exécutée par le poste. La manette pourra
-  aussi commuter (la dernière commande gagne).
-- Distingue dès le modèle « source affichée » et « caméra pilotée » (identiques
-  au départ).
-- Prise de main / arbitrage entre opérateurs : géré par le Core ; en cas de
-  coupure, les derniers droits connus s'appliquent.
-- Supervision : état remonté par chaque poste toutes les 5 s ; statistiques
-  SRT des deux liaisons (caméra → MediaMTX, MediaMTX → poste) lues dans l'API
-  MediaMTX en lecture seule et gardées 7 jours (ADR 0010).
-- SQLite au départ ; déployé en Docker.
+### OsmiraCore (Python, FastAPI) — `core/`
+- Model ([data-model.md](data-model.md)): **sources** (ADR 0017: a stream
+  received, media block; a camera has a control block too), **nodes**
+  (machines: decoders, HDMI outputs), **instances** (a module on a node:
+  outputs, enabled), **rights** per instance and source (decode, view,
+  control), **gamepad profiles** and the profile/followed output of each
+  instance (ADR 0016), **declarative drivers** (ADR 0018), **catalogs**
+  reported by the nodes, **tally and UMD** per source, **media servers**.
+- Computes the configuration of each node: its enabled instances, each with
+  its configuration and version; checks the capacities of each node (its
+  instances' decoders and outputs together).
+- Matrix (ADR 0009): chooses the source shown on each output of each
+  instance; sent over SSE, executed by the instance. The gamepad can switch
+  too (the last command wins).
+- Supervision: status of each node every 5 s (with what each instance
+  reports), node metrics, SRT statistics of both links (source → MediaMTX,
+  MediaMTX → instance) read in the MediaMTX API and kept 7 days (ADR 0010).
+- SQLite; Docker deployment later.
 
-## Communication OsmiraCore ↔ OsmiraCam (voir ADR 0005)
+### osmira-agent (Python, generic) — `agent/`
+- One per node, the only program that talks to the Core; knows no module.
+- Fetches the node configuration, keeps it locally, follows the SSE stream,
+  sends the status (heartbeat), the node metrics and the catalog.
+- Finds the module adapters installed next to it (entry points
+  `osmira.adapters`) and runs each instance through its adapter, each one
+  supervised on its own (a failing instance is stopped safely and started
+  again, the others go on).
+- Routes the events: `select` to the instance it names, `tally`/`umd` to all,
+  `state` split per instance; keeps local switches (gamepad) while the Core
+  is unreachable.
+- Runs on Linux and Windows (CI on both).
 
-1. Au démarrage : `GET /api/stations/<id>/config` → configuration complète avec
-   numéro de version ; enregistrée en local.
-2. Connexion permanente `GET /api/stations/<id>/events` (SSE) : événements
-   `state` (à la connexion), `select`, `config_changed`, puis `tally`, `umd`…
-3. `POST /api/stations/<id>/status` toutes les quelques secondes (état + signal de vie).
-4. Après une coupure : reconnexion SSE, nouvelle récupération de la config si la
-   version a changé.
+### OsmiraCam module (Python) — `modules/osmiracam/`
+- **Adapter** (thin): builds the pieces, hands them the configuration and the
+  events, reports the status. Stop: cameras first, then the player.
+- **Instance**: sources → player inputs (each keeps its input; only changed
+  inputs are updated live), switch per output, tally and UMD pushed to the
+  player and written in `osmiracam-player.conf`, checked against the player's
+  `/status` at every heartbeat.
+- **Camera control** (detail: `pilotage.md`, ADR 0015), four layers:
+  - **inputs**: one module per device family (`evdev`: gamepads, first the
+    DualShock 4 over USB; later MIDI, panels; ADR 0016) → generic events;
+  - **mapping**: input profile from the Core (dead zone, curve, inversion,
+    buttons) → generic actions (pan/tilt/zoom speed, focus, presets, source
+    switch…);
+  - **controller**: controlled camera, dead-man safety (stop when the device
+    goes, when the controlled camera changes, when the instance or the agent
+    stops);
+  - **camera drivers**: one interface, one implementation per brand chosen by
+    `control.driver`, or a declarative driver from the Core (ADR 0018). A
+    common base handles the minimum gap between commands (only the last value
+    goes), stop first, reconnection.
+- **osmiracam-player** (C, `modules/osmiracam/player/`, ex-`ptzview`):
+  - receives N SRT streams (MPEG-TS/HEVC, 4 by default, 1 to 16) and decodes
+    them all the time (FFmpeg `+rpt`, hwaccel `drm`, `rpi-hevc-dec`, DRM PRIME
+    frames, zero copy);
+  - atomic DRM/KMS display: the chosen source on the primary plane (NV12
+    SAND), tally/UMD/NO SIGNAL overlays on an ARGB plane above, redrawn only
+    when they change;
+  - switch = buffer change at the next refresh: 18 to 60 ms measured;
+  - automatic reconnection of each input (about every 2 s); last picture
+    frozen + "NO SIGNAL" on loss;
+  - local HTTP API: `/status`, `/select/N`, `/output/M/select/N`,
+    `/tally/N/off|pvw|pgm`, `/label/N`, `/input/N`;
+  - several video outputs (1 to 4), one display thread per screen.
 
-Une seule API sert les postes, l'interface web et les futurs modules
-(un module mélangeur fera `POST /api/tally`).
+## Communication Core ↔ agent (ADR 0005, API: [api.md](api.md))
 
-## Points d'attention connus
+1. At start: `GET /api/nodes/<id>/config` → node configuration with its
+   versions; saved locally. Without the Core, the node starts on its saved
+   configuration.
+2. Permanent `GET /api/nodes/<id>/events` (SSE): `state` (at connection),
+   `config_changed`, `select`, `tally`, `umd`.
+3. `POST /api/nodes/<id>/status` every 5 s (status + heartbeat), and right
+   after a switch.
+4. `PUT /api/instances/<id>/outputs/<n>/selection` after a switch on the
+   gamepad.
+5. After a break: SSE reconnection; the configuration is fetched again if
+   its version changed.
 
-- **Latence tally** : avec un Core distant, le tally traverse Internet
-  (quelques dizaines de ms). Un relais local par site pourra venir plus tard
-  sans changer l'API.
-- **Arrêt des caméras** : si le Pi meurt brutalement en plein mouvement, certaines
-  caméras continuent de bouger. À vérifier marque par marque.
-- **Capacité de décodage** : 4 flux 1080p50 par Pi 4 ; probablement 5–6 en 25p,
-  limité alors par la CMA (voir mesures).
-- **Réseau** : le Pi doit joindre directement MediaMTX *et* le réseau des caméras.
+One API serves the agents, the web interface and future modules (a switcher
+module will `POST /api/tally`).
+
+## Known points of attention
+
+- **Tally latency**: with a remote Core, tally crosses the Internet (a few
+  tens of ms). A local relay per site may come later without changing the
+  API.
+- **Camera stop**: if the Pi dies in the middle of a move, some cameras keep
+  moving. To be checked brand by brand.
+- **Decoding capacity**: 4 streams 1080p50 per Pi 4; probably 5–6 in 25p,
+  then limited by CMA (see measurements).
+- **Network**: the node must reach MediaMTX *and* the camera network.
