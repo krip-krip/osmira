@@ -30,7 +30,7 @@ from osmira_agent.adapter import Event, InstanceContext
 from osmira_agent.process import Supervisor
 
 from osmiracam import player_conf
-from osmiracam.config import SelectionStore, SlotsStore, Source, StationConfig
+from osmiracam.config import InstanceConfig, SelectionStore, SlotsStore, Source
 from osmiracam.control.actions import SelectSource
 from osmiracam.pilot import Pilot
 from osmiracam.player_client import PlayerClient, PlayerUnavailable
@@ -59,7 +59,7 @@ class OsmiraCamInstance:
         self._selection_store = SelectionStore(settings.state_dir)
         # Switch still waiting for the player, per output (the latest choice wins).
         self._select_tasks: dict[int, asyncio.Task[None]] = {}
-        self.config: StationConfig | None = None
+        self.config: InstanceConfig | None = None
         # Source chosen by the Core for each output (missing or None: no
         # choice), kept on disk to show it again after a restart.
         self.selected: dict[int, str | None] = self._selection_store.load()
@@ -80,7 +80,7 @@ class OsmiraCamInstance:
 
     async def apply(self, data: dict[str, Any]) -> None:
         """A configuration from the Core (or the local copy)."""
-        config = StationConfig.from_json(data)
+        config = InstanceConfig.from_json(data)
         ptz = self._settings.player
         if len(config.sources) > ptz.slots:
             log.warning(

@@ -1,4 +1,5 @@
-"""Configuration sent to a station, with its version fingerprint (ADR 0008)."""
+"""Configuration sent to a node: its instances, each with its own
+configuration and version, and a node version (ADR 0008, ADR 0019)."""
 
 import hashlib
 import json
@@ -10,24 +11,49 @@ from osmiracore.models import Driver, InputProfile, Right, Source
 from osmiracore.schemas import (
     ConfigControl,
     ConfigInput,
+    ConfigInstanceHeader,
     ConfigMedia,
+    ConfigNodeHeader,
     ConfigProfile,
     ConfigSource,
+    InstanceConfig,
+    NodeConfig,
+    NodeConfigInstance,
     ProfileData,
     RightLevels,
-    StationConfig,
 )
-from osmiracore.services import input_profiles, stations
+from osmiracore.services import input_profiles, instances, nodes
 
 
-def build_station_config(session: Session, station_id: str) -> StationConfig:
-    """Sources the station decodes, in position order, how to drive those it
+def build_node_config(session: Session, node_id: str) -> NodeConfig:
+    """The enabled instances of the node, with their configurations. The node
+    version changes when the node or any of its instances changes."""
+    node = nodes.get_node(session, node_id)
+    items = [
+        NodeConfigInstance(
+            id=instance.id,
+            module=instance.module,
+            version=(built := build_instance_config(session, instance.id)).version,
+            config=built,
+        )
+        for instance in nodes.node_instances(session, node_id, enabled_only=True)
+    ]
+    header = ConfigNodeHeader(id=node.id, label=node.label)
+    content = {
+        "node": header.model_dump(),
+        "instances": [{"id": i.id, "module": i.module, "version": i.version} for i in items],
+    }
+    return NodeConfig(node=header, version=fingerprint(content), instances=items)
+
+
+def build_instance_config(session: Session, instance_id: str) -> InstanceConfig:
+    """Sources the instance decodes, in position order, how to drive those it
     may control, and its gamepad settings, with a content version."""
-    station = stations.get_station(session, station_id)
+    instance = instances.get_instance(session, instance_id)
     rows = session.execute(
         select(Right, Source)
         .join(Source, Source.id == Right.source_id)
-        .where(Right.station_id == station_id, Right.decode)
+        .where(Right.instance_id == instance_id, Right.decode)
         .order_by(Right.position)
     ).all()
 
@@ -50,15 +76,17 @@ def build_station_config(session: Session, station_id: str) -> StationConfig:
         )
         for right, source in rows
     ]
-    station_out = stations.to_out(station)
-    config_input = _input(session, station_id)
+    instance_out = ConfigInstanceHeader(
+        id=instance.id, label=instance.label, outputs=instance.outputs
+    )
+    config_input = _input(session, instance_id)
     content = {
-        "station": station_out.model_dump(),
+        "instance": instance_out.model_dump(),
         "sources": [c.model_dump() for c in config_sources],
         "input": config_input.model_dump(),
     }
-    return StationConfig(
-        station=station_out,
+    return InstanceConfig(
+        instance=instance_out,
         version=fingerprint(content),
         sources=config_sources,
         input=config_input,
@@ -66,7 +94,7 @@ def build_station_config(session: Session, station_id: str) -> StationConfig:
 
 
 def _control(session: Session, source: Source) -> ConfigControl | None:
-    """Sent only to stations with the "control" right (credentials included).
+    """Sent only to instances with the "control" right (credentials included).
     A declarative driver goes with its definition (ADR 0018): changing it
     changes the version of the configs that use it."""
     if source.control_driver == "none":
@@ -83,8 +111,8 @@ def _control(session: Session, source: Source) -> ConfigControl | None:
     )
 
 
-def _input(session: Session, station_id: str) -> ConfigInput:
-    settings = input_profiles.get_station_control(session, station_id)
+def _input(session: Session, instance_id: str) -> ConfigInput:
+    settings = input_profiles.get_instance_control(session, instance_id)
     profile = None
     if settings.profile_id is not None:
         row = session.get(InputProfile, settings.profile_id)

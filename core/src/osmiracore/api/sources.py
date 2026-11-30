@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/sources", tags=["sources"])
 def list_sources(
     session: SessionDep, settings: SettingsDep, collector: CollectorDep
 ) -> list[SourceOut]:
-    """`received`: format an online station currently receives; `server_stream`: the
+    """`received`: format an online instance currently receives; `server_stream`: the
     stream as a media server sees it; `warnings`: declared values that differ."""
     received = heartbeat.received_media(session, settings.online_timeout_s)
     return [
@@ -50,6 +50,6 @@ def update_source(
 
 @router.delete("/{source_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_source(source_id: str, session: SessionDep, bus: BusDep) -> None:
-    """Delete a source; station rights and selections on it go with it."""
+    """Delete a source; instance rights and selections on it go with it."""
     sources.delete_source(session, source_id)
     bus.sync(session)

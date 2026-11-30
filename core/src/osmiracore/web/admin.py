@@ -1,6 +1,6 @@
-"""Pages to manage sources, stations and station rights."""
+"""Pages to manage sources, nodes, instances and instance rights."""
 
-from typing import Annotated
+from typing import Annotated, get_args
 
 from fastapi import APIRouter, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -8,11 +8,18 @@ from sqlalchemy.orm import Session
 
 from osmiracore.api.deps import BusDep, CollectorDep, SessionDep, SettingsDep
 from osmiracore.models import Right
-from osmiracore.schemas import DriverInfo
-from osmiracore.services import catalog, input_profiles, media_servers, sources, stations
+from osmiracore.schemas import DriverInfo, Module
+from osmiracore.services import catalog, input_profiles, instances, media_servers, nodes, sources
 from osmiracore.services import status as heartbeat
 from osmiracore.services.errors import ConflictError, InvalidError, NotFoundError
-from osmiracore.web.forms import FormError, RightForm, SourceForm, StationForm, preview_source
+from osmiracore.web.forms import (
+    FormError,
+    InstanceForm,
+    NodeForm,
+    RightForm,
+    SourceForm,
+    preview_source,
+)
 from osmiracore.web.templating import TEMPLATES
 
 router = APIRouter(include_in_schema=False)
@@ -146,7 +153,7 @@ def source_delete(session: SessionDep, bus: BusDep, source_id: str) -> RedirectR
 
 
 def _driver(session: Session, form: SourceForm) -> DriverInfo | None:
-    """Description of the chosen driver, None if no station reported it."""
+    """Description of the chosen driver, None if no instance reported it."""
     return catalog.offered_drivers(session).get(form.driver.strip())
 
 
@@ -190,109 +197,240 @@ def _source_form(
     )
 
 
-# --- stations -----------------------------------------------------------------
+# --- nodes ---------------------------------------------------------------------
 
 
-@router.get("/stations")
-def station_list(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
+@router.get("/nodes")
+def node_list(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
     return TEMPLATES.TemplateResponse(
-        request, "stations.html", {"active": "stations", "rows": _station_rows(session, settings)}
+        request, "nodes.html", {"active": "nodes", "rows": _node_rows(session, settings)}
     )
 
 
-@router.get("/stations/table")
-def station_table(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
+@router.get("/nodes/table")
+def node_table(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
     """The table alone: htmx reloads it every few seconds (online status)."""
     return TEMPLATES.TemplateResponse(
-        request, "_stations_table.html", {"rows": _station_rows(session, settings)}
+        request, "_nodes_table.html", {"rows": _node_rows(session, settings)}
     )
 
 
-def _station_rows(session: Session, settings: SettingsDep) -> list[dict[str, object]]:
+def _node_rows(session: Session, settings: SettingsDep) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
-    for station in stations.list_stations(session):
-        rights = stations.list_rights(session, station.id)
+    for node in nodes.list_nodes(session):
+        status = heartbeat.node_status(session, node, settings.online_timeout_s)
+        reports = {r.id: r for r in status.status.instances} if status.status else {}
         rows.append(
             {
-                "station": station,
-                "decoding": sum(r.decode for r in rights),
-                "viewable": sum(r.view for r in rights),
-                "status": heartbeat.station_status(session, station, settings.online_timeout_s),
+                "node": node,
+                "status": status,
+                "decoding": nodes.count_decode(session, node.id),
+                "used_outputs": nodes.used_outputs(session, node.id),
+                "instances": [
+                    {"instance": i, "report": reports.get(i.id)}
+                    for i in nodes.node_instances(session, node.id)
+                ],
             }
         )
     return rows
 
 
-@router.get("/stations/new")
-def station_new(request: Request, session: SessionDep) -> HTMLResponse:
-    return _station_form(request, session, StationForm(), is_new=True)
+@router.get("/nodes/new")
+def node_new(request: Request) -> HTMLResponse:
+    return _node_form(request, None, NodeForm(), is_new=True)
 
 
-@router.post("/stations/new")
-def station_create(
-    request: Request, session: SessionDep, bus: BusDep, form: Annotated[StationForm, Form()]
+@router.post("/nodes/new")
+def node_create(
+    request: Request, session: SessionDep, bus: BusDep, form: Annotated[NodeForm, Form()]
 ) -> Response:
     try:
-        station = stations.create_station(session, form.to_create())
-        input_profiles.set_station_control(session, station.id, form.to_control())
+        node = nodes.create_node(session, form.to_create())
     except FormErrors as exc:
         session.rollback()
-        return _station_form(request, session, form, is_new=True, errors=_messages(exc))
+        return _node_form(request, None, form, is_new=True, errors=_messages(exc))
     bus.sync(session)
-    return _done(f"/stations/{station.id}/rights")
+    return _done(f"/instances/new?node_id={node.id}")
 
 
-@router.get("/stations/{station_id}")
-def station_edit(request: Request, session: SessionDep, station_id: str) -> HTMLResponse:
-    station = stations.get_station(session, station_id)
-    control = input_profiles.get_station_control(session, station_id)
-    return _station_form(request, session, StationForm.from_station(station, control), is_new=False)
+@router.get("/nodes/{node_id}")
+def node_edit(request: Request, session: SessionDep, node_id: str) -> HTMLResponse:
+    node = nodes.get_node(session, node_id)
+    return _node_form(request, session, NodeForm.from_node(node), is_new=False)
 
 
-@router.post("/stations/{station_id}")
-def station_update(
+@router.post("/nodes/{node_id}")
+def node_update(
     request: Request,
     session: SessionDep,
     bus: BusDep,
-    station_id: str,
-    form: Annotated[StationForm, Form()],
+    node_id: str,
+    form: Annotated[NodeForm, Form()],
 ) -> Response:
-    form.id = station_id
+    form.id = node_id
     try:
-        stations.update_station(session, station_id, form.to_update())
-        input_profiles.set_station_control(session, station_id, form.to_control())
+        nodes.update_node(session, node_id, form.to_update())
     except FormErrors as exc:
         session.rollback()
-        return _station_form(request, session, form, is_new=False, errors=_messages(exc))
+        return _node_form(request, session, form, is_new=False, errors=_messages(exc))
     bus.sync(session)
-    return _done("/stations")
+    return _done("/nodes")
 
 
-@router.post("/stations/{station_id}/delete")
-def station_delete(session: SessionDep, bus: BusDep, station_id: str) -> RedirectResponse:
-    stations.delete_station(session, station_id)
+@router.post("/nodes/{node_id}/delete")
+def node_delete(request: Request, session: SessionDep, bus: BusDep, node_id: str) -> Response:
+    try:
+        nodes.delete_node(session, node_id)
+    except FormErrors as exc:
+        session.rollback()
+        node = nodes.get_node(session, node_id)
+        return _node_form(
+            request, session, NodeForm.from_node(node), is_new=False, errors=_messages(exc)
+        )
     bus.sync(session)
-    return _done("/stations")
+    return _done("/nodes")
 
 
-def _station_form(
+def _node_form(
     request: Request,
-    session: Session,
-    form: StationForm,
+    session: Session | None,
+    form: NodeForm,
     *,
     is_new: bool,
     errors: list[str] | None = None,
 ) -> HTMLResponse:
     return TEMPLATES.TemplateResponse(
         request,
-        "station_form.html",
+        "node_form.html",
         {
-            "active": "stations",
+            "active": "nodes",
             "form": form,
             "is_new": is_new,
             "errors": errors or [],
+            "catalog": None
+            if is_new or session is None
+            else catalog.node_catalog(session, form.id),
+            "instances": []
+            if is_new or session is None
+            else nodes.node_instances(session, form.id),
+        },
+        status_code=422 if errors else 200,
+    )
+
+
+# --- instances -----------------------------------------------------------------
+
+
+@router.get("/instances")
+def instance_list(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
+    return TEMPLATES.TemplateResponse(
+        request,
+        "instances.html",
+        {"active": "instances", "rows": _instance_rows(session, settings)},
+    )
+
+
+@router.get("/instances/table")
+def instance_table(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
+    """The table alone: htmx reloads it every few seconds (what is shown)."""
+    return TEMPLATES.TemplateResponse(
+        request, "_instances_table.html", {"rows": _instance_rows(session, settings)}
+    )
+
+
+def _instance_rows(session: Session, settings: SettingsDep) -> list[dict[str, object]]:
+    reports = heartbeat.instance_reports(session, settings.online_timeout_s)
+    online = heartbeat.online_node_ids(session, settings.online_timeout_s)
+    rows: list[dict[str, object]] = []
+    for instance in instances.list_instances(session):
+        rights = instances.list_rights(session, instance.id)
+        rows.append(
+            {
+                "instance": instance,
+                "decoding": sum(r.decode for r in rights),
+                "viewable": sum(r.view for r in rights),
+                "node_online": instance.node_id in online,
+                "report": reports.get(instance.id),
+            }
+        )
+    return rows
+
+
+@router.get("/instances/new")
+def instance_new(request: Request, session: SessionDep, node_id: str = "") -> HTMLResponse:
+    return _instance_form(
+        request, session, InstanceForm(node_id=node_id, enabled=True), is_new=True
+    )
+
+
+@router.post("/instances/new")
+def instance_create(
+    request: Request, session: SessionDep, bus: BusDep, form: Annotated[InstanceForm, Form()]
+) -> Response:
+    try:
+        instance = instances.create_instance(session, form.to_create())
+        input_profiles.set_instance_control(session, instance.id, form.to_control())
+    except FormErrors as exc:
+        session.rollback()
+        return _instance_form(request, session, form, is_new=True, errors=_messages(exc))
+    bus.sync(session)
+    return _done(f"/instances/{instance.id}/rights")
+
+
+@router.get("/instances/{instance_id}")
+def instance_edit(request: Request, session: SessionDep, instance_id: str) -> HTMLResponse:
+    instance = instances.get_instance(session, instance_id)
+    control = input_profiles.get_instance_control(session, instance_id)
+    return _instance_form(
+        request, session, InstanceForm.from_instance(instance, control), is_new=False
+    )
+
+
+@router.post("/instances/{instance_id}")
+def instance_update(
+    request: Request,
+    session: SessionDep,
+    bus: BusDep,
+    instance_id: str,
+    form: Annotated[InstanceForm, Form()],
+) -> Response:
+    form.id = instance_id
+    try:
+        instances.update_instance(session, instance_id, form.to_update())
+        input_profiles.set_instance_control(session, instance_id, form.to_control())
+    except FormErrors as exc:
+        session.rollback()
+        return _instance_form(request, session, form, is_new=False, errors=_messages(exc))
+    bus.sync(session)
+    return _done("/instances")
+
+
+@router.post("/instances/{instance_id}/delete")
+def instance_delete(session: SessionDep, bus: BusDep, instance_id: str) -> RedirectResponse:
+    instances.delete_instance(session, instance_id)
+    bus.sync(session)
+    return _done("/instances")
+
+
+def _instance_form(
+    request: Request,
+    session: Session,
+    form: InstanceForm,
+    *,
+    is_new: bool,
+    errors: list[str] | None = None,
+) -> HTMLResponse:
+    return TEMPLATES.TemplateResponse(
+        request,
+        "instance_form.html",
+        {
+            "active": "instances",
+            "form": form,
+            "is_new": is_new,
+            "errors": errors or [],
+            "nodes": nodes.list_nodes(session),
+            "modules": list(get_args(Module)),
             "profiles": input_profiles.list_profiles(session),
-            "catalog": None if is_new else catalog.station_catalog(session, form.id),
         },
         status_code=422 if errors else 200,
     )
@@ -301,58 +439,61 @@ def _station_form(
 # --- rights -------------------------------------------------------------------
 
 
-@router.get("/stations/{station_id}/rights")
-def rights_page(request: Request, session: SessionDep, station_id: str) -> HTMLResponse:
-    return _rights(request, session, station_id, "rights.html")
+@router.get("/instances/{instance_id}/rights")
+def rights_page(request: Request, session: SessionDep, instance_id: str) -> HTMLResponse:
+    return _rights(request, session, instance_id, "rights.html")
 
 
-@router.post("/stations/{station_id}/rights/{source_id}")
+@router.post("/instances/{instance_id}/rights/{source_id}")
 def rights_save(
     request: Request,
     session: SessionDep,
     bus: BusDep,
-    station_id: str,
+    instance_id: str,
     source_id: str,
     form: Annotated[RightForm, Form()],
 ) -> HTMLResponse:
     """Save one row (htmx): returns the whole table, with a message."""
     try:
-        stations.set_right(session, station_id, source_id, form.to_right())
+        instances.set_right(session, instance_id, source_id, form.to_right())
     except FormErrors as exc:
         session.rollback()
         return _rights(
             request,
             session,
-            station_id,
+            instance_id,
             "_rights_table.html",
             errors=[f"{source_id}: {m}" for m in _messages(exc)],
             edited={source_id: form},
         )
     bus.sync(session)
-    return _rights(request, session, station_id, "_rights_table.html", saved=source_id)
+    return _rights(request, session, instance_id, "_rights_table.html", saved=source_id)
 
 
-@router.post("/stations/{station_id}/rights/{source_id}/delete")
+@router.post("/instances/{instance_id}/rights/{source_id}/delete")
 def rights_delete(
-    request: Request, session: SessionDep, bus: BusDep, station_id: str, source_id: str
+    request: Request, session: SessionDep, bus: BusDep, instance_id: str, source_id: str
 ) -> HTMLResponse:
-    stations.delete_right(session, station_id, source_id)
+    instances.delete_right(session, instance_id, source_id)
     bus.sync(session)
-    return _rights(request, session, station_id, "_rights_table.html", saved=source_id)
+    return _rights(request, session, instance_id, "_rights_table.html", saved=source_id)
 
 
 def _rights(
     request: Request,
     session: Session,
-    station_id: str,
+    instance_id: str,
     template: str,
     *,
     errors: list[str] | None = None,
     saved: str | None = None,
     edited: dict[str, RightForm] | None = None,
 ) -> HTMLResponse:
-    station = stations.get_station(session, station_id)
-    existing: dict[str, Right] = {r.source_id: r for r in stations.list_rights(session, station_id)}
+    instance = instances.get_instance(session, instance_id)
+    node = nodes.get_node(session, instance.node_id)
+    existing: dict[str, Right] = {
+        r.source_id: r for r in instances.list_rights(session, instance_id)
+    }
     rows = []
     for source in sources.list_sources(session):
         right = existing.get(source.id)
@@ -368,10 +509,13 @@ def _rights(
         request,
         template,
         {
-            "active": "stations",
-            "station": station,
+            "active": "instances",
+            "instance": instance,
+            "node": node,
             "rows": rows,
             "decoding": sum(r.decode for r in existing.values()),
+            # The node's decoders are shared by all its instances.
+            "node_decoding": nodes.count_decode(session, node.id),
             "errors": errors or [],
             "saved": saved,
         },

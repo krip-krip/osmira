@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Nodes{% endblock %}
+{% block content %}
+<div class="title-row">
+  <h1>Nodes</h1>
+  <a class="button primary" href="/nodes/new">New node</a>
+</div>
+<p class="hint">
+  A node is a machine (a Raspberry Pi, a PC…). Its agent is the only program
+  that talks to the Core; the node is online while it reports every few
+  seconds. The id is the <code>node_id</code> of its <code>agent.toml</code>
+  (the hostname by default). Its decoders and video outputs are shared by the
+  instances it runs.
+</p>
+{% include "_nodes_table.html" %}
+{% endblock %}

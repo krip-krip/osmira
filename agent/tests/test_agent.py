@@ -6,9 +6,8 @@ import json
 
 import httpx2
 import pytest
-from conftest import core_config, until
+from conftest import node_config, until
 
-from osmira_agent import legacy
 from osmira_agent.adapter import Event
 from osmira_agent.agent import Agent
 from osmira_agent.core_client import CoreClient
@@ -27,7 +26,7 @@ def fresh_fake_adapter():
 
 
 class FakeCore:
-    """Serves a station configuration, records statuses and selections, can
+    """Serves a node configuration, records statuses and selections, can
     be down; tests feed the event stream through on_event()."""
 
     def __init__(self, config: dict | None) -> None:
@@ -60,7 +59,7 @@ def make_agent(settings, core: FakeCore, adapters=None) -> Agent:
         settings,
         CoreClient(http, "panelTest"),
         NodeConfigStore(settings.state_dir),
-        # The Core speaks of stations: their instance is an "osmiracam" one.
+        # node_config() runs an "osmiracam" instance: FakeAdapter stands for it.
         adapters if adapters is not None else {"osmiracam": FakeAdapter},
         hardware={"model": "test"},
     )
@@ -70,7 +69,7 @@ ONE_CAM = [("cam1", 1, True)]
 
 
 async def test_configuration_starts_the_instance(settings):
-    agent = make_agent(settings, FakeCore(core_config(ONE_CAM)))
+    agent = make_agent(settings, FakeCore(node_config(ONE_CAM)))
 
     assert await agent.refresh() is True
 
@@ -84,7 +83,7 @@ async def test_configuration_starts_the_instance(settings):
 
 
 async def test_adapter_gets_its_module_table(settings):
-    agent = make_agent(settings, FakeCore(core_config(ONE_CAM)), {"osmiracam": FakeAdapter})
+    agent = make_agent(settings, FakeCore(node_config(ONE_CAM)), {"osmiracam": FakeAdapter})
     agent._settings = agent._settings.__class__(
         **{**agent._settings.__dict__, "modules": {"osmiracam": {"answer": 42}}}
     )
@@ -95,12 +94,12 @@ async def test_adapter_gets_its_module_table(settings):
 
 
 async def test_same_version_is_not_applied_again(settings):
-    core = FakeCore(core_config(ONE_CAM))
+    core = FakeCore(node_config(ONE_CAM))
     agent = make_agent(settings, core)
     await agent.refresh()
 
     assert await agent.refresh() is False
-    core.config = core_config(ONE_CAM + [("cam2", 2, True)], "sha256:v2")
+    core.config = node_config(ONE_CAM + [("cam2", 2, True)], "sha256:v2")
     assert await agent.refresh() is True
 
     [adapter] = FakeAdapter.created  # the same adapter, given the new version
@@ -108,9 +107,7 @@ async def test_same_version_is_not_applied_again(settings):
 
 
 async def test_local_copy_is_used_when_the_core_is_down(settings):
-    NodeConfigStore(settings.state_dir).save(
-        legacy.station_to_node(core_config(ONE_CAM), "panelTest")
-    )
+    NodeConfigStore(settings.state_dir).save(node_config(ONE_CAM))
     agent = make_agent(settings, FakeCore(None))
 
     await agent.start()
@@ -121,7 +118,9 @@ async def test_local_copy_is_used_when_the_core_is_down(settings):
 
 
 async def test_local_copy_of_another_node_is_ignored(settings):
-    NodeConfigStore(settings.state_dir).save(legacy.station_to_node(core_config(ONE_CAM), "other"))
+    other = node_config(ONE_CAM)
+    other["node"]["id"] = "other"
+    NodeConfigStore(settings.state_dir).save(other)
     agent = make_agent(settings, FakeCore(None))
 
     await agent.start()
@@ -130,7 +129,7 @@ async def test_local_copy_of_another_node_is_ignored(settings):
 
 
 async def test_module_without_adapter_is_reported_not_started(settings):
-    agent = make_agent(settings, FakeCore(core_config(ONE_CAM)), adapters={})
+    agent = make_agent(settings, FakeCore(node_config(ONE_CAM)), adapters={})
 
     await agent.refresh()
     status = await agent.status()
@@ -141,7 +140,7 @@ async def test_module_without_adapter_is_reported_not_started(settings):
 
 
 async def test_events_reach_the_instance(settings):
-    agent = make_agent(settings, FakeCore(core_config(ONE_CAM)))
+    agent = make_agent(settings, FakeCore(node_config(ONE_CAM)))
     await agent.refresh()
 
     await agent.on_event(Event("tally", {"source_id": "cam1", "tally": "pgm"}))
@@ -152,7 +151,7 @@ async def test_events_reach_the_instance(settings):
 
 
 async def test_event_naming_another_instance_is_not_delivered(settings):
-    agent = make_agent(settings, FakeCore(core_config(ONE_CAM)))
+    agent = make_agent(settings, FakeCore(node_config(ONE_CAM)))
     await agent.refresh()
 
     await agent.on_event(Event("select", {"instance": "mv-1", "output": 1, "source_id": "cam1"}))
@@ -161,10 +160,10 @@ async def test_event_naming_another_instance_is_not_delivered(settings):
 
 
 async def test_config_changed_fetches_the_new_version(settings):
-    core = FakeCore(core_config(ONE_CAM))
+    core = FakeCore(node_config(ONE_CAM))
     agent = make_agent(settings, core)
     await agent.refresh()
-    core.config = core_config(ONE_CAM, "sha256:v2")
+    core.config = node_config(ONE_CAM, "sha256:v2")
 
     await agent.on_event(Event("config_changed", {"version": "sha256:v2"}))
 
@@ -173,7 +172,7 @@ async def test_config_changed_fetches_the_new_version(settings):
 
 
 async def test_local_switch_waits_for_the_core_and_hides_its_choice(settings):
-    core = FakeCore(core_config(ONE_CAM))
+    core = FakeCore(node_config(ONE_CAM))
     agent = make_agent(settings, core)
     await agent.refresh()
     adapter = FakeAdapter.created[0]
@@ -184,29 +183,33 @@ async def test_local_switch_waits_for_the_core_and_hides_its_choice(settings):
 
     # Meanwhile the Core's own choice for output 1 does not reach the instance.
     await agent.on_event(Event("select", {"output": 1, "source_id": "cam9"}))
-    state = {"config_version": "sha256:v1", "selections": [{"output": 1, "source_id": "cam9"}]}
+    state = {
+        "config_version": "sha256:v1",
+        "sources": [],
+        "instances": {"panelTest": {"selections": [{"output": 1, "source_id": "cam9"}]}},
+    }
     core.down = False
     await agent.on_event(Event("state", state))  # Core back: the switch is sent
 
     assert adapter.events[0].name == "state"
     assert adapter.events[0].data["selections"] == []
     assert core.selections == [
-        ("/api/stations/panelTest/outputs/1/selection", {"source_id": "cam1"})
+        ("/api/instances/panelTest/outputs/1/selection", {"source_id": "cam1"})
     ]
     await agent.on_event(Event("select", {"output": 1, "source_id": "cam9"}))
     assert adapter.events[-1].name == "select"  # nothing pending any more
 
 
 async def test_status_merges_the_instance(settings):
-    agent = make_agent(settings, FakeCore(core_config(ONE_CAM)))
+    agent = make_agent(settings, FakeCore(node_config(ONE_CAM)))
     await agent.refresh()
     FakeAdapter.created[0].extra_status = {"system": {"cma_free_mb": 70}, "player": {"x": 1}}
 
     status = await agent.status()
 
     assert status["config_version"] == "sha256:v1"
-    assert status["fake_instance"] == "panelTest"
-    assert status["player"] == {"x": 1}
+    [instance] = status["instances"]
+    assert instance["status"] == {"fake_instance": "panelTest", "player": {"x": 1}}
     assert status["system"]["cma_free_mb"] == 70 and "uptime_s" in status["system"]
     assert status["catalog"]["fake"] is True
     assert status["catalog"]["adapters"] == {"osmiracam": "0"}
@@ -214,7 +217,7 @@ async def test_status_merges_the_instance(settings):
 
 
 async def test_failing_instance_is_restarted_alone(settings):
-    agent = make_agent(settings, FakeCore(core_config(ONE_CAM)))
+    agent = make_agent(settings, FakeCore(node_config(ONE_CAM)))
     await agent.refresh()
     first = FakeAdapter.created[0]
 
@@ -232,7 +235,7 @@ async def test_failing_instance_is_restarted_alone(settings):
 
 async def test_instance_failing_at_start_is_reported(settings):
     FakeAdapter.fail_on = "start"
-    agent = make_agent(settings, FakeCore(core_config(ONE_CAM)))
+    agent = make_agent(settings, FakeCore(node_config(ONE_CAM)))
 
     await agent.refresh()
     status = await agent.status()
@@ -243,7 +246,7 @@ async def test_instance_failing_at_start_is_reported(settings):
 
 
 async def test_run_stops_every_instance(settings):
-    agent = make_agent(settings, FakeCore(core_config(ONE_CAM)))
+    agent = make_agent(settings, FakeCore(node_config(ONE_CAM)))
     stop = asyncio.Event()
     task = asyncio.create_task(agent.run(stop))
     await until(lambda: FakeAdapter.created and FakeAdapter.created[0].started)
@@ -252,3 +255,25 @@ async def test_run_stops_every_instance(settings):
     await task
 
     assert FakeAdapter.created[0].stopped
+
+
+async def test_state_is_split_per_instance(settings):
+    agent = make_agent(settings, FakeCore(node_config(ONE_CAM)))
+    await agent.refresh()
+    state = {
+        "config_version": "sha256:v1",
+        "sources": [{"source_id": "cam1", "tally": "pgm", "umd": "CAM 1"}],
+        "instances": {
+            "panelTest": {"selections": [{"output": 1, "source_id": "cam1"}]},
+            "mv-1": {"selections": [{"output": 1, "source_id": "cam9"}]},
+        },
+    }
+
+    await agent.on_event(Event("state", state))
+
+    [event] = FakeAdapter.created[0].events
+    assert event.data == {
+        "config_version": "sha256:v1",  # the instance's own version
+        "selections": [{"output": 1, "source_id": "cam1"}],
+        "sources": [{"source_id": "cam1", "tally": "pgm", "umd": "CAM 1"}],
+    }

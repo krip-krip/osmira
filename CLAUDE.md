@@ -21,7 +21,7 @@ Glossaire (à respecter partout : code, docs, interface, commits) :
   « Poste cadreur » n'est qu'un libellé d'interface pour une instance OsmiraCam.
 - Le Core n'est pas un module.
 - Refonte en cours (ADR 0019, une PR par étape) : le code garde ses anciens
-  noms (`station`, `MediaServer`) jusqu'à
+  noms (`MediaServer`) jusqu'à
   l'étape qui les change (tableau « Legacy names » du glossaire). Ne pas les
   renommer à la volée.
 

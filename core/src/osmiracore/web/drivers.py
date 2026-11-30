@@ -68,7 +68,7 @@ def driver_update(
         session.rollback()
         driver = drivers.to_out(session, drivers.get_driver(session, name))
         return _form(request, definition, is_new=False, driver=driver, errors=[str(exc)])
-    bus.sync(session)  # stations using it get the new definition
+    bus.sync(session)  # instances using it get the new definition
     return _done()
 
 

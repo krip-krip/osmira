@@ -36,7 +36,7 @@
         <td>
           {% if r %}
             {% if src and src.codec %}{{ src.codec|upper }} {% endif %}{% if r.width and r.height %}{{ r.width }}x{{ r.height }} · {% endif %}{{ "%.1f"|format(r.fps) }} fps
-            <span class="sub">via {{ r.station_id }}</span>
+            <span class="sub">via {{ r.instance_id }}</span>
           {% elif src %}
             {{ (src.codec or "")|upper }} {% if src.width and src.height %}{{ src.width }}x{{ src.height }}{% endif %}
             <span class="sub">{{ src.server_id }}/{{ src.path }}{% if not src.ready %} · not ready{% endif %}</span>

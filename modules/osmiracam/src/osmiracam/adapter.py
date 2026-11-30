@@ -28,9 +28,8 @@ log = logging.getLogger(__name__)
 class OsmiraCamAdapter:
     module: ClassVar[str] = "osmiracam"
     version: ClassVar[str] = __version__
-    # Key "ptzview": the Core stores the player's figures under this name
-    # until its database is rebuilt (ADR 0019 step 4).
-    processes: ClassVar[dict[str, str]] = {"ptzview": "osmiracam-player"}
+    # The node reports the player's CPU and memory under this name.
+    processes: ClassVar[dict[str, str]] = {"osmiracam-player": "osmiracam-player"}
 
     def __init__(
         self,

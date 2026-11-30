@@ -42,13 +42,13 @@ def matrix_select(
     session: SessionDep,
     settings: SettingsDep,
     bus: BusDep,
-    station_id: Annotated[str, Form()],
+    instance_id: Annotated[str, Form()],
     output: Annotated[int, Form()],
     source_id: Annotated[str, Form()],
 ) -> HTMLResponse:
-    """Click on a cell: show this source on this station output."""
+    """Click on a cell: show this source on this instance output."""
     try:
-        selection.set_selection(session, station_id, output, source_id)
+        selection.set_selection(session, instance_id, output, source_id)
     except (NotFoundError, ConflictError) as exc:
         session.rollback()
         return _grid(request, session, settings, error=str(exc))
@@ -57,7 +57,7 @@ def matrix_select(
 
 
 def _matrix(session: SessionDep, settings: SettingsDep) -> object:
-    online = heartbeat.online_station_ids(session, settings.online_timeout_s)
+    online = heartbeat.online_instance_ids(session, settings.online_timeout_s)
     outputs = heartbeat.output_states(session, settings.online_timeout_s)
     decoded = heartbeat.decoded_sources(session, settings.online_timeout_s)
     return selection.build_matrix(session, online, outputs, decoded)

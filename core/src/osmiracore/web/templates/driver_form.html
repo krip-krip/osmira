@@ -11,7 +11,7 @@
       <textarea name="definition" rows="28" class="mono code" spellcheck="false" required
                 placeholder='{"name": "my_camera", "label": "…", "commands": {"pan_tilt": …}}'>{{ text }}</textarea>
       <small>
-        Checked when saved, with the same rules as the stations. The name cannot
+        Checked when saved, with the same rules as the instances. The name cannot
         change after creation. Try a file on a camera first:
         <code>osmiracam-ptz --definition file.json --host &lt;camera&gt; move 0.3 0</code>.
       </small>
@@ -24,7 +24,7 @@
     {% if driver %}
       <p class="note wide">Used by:
         {% for s in driver.sources %}<a href="/sources/{{ s }}">{{ s }}</a>{% if not loop.last %}, {% endif %}{% else %}no source{% endfor %}.
-        Saving sends the new definition to the stations that drive them.</p>
+        Saving sends the new definition to the instances that drive them.</p>
     {% endif %}
   </fieldset>
   <div class="buttons">

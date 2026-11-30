@@ -1,13 +1,14 @@
 """Tally and UMD: /api/tally, /api/umd and their SSE events."""
 
 import pytest
+from conftest import add_node_instance
 from test_events import URL, EventReader, config_version
 
 
 @pytest.fixture
 def setup(client):
-    client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
-    client.post("/api/stations", json={"id": "other", "label": "Cadreur 2"})
+    add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
+    add_node_instance(client, {"id": "other", "label": "Cadreur 2"})
     for n in (1, 2, 3):
         client.post(
             "/api/sources",
@@ -15,7 +16,7 @@ def setup(client):
         )
     for n in (1, 2):
         client.put(
-            f"/api/stations/panelTest/rights/cam{n}",
+            f"/api/instances/panelTest/rights/cam{n}",
             json={"position": n, "decode": True, "view": True},
         )
     return client
@@ -149,11 +150,14 @@ def test_renaming_a_source_updates_its_umd(setup):
 
         setup.put("/api/sources/cam1", json={"label": "RENAMED", "media": {"srt_url": "srt://m"}})
 
-        assert events.next() == ("config_changed", {"version": config_version(setup)})
+        assert events.next() == (
+            "config_changed",
+            {"version": config_version(setup), "instances": ["panelTest"]},
+        )
         assert events.next() == ("umd", {"source_id": "cam1", "text": "RENAMED"})
 
 
-def test_a_source_new_to_the_station_gets_its_tally_and_forced_umd(setup):
+def test_a_source_new_to_the_instance_gets_its_tally_and_forced_umd(setup):
     tally(setup, "cam3", "pgm")
     umd(setup, "cam3", "WIDE")
     with setup.stream("GET", URL) as response:
@@ -161,11 +165,14 @@ def test_a_source_new_to_the_station_gets_its_tally_and_forced_umd(setup):
         events.next()  # state
 
         setup.put(
-            "/api/stations/panelTest/rights/cam3",
+            "/api/instances/panelTest/rights/cam3",
             json={"position": 3, "decode": True, "view": True},
         )
 
-        assert events.next() == ("config_changed", {"version": config_version(setup)})
+        assert events.next() == (
+            "config_changed",
+            {"version": config_version(setup), "instances": ["panelTest"]},
+        )
         assert events.next() == ("tally", {"source_id": "cam3", "tally": "pgm"})
         assert events.next() == ("umd", {"source_id": "cam3", "text": "WIDE"})
 
@@ -176,10 +183,13 @@ def test_a_new_source_left_at_default_sends_only_the_config(setup):
         events.next()  # state
 
         setup.put(
-            "/api/stations/panelTest/rights/cam3",
+            "/api/instances/panelTest/rights/cam3",
             json={"position": 3, "decode": True, "view": True},
         )
         tally(setup, "cam1", "pvw")  # next event must be this one
 
-        assert events.next() == ("config_changed", {"version": config_version(setup)})
+        assert events.next() == (
+            "config_changed",
+            {"version": config_version(setup), "instances": ["panelTest"]},
+        )
         assert events.next() == ("tally", {"source_id": "cam1", "tally": "pvw"})

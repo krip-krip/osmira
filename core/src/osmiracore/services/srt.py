@@ -5,8 +5,8 @@ server and stores one sample per SRT link:
 
 - source link (source -> media server): the static source of a path pulled
   from the source (MediaMTX caller), or a connection publishing to a path;
-- station link (media server -> station): each connection reading a path.
-  The agent adds station=<id> to its streamid; MediaMTX shows it as the
+- instance link (media server -> instance): each connection reading a path.
+  The agent adds instance=<id> to its streamid; MediaMTX shows it as the
   connection "query", even behind NAT.
 
 Nothing real time depends on this: if a server is unreachable, only its
@@ -27,7 +27,7 @@ import httpx2
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from osmiracore.models import MediaServer, Source, SrtSample, StationMetric, StationSample
+from osmiracore.models import InstanceSample, MediaServer, NodeMetric, Source, SrtSample
 from osmiracore.schemas import ExposedMedia, ExposedPath, MediaServerState, ServerStream, SrtLink
 
 log = logging.getLogger(__name__)
@@ -37,7 +37,7 @@ CODECS = {"H265": "hevc", "H264": "h264", "AV1": "av1", "VP9": "vp9", "MPEG-2 Vi
 PURGE_EVERY_S = 3600.0
 
 
-# --- matching streams to sources and stations ------------------------------------
+# --- matching streams to sources and instances ------------------------------------
 
 
 def stream_path(srt_url: str) -> tuple[str, str] | None:
@@ -53,10 +53,10 @@ def stream_path(srt_url: str) -> tuple[str, str] | None:
     return None
 
 
-def station_from_query(query: str | None) -> str | None:
-    """station=<id> added by the agent to its streamid (MediaMTX "query")."""
+def instance_from_query(query: str | None) -> str | None:
+    """instance=<id> added by the agent to its streamid (MediaMTX "query")."""
     for key, value in parse_qsl(query or "", keep_blank_values=True):
-        if key == "station" and value:
+        if key == "instance" and value:
             return value
     return None
 
@@ -207,8 +207,8 @@ class SrtCollector:
             if now - self._last_purge >= PURGE_EVERY_S:
                 limit = now - self._retention_s
                 session.execute(delete(SrtSample).where(SrtSample.ts < limit))
-                session.execute(delete(StationSample).where(StationSample.ts < limit))
-                session.execute(delete(StationMetric).where(StationMetric.ts < limit))
+                session.execute(delete(InstanceSample).where(InstanceSample.ts < limit))
+                session.execute(delete(NodeMetric).where(NodeMetric.ts < limit))
                 self._last_purge = now
             session.commit()
 
@@ -252,9 +252,9 @@ class SrtCollector:
         conns = (await self._get(server, "/v3/srtconns/list?itemsPerPage=1000"))["items"]
         for conn in conns:
             if conn.get("state") == "read":
-                link, station = "station", station_from_query(conn.get("query"))
+                link, instance = "instance", instance_from_query(conn.get("query"))
             elif conn.get("state") == "publish":
-                link, station = "source", None
+                link, instance = "source", None
             else:
                 continue
             samples.append(
@@ -264,7 +264,7 @@ class SrtCollector:
                     link,
                     conn.get("path", ""),
                     source_of_path.get(conn.get("path", "")),
-                    station,
+                    instance,
                     conn.get("id"),
                     conn.get("remoteAddr"),
                     conn,
@@ -359,12 +359,12 @@ def _sample(
     link: str,
     path: str,
     source_id: str | None,
-    station_id: str | None,
+    instance_id: str | None,
     connection_id: str | None,
     remote_addr: str | None,
     s: dict[str, Any],
 ) -> SrtSample:
-    """One sample, from the receiver side (source link) or sender side (station link)."""
+    """One sample, from the receiver side (source link) or sender side (instance link)."""
     receiving = link == "source"
     return SrtSample(
         ts=now,
@@ -372,7 +372,7 @@ def _sample(
         link=link,
         path=path,
         source_id=source_id,
-        station_id=station_id,
+        instance_id=instance_id,
         connection_id=connection_id,
         remote_addr=remote_addr,
         rtt_ms=_num(s.get("msRTT")),
@@ -410,7 +410,7 @@ def latest_links(session: Session, active_s: float, now: float | None = None) ->
     links = [
         _link(row, previous.get(key), now) for key, row in last.items() if now - row.ts <= active_s
     ]
-    return sorted(links, key=lambda x: (x.link, x.source_id or x.path, x.station_id or ""))
+    return sorted(links, key=lambda x: (x.link, x.source_id or x.path, x.instance_id or ""))
 
 
 def _link(row: SrtSample, prev: SrtSample | None, now: float) -> SrtLink:
@@ -426,11 +426,11 @@ def _link(row: SrtSample, prev: SrtSample | None, now: float) -> SrtLink:
             retrans = round(sent_again / interval, 2)
         dropped = _delta(row.packets_dropped, prev.packets_dropped)
     return SrtLink(
-        link=row.link,  # "source" or "station", checked by the schema
+        link=row.link,  # "source" or "instance", checked by the schema
         server_id=row.server_id,
         path=row.path,
         source_id=row.source_id,
-        station_id=row.station_id,
+        instance_id=row.instance_id,
         remote_addr=row.remote_addr,
         seen=_iso(row.ts),
         seconds_since=round(max(0.0, now - row.ts), 1),

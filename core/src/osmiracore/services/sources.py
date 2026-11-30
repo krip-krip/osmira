@@ -26,7 +26,7 @@ def to_out(
 ) -> SourceOut:
     """Public view of a source: the password is never returned.
 
-    `received`: what an online station currently receives (see services.status).
+    `received`: what an online instance currently receives (see services.status).
     `server_stream`: the stream as a media server sees it (see services.srt).
     """
     media = MediaOut(
@@ -126,7 +126,7 @@ def computed_url(source: Source, server: MediaServer | None) -> str | None:
     if not source.direct_port:
         return None
     if source.direct_mode == "listener":
-        # The station waits for the source; host = local address to bind (optional).
+        # The instance waits for the source; host = local address to bind (optional).
         return f"srt://{source.direct_host or ''}:{source.direct_port}?mode=listener"
     if not source.direct_host:
         return None

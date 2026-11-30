@@ -10,18 +10,20 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from osmiracore.models import MediaServer, Right, Source, Station
+from osmiracore.models import Instance, MediaServer, Node, Right, Source
 from osmiracore.schemas import (
     DriverInfo,
+    InstanceControlIn,
+    InstanceControlOut,
+    InstanceCreate,
+    InstanceUpdate,
     MediaServerCreate,
     MediaServerUpdate,
+    NodeCreate,
+    NodeUpdate,
     RightIn,
     SourceCreate,
     SourceUpdate,
-    StationControlIn,
-    StationControlOut,
-    StationCreate,
-    StationUpdate,
 )
 
 M = TypeVar("M", bound=BaseModel)
@@ -46,7 +48,7 @@ class SourceForm(BaseModel):
     id: str = ""
     label: str = ""
     # How the picture arrives (see schemas.Media.via).
-    via: str = "direct"  # by default the stations receive the sender itself
+    via: str = "direct"  # by default the instances receive the sender itself
     media_server_id: str = ""
     path: str = ""
     direct_mode: str = "caller"
@@ -68,7 +70,7 @@ class SourceForm(BaseModel):
     username: str = ""
     password: str = ""  # empty on edit: keep the stored password
     clear_password: bool = False
-    # JSON, for a driver no station reported: its options are not described.
+    # JSON, for a driver no instance reported: its options are not described.
     options: str = "{}"
 
     @classmethod
@@ -105,7 +107,7 @@ class SourceForm(BaseModel):
         return str((self.model_extra or {}).get(OPTION_PREFIX + name, ""))
 
     def to_update(self, driver: DriverInfo | None = None) -> SourceUpdate:
-        """`driver`: description of the chosen driver, None if no station reported it."""
+        """`driver`: description of the chosen driver, None if no instance reported it."""
         return _validate(SourceUpdate, self._body(driver))
 
     def to_create(self, driver: DriverInfo | None = None) -> SourceCreate:
@@ -202,43 +204,79 @@ def _option_value(kind: str, text: str) -> object:
     return text  # str, choice (checked by the service), unknown types
 
 
-class StationForm(BaseModel):
+class NodeForm(BaseModel):
     id: str = ""
     label: str = ""
     max_decoders: str = "4"
     outputs: str = "1"
-    # Gamepad: profile ("" = built-in) and the output it follows.
-    profile_id: str = ""
-    gamepad_output: str = "1"
 
     @classmethod
-    def from_station(cls, station: Station, control: StationControlOut) -> "StationForm":
+    def from_node(cls, node: Node) -> "NodeForm":
         return cls(
-            id=station.id,
-            label=station.label,
-            max_decoders=str(station.max_decoders),
-            outputs=str(station.outputs),
-            profile_id=control.profile_id or "",
-            gamepad_output=str(control.output),
+            id=node.id,
+            label=node.label,
+            max_decoders=str(node.max_decoders),
+            outputs=str(node.outputs),
         )
 
-    def to_control(self) -> StationControlIn:
-        return _validate(
-            StationControlIn,
-            {"profile_id": self.profile_id or None, "output": self.gamepad_output or "1"},
-        )
+    def to_update(self) -> NodeUpdate:
+        return _validate(NodeUpdate, self._body())
 
-    def to_update(self) -> StationUpdate:
-        return _validate(StationUpdate, self._body())
-
-    def to_create(self) -> StationCreate:
-        return _validate(StationCreate, {"id": self.id.strip(), **self._body()})
+    def to_create(self) -> NodeCreate:
+        return _validate(NodeCreate, {"id": self.id.strip(), **self._body()})
 
     def _body(self) -> dict[str, Any]:
         return {
             "label": self.label.strip(),
             "max_decoders": self.max_decoders,
             "outputs": self.outputs,
+        }
+
+
+class InstanceForm(BaseModel):
+    id: str = ""
+    label: str = ""
+    node_id: str = ""
+    module: str = "osmiracam"
+    outputs: str = "1"
+    # A checkbox: absent from the form when unticked.
+    enabled: bool = False
+    # Gamepad: profile ("" = built-in) and the output it follows.
+    profile_id: str = ""
+    gamepad_output: str = "1"
+
+    @classmethod
+    def from_instance(cls, instance: Instance, control: InstanceControlOut) -> "InstanceForm":
+        return cls(
+            id=instance.id,
+            label=instance.label,
+            node_id=instance.node_id,
+            module=instance.module,
+            outputs=str(instance.outputs),
+            enabled=instance.enabled,
+            profile_id=control.profile_id or "",
+            gamepad_output=str(control.output),
+        )
+
+    def to_control(self) -> InstanceControlIn:
+        return _validate(
+            InstanceControlIn,
+            {"profile_id": self.profile_id or None, "output": self.gamepad_output or "1"},
+        )
+
+    def to_update(self) -> InstanceUpdate:
+        return _validate(InstanceUpdate, self._body())
+
+    def to_create(self) -> InstanceCreate:
+        return _validate(InstanceCreate, {"id": self.id.strip(), **self._body()})
+
+    def _body(self) -> dict[str, Any]:
+        return {
+            "label": self.label.strip(),
+            "node_id": self.node_id,
+            "module": self.module,
+            "outputs": self.outputs,
+            "enabled": self.enabled,
         }
 
 

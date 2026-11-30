@@ -4,7 +4,7 @@
 # Address of OsmiraCore (through NetBird if remote).
 core_url = "http://192.168.104.10:8000"
 # Identifier of this node (machine), as declared in the Core.
-# Default: the hostname. While the Core knows stations, it is the station id.
+# Default: the hostname. "station_id" of older files is read as node_id.
 # node_id = "panelTest"
 # Local copy of the last configuration (used when the Core is unreachable);
 # each instance keeps its own files in state/<instance id>/.
@@ -24,8 +24,8 @@ restart_delay_s = 5
 
 # OsmiraCam (camera operator position).
 [osmiracam]
-# Add station=<id> to the MediaMTX streamid of each SRT connection, so that
-# OsmiraCore can attribute SRT statistics to this station (ADR 0010).
+# Add instance=<id> to the MediaMTX streamid of each SRT connection, so that
+# OsmiraCore can attribute SRT statistics to this instance (ADR 0010).
 tag_srt_streamid = true
 
 [osmiracam.control]
@@ -67,7 +67,7 @@ stats_interval_s = 10
 rt_priority = 0
 loglevel = "error"
 
-# Outputs 2.. (the number of outputs comes from the Core: station "outputs").
+# Outputs 2.. (the number of outputs comes from the Core: instance "outputs").
 # Same keys as output 1 above; default connector = "auto" (next connected screen).
 # [osmiracam.player.output2]
 # connector = "HDMI-A-2"

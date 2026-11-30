@@ -1,4 +1,4 @@
-"""SSE stream /api/stations/{id}/events.
+"""SSE stream /api/nodes/{id}/events.
 
 Each test only reads events it knows were published: reading one more would
 block (the stream only ends at shutdown). The CI job has a timeout as a safety net.
@@ -9,10 +9,11 @@ import signal
 from collections.abc import Iterator
 
 import pytest
+from conftest import add_node_instance
 
 from osmiracore.main import close_on_signals
 
-URL = "/api/stations/panelTest/events"
+URL = "/api/nodes/panelTest/events"
 
 
 class EventReader:
@@ -41,30 +42,30 @@ class EventReader:
 
 @pytest.fixture
 def setup(client):
-    client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
-    client.post("/api/stations", json={"id": "other", "label": "Cadreur 2"})
+    add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
+    add_node_instance(client, {"id": "other", "label": "Cadreur 2"})
     for n in (1, 2):
         client.post(
             "/api/sources",
             json={"id": f"cam{n}", "label": f"CAM {n}", "media": {"srt_url": "srt://m"}},
         )
     client.put(
-        "/api/stations/panelTest/rights/cam1", json={"position": 1, "decode": True, "view": True}
+        "/api/instances/panelTest/rights/cam1", json={"position": 1, "decode": True, "view": True}
     )
     return client
 
 
 def config_version(client) -> str:
-    return client.get("/api/stations/panelTest/config").json()["version"]
+    return client.get("/api/nodes/panelTest/config").json()["version"]
 
 
-def select(client, source_id: str, station: str = "panelTest"):
-    url = f"/api/stations/{station}/outputs/1/selection"
+def select(client, source_id: str, instance: str = "panelTest"):
+    url = f"/api/instances/{instance}/outputs/1/selection"
     assert client.put(url, json={"source_id": source_id}).status_code == 200
 
 
-def test_unknown_station_is_404(client):
-    assert client.get("/api/stations/nope/events").status_code == 404
+def test_unknown_instance_is_404(client):
+    assert client.get("/api/nodes/nope/events").status_code == 404
 
 
 def test_first_event_is_the_current_state(setup):
@@ -77,8 +78,8 @@ def test_first_event_is_the_current_state(setup):
     assert name == "state"
     assert data == {
         "config_version": config_version(setup),
-        "selections": [{"output": 1, "source_id": "cam1"}],
         "sources": [{"source_id": "cam1", "tally": "off", "umd": "CAM 1"}],
+        "instances": {"panelTest": {"selections": [{"output": 1, "source_id": "cam1"}]}},
     }
 
 
@@ -89,7 +90,10 @@ def test_select_event(setup):
 
         select(setup, "cam1")
 
-        assert events.next() == ("select", {"output": 1, "source_id": "cam1"})
+        assert events.next() == (
+            "select",
+            {"instance": "panelTest", "output": 1, "source_id": "cam1"},
+        )
 
 
 def test_config_changed_event(setup):
@@ -98,11 +102,14 @@ def test_config_changed_event(setup):
         events.next()  # state
 
         setup.put(
-            "/api/stations/panelTest/rights/cam2",
+            "/api/instances/panelTest/rights/cam2",
             json={"position": 2, "decode": True, "view": True},
         )
 
-        assert events.next() == ("config_changed", {"version": config_version(setup)})
+        assert events.next() == (
+            "config_changed",
+            {"version": config_version(setup), "instances": ["panelTest"]},
+        )
 
 
 def test_deleting_the_shown_source_sends_both_events(setup):
@@ -113,22 +120,33 @@ def test_deleting_the_shown_source_sends_both_events(setup):
 
         setup.delete("/api/sources/cam1")
 
-        assert events.next() == ("config_changed", {"version": config_version(setup)})
-        assert events.next() == ("select", {"output": 1, "source_id": None})
+        assert events.next() == (
+            "config_changed",
+            {"version": config_version(setup), "instances": ["panelTest"]},
+        )
+        assert events.next() == (
+            "select",
+            {"instance": "panelTest", "output": 1, "source_id": None},
+        )
 
 
-def test_other_stations_changes_are_not_sent(setup):
-    setup.put("/api/stations/other/rights/cam2", json={"position": 1, "decode": True, "view": True})
+def test_other_nodes_changes_are_not_sent(setup):
+    setup.put(
+        "/api/instances/other/rights/cam2", json={"position": 1, "decode": True, "view": True}
+    )
     with setup.stream("GET", URL) as response:
         events = EventReader(response.iter_lines())
         events.next()  # state
 
-        select(setup, "cam2", station="other")
+        select(setup, "cam2", instance="other")
         setup.put("/api/sources/cam2", json={"label": "RENAMED", "media": {"srt_url": "srt://m"}})
         select(setup, "cam1")
 
-        # The first event received is the one about this station.
-        assert events.next() == ("select", {"output": 1, "source_id": "cam1"})
+        # The first event received is the one about this node.
+        assert events.next() == (
+            "select",
+            {"instance": "panelTest", "output": 1, "source_id": "cam1"},
+        )
 
 
 def test_no_event_when_nothing_changes(setup):
@@ -138,10 +156,15 @@ def test_no_event_when_nothing_changes(setup):
         events.next()  # state
 
         select(setup, "cam1")  # same source again: no event
-        setup.put("/api/stations/panelTest", json={"label": "Cadreur 1"})  # no real change
-        setup.put("/api/stations/panelTest", json={"label": "Renamed"})
+        setup.put(
+            "/api/instances/panelTest", json={"label": "Cadreur 1", "node_id": "panelTest"}
+        )  # no real change
+        setup.put("/api/instances/panelTest", json={"label": "Renamed", "node_id": "panelTest"})
 
-        assert events.next() == ("config_changed", {"version": config_version(setup)})
+        assert events.next() == (
+            "config_changed",
+            {"version": config_version(setup), "instances": ["panelTest"]},
+        )
 
 
 def test_close_ends_the_stream(setup):
@@ -176,3 +199,25 @@ def test_shutdown_signal_closes_then_calls_the_previous_handler():
     finally:
         for sig, handler in saved.items():
             signal.signal(sig, handler)
+
+
+def test_one_stream_per_node_with_each_instance(setup):
+    """Two instances on one node: one stream, events name their instance."""
+    setup.put("/api/nodes/panelTest", json={"label": "Pi", "outputs": 2})
+    body = {"id": "cam-op2", "label": "Cadreur 2", "node_id": "panelTest"}
+    assert setup.post("/api/instances", json=body).status_code == 201
+    setup.put(
+        "/api/instances/cam-op2/rights/cam2", json={"position": 1, "decode": True, "view": True}
+    )
+    with setup.stream("GET", URL) as response:
+        events = EventReader(response.iter_lines())
+        name, data = events.next()
+        assert set(data["instances"]) == {"cam-op2", "panelTest"}
+        assert [s["source_id"] for s in data["sources"]] == ["cam2", "cam1"]
+
+        select(setup, "cam2", instance="cam-op2")
+
+        assert events.next() == (
+            "select",
+            {"instance": "cam-op2", "output": 1, "source_id": "cam2"},
+        )

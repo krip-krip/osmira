@@ -1,4 +1,4 @@
-"""Generate osmiracam-player.conf from the station configuration.
+"""Generate osmiracam-player.conf from the instance configuration.
 
 The player has a set number of inputs (slots in agent.toml, "cameras" in
 osmiracam-player.conf). Each source keeps its input
@@ -9,7 +9,7 @@ the player does not try to connect it (disabled, NO SIGNAL if shown).
 
 from collections.abc import Mapping
 
-from osmiracam.config import Source, StationConfig
+from osmiracam.config import InstanceConfig, Source
 from osmiracam.settings import MAX_OUTPUTS, PlayerSettings
 
 UNUSED_SLOT_URL = ""  # no URL: the player disables the input
@@ -21,7 +21,7 @@ Selections = dict[int, str | None]  # source chosen by the Core per output (1 = 
 
 
 def assign_slots(
-    config: StationConfig, slots: int, previous: Assignment | None = None
+    config: InstanceConfig, slots: int, previous: Assignment | None = None
 ) -> Assignment:
     """Sources keep their input; removed sources free theirs; new sources take
     the first free inputs, in position order. Sources beyond the inputs are left out."""
@@ -38,7 +38,7 @@ def assign_slots(
 
 
 def slot_sources(
-    config: StationConfig, slots: int, assignment: Assignment | None = None
+    config: InstanceConfig, slots: int, assignment: Assignment | None = None
 ) -> list[Source | None]:
     """Source in each player input (index 0 = cam1), None for a free input."""
     assignment = assignment or assign_slots(config, slots)
@@ -47,7 +47,7 @@ def slot_sources(
 
 
 def display_slot(
-    config: StationConfig, slots: int, source_id: str | None, assignment: Assignment | None = None
+    config: InstanceConfig, slots: int, source_id: str | None, assignment: Assignment | None = None
 ) -> int:
     """The player input to show for the source chosen by the Core.
 
@@ -65,10 +65,10 @@ def display_slot(
 
 
 def slot_inputs(
-    config: StationConfig,
+    config: InstanceConfig,
     slots: int,
     assignment: Assignment | None = None,
-    tag_station: bool = True,
+    tag_instance: bool = True,
     umd: Mapping[str, str] | None = None,
 ) -> list[tuple[str, str, int]]:
     """(url, label, SRT latency in ms) of each input, as the player must have them.
@@ -79,7 +79,9 @@ def slot_inputs(
         if source is None:
             inputs.append((UNUSED_SLOT_URL, "", DEFAULT_LATENCY_MS))
         else:
-            url = tag_streamid(source.srt_url, config.station_id) if tag_station else source.srt_url
+            url = (
+                tag_streamid(source.srt_url, config.instance_id) if tag_instance else source.srt_url
+            )
             label = umd_text(source, umd)
             inputs.append((_one_line(url), label, source.latency_ms))
     return inputs
@@ -95,13 +97,13 @@ def tally_of(source_id: str, tally: Mapping[str, str] | None = None) -> str:
     return value if value in TALLY_VALUES else "off"
 
 
-def output_count(config: StationConfig) -> int:
-    """Video outputs of the station (from the Core), within what the player supports."""
+def output_count(config: InstanceConfig) -> int:
+    """Video outputs of the instance (from the Core), within what the player supports."""
     return max(1, min(config.outputs, MAX_OUTPUTS))
 
 
 def general(
-    config: StationConfig, settings: PlayerSettings, assignment: Assignment | None = None
+    config: InstanceConfig, settings: PlayerSettings, assignment: Assignment | None = None
 ) -> list[str]:
     """[general] settings that need a restart of the player when they change
     (start_camera excepted: it only matters at start). The SRT latency is per
@@ -123,7 +125,7 @@ def output_settings(settings: PlayerSettings, output: int) -> list[str]:
 
 
 def restart_settings(
-    config: StationConfig, settings: PlayerSettings, assignment: Assignment | None = None
+    config: InstanceConfig, settings: PlayerSettings, assignment: Assignment | None = None
 ) -> list[str]:
     """Everything in osmiracam-player.conf that only applies when the player starts again."""
     lines = general(config, settings, assignment)
@@ -132,11 +134,11 @@ def restart_settings(
     return lines
 
 
-def tag_streamid(url: str, station_id: str) -> str:
-    """Add station=<id> to the MediaMTX streamid of an SRT URL.
+def tag_streamid(url: str, instance_id: str) -> str:
+    """Add instance=<id> to the MediaMTX streamid of an SRT URL.
 
     MediaMTX shows it as the "query" of the connection, so OsmiraCore can tell
-    which station reads a stream even behind NAT (ADR 0010). Format:
+    which instance reads a stream even behind NAT (ADR 0010). Format:
     read:<path>[:<user>:<pass>][:<query>]. Other URLs are left untouched.
     """
     base, sep, query = url.partition("?")
@@ -148,29 +150,29 @@ def tag_streamid(url: str, station_id: str) -> str:
             continue
         value = part.removeprefix("streamid=")
         fields = value.split(":")
-        tag = f"station={station_id}"
+        tag = f"instance={instance_id}"
         if len(fields) == 2:  # read:cam1
             value += f":::{tag}"
         elif len(fields) == 4:  # read:cam1:user:pass
             value += f":{tag}"
-        elif len(fields) >= 5 and "station=" not in fields[4]:  # existing query
+        elif len(fields) >= 5 and "instance=" not in fields[4]:  # existing query
             value += f"&{tag}"
         parts[index] = f"streamid={value}"
     return f"{base}?{'&'.join(parts)}"
 
 
 def render(
-    config: StationConfig,
+    config: InstanceConfig,
     settings: PlayerSettings,
     selections: Selections | None = None,
-    tag_station: bool = True,
+    tag_instance: bool = True,
     assignment: Assignment | None = None,
     umd: Mapping[str, str] | None = None,
     tally: Mapping[str, str] | None = None,
 ) -> str:
     """osmiracam-player.conf text; each output starts on its selected source if possible.
 
-    tag_station: sign the SRT connections with the station id (tag_streamid).
+    tag_instance: sign the SRT connections with the instance id (tag_streamid).
     umd, tally: per source id, from the Core (missing: label, off), so that a
     restarted the player shows them at once.
     """
@@ -191,7 +193,7 @@ def render(
     lines.append(start(1))
     for output in range(2, output_count(config) + 1):
         lines += ["", f"[output{output}]", *output_settings(settings, output), start(output)]
-    inputs = slot_inputs(config, settings.slots, assignment, tag_station, umd)
+    inputs = slot_inputs(config, settings.slots, assignment, tag_instance, umd)
     sources = slot_sources(config, settings.slots, assignment)
     for index, ((url, label, latency), source) in enumerate(
         zip(inputs, sources, strict=True), start=1

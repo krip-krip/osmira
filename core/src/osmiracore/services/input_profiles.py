@@ -1,33 +1,33 @@
-"""Gamepad profile library and the gamepad settings of each station (ADR 0016)."""
+"""Gamepad profile library and the gamepad settings of each instance (ADR 0016)."""
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import InputProfile, StationControl
+from osmiracore.models import InputProfile, InstanceControl
 from osmiracore.schemas import (
     InputProfileCreate,
     InputProfileOut,
     InputProfileUpdate,
+    InstanceControlIn,
+    InstanceControlOut,
     ProfileData,
-    StationControlIn,
-    StationControlOut,
 )
 from osmiracore.services.errors import ConflictError, NotFoundError
-from osmiracore.services.stations import get_station
+from osmiracore.services.instances import get_instance
 
 
 def to_out(session: Session, profile: InputProfile) -> InputProfileOut:
     users = session.scalars(
-        select(StationControl.station_id)
-        .where(StationControl.profile_id == profile.id)
-        .order_by(StationControl.station_id)
+        select(InstanceControl.instance_id)
+        .where(InstanceControl.profile_id == profile.id)
+        .order_by(InstanceControl.instance_id)
     )
     return InputProfileOut(
         id=profile.id,
         label=profile.label,
         gamepad=profile.gamepad,
         data=ProfileData.model_validate(profile.data),
-        stations=list(users),
+        instances=list(users),
     )
 
 
@@ -63,38 +63,38 @@ def update_profile(session: Session, profile_id: str, data: InputProfileUpdate) 
 
 
 def delete_profile(session: Session, profile_id: str) -> None:
-    """Stations using it go back to the agent's built-in profile (ON DELETE SET NULL)."""
+    """Instances using it go back to the agent's built-in profile (ON DELETE SET NULL)."""
     session.delete(get_profile(session, profile_id))
     session.commit()
 
 
-# --- gamepad settings of a station ----------------------------------------------
+# --- gamepad settings of an instance ----------------------------------------------
 
 
-def get_station_control(session: Session, station_id: str) -> StationControlOut:
-    station = get_station(session, station_id)
-    row = session.get(StationControl, station_id)
+def get_instance_control(session: Session, instance_id: str) -> InstanceControlOut:
+    instance = get_instance(session, instance_id)
+    row = session.get(InstanceControl, instance_id)
     if row is None:
-        return StationControlOut()
-    # A station with fewer outputs than before follows its last output.
-    return StationControlOut(profile_id=row.profile_id, output=min(row.output, station.outputs))
+        return InstanceControlOut()
+    # An instance with fewer outputs than before follows its last output.
+    return InstanceControlOut(profile_id=row.profile_id, output=min(row.output, instance.outputs))
 
 
-def set_station_control(
-    session: Session, station_id: str, data: StationControlIn
-) -> StationControlOut:
-    station = get_station(session, station_id)
-    if data.output > station.outputs:
+def set_instance_control(
+    session: Session, instance_id: str, data: InstanceControlIn
+) -> InstanceControlOut:
+    instance = get_instance(session, instance_id)
+    if data.output > instance.outputs:
         raise ConflictError(
-            f"station '{station_id}' has {station.outputs} output(s), not {data.output}"
+            f"instance '{instance_id}' has {instance.outputs} output(s), not {data.output}"
         )
     if data.profile_id is not None:
         get_profile(session, data.profile_id)
-    row = session.get(StationControl, station_id)
+    row = session.get(InstanceControl, instance_id)
     if row is None:
-        row = StationControl(station_id=station_id)
+        row = InstanceControl(instance_id=instance_id)
         session.add(row)
     row.profile_id = data.profile_id
     row.output = data.output
     session.commit()
-    return StationControlOut(profile_id=row.profile_id, output=row.output)
+    return InstanceControlOut(profile_id=row.profile_id, output=row.output)

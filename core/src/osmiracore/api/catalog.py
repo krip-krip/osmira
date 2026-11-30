@@ -1,4 +1,4 @@
-"""/api/catalog: what the stations can do, as they reported it (ADR 0015)."""
+"""/api/catalog: what the instances can do, as they reported it (ADR 0015)."""
 
 from fastapi import APIRouter
 
@@ -11,5 +11,5 @@ router = APIRouter(prefix="/api/catalog", tags=["catalog"])
 
 @router.get("")
 def get_catalog(session: SessionDep) -> CatalogOut:
-    """Drivers known by at least one station, and the last catalog of each station."""
+    """Drivers known by at least one instance, and the last catalog of each instance."""
     return catalog.full_catalog(session)

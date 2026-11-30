@@ -2,7 +2,7 @@
 
 A definition is checked with driver_format, an exact copy of OsmiraCam's
 modules/osmiracam/src/osmiracam/control/drivers/definition.py (a test keeps
-them equal), so the Core refuses what a station would refuse. It is sent to the stations in
+them equal), so the Core refuses what an instance would refuse. It is sent to the instances in
 the control block of the sources that use it.
 """
 
@@ -80,9 +80,9 @@ def create_driver(session: Session, definition: object) -> Driver:
         raise ConflictError(f"driver '{parsed.name}' already exists")
     reported = catalog.known_drivers(session)
     if parsed.name in reported:
-        stations = ", ".join(reported[parsed.name].stations)
+        names = ", ".join(reported[parsed.name].nodes)
         raise ConflictError(
-            f"'{parsed.name}' is a driver built into the agent ({stations}): choose another name"
+            f"'{parsed.name}' is a driver built into a module (nodes {names}): choose another name"
         )
     driver = Driver(name=parsed.name, label=parsed.label, definition=dict(parsed.raw))
     session.add(driver)

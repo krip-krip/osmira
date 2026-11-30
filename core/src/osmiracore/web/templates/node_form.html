@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ "New node" if is_new else form.id }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/nodes">Nodes</a> /</p>
+<h1>{{ "New node" if is_new else "Node " ~ form.id }}</h1>
+{% include "_errors.html" %}
+<form method="post" class="form">
+  <fieldset>
+    <legend>Node (a machine with an Osmira agent)</legend>
+    <label>Id
+      {% if is_new %}
+        <input name="id" value="{{ form.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" placeholder="panelTest">
+        <small>The <code>node_id</code> in the agent.toml of the machine (its hostname by default). Cannot be changed later.</small>
+      {% else %}
+        <input value="{{ form.id }}" disabled>
+      {% endif %}
+    </label>
+    <label>Label <input name="label" value="{{ form.label }}" required maxlength="64" placeholder="Pi régie 1"></label>
+    <label>Max decoders
+      <input name="max_decoders" value="{{ form.max_decoders }}" type="number" min="0">
+      <small>Streams decoded permanently, all its instances together: 4 for a Pi 4 in 1080p50.</small>
+    </label>
+    <label>Video outputs
+      <input name="outputs" value="{{ form.outputs }}" type="number" min="0">
+      <small>Physical outputs (HDMI), shared by its instances: 2 on a Pi 4.</small>
+    </label>
+  </fieldset>
+  <div class="buttons">
+    <button type="submit" class="primary">{{ "Create" if is_new else "Save" }}</button>
+    <a class="button" href="/nodes">Cancel</a>
+    {% if not is_new %}<a class="button" href="/nodes/{{ form.id }}/metrics">Metrics</a>{% endif %}
+  </div>
+</form>
+
+{% if not is_new %}
+<section>
+  <h2>Instances on this node</h2>
+  {% for i in instances %}
+    <p><a href="/instances/{{ i.id }}">{{ i.label }} <code>{{ i.id }}</code></a> <span class="muted">{{ i.module }}, {{ i.outputs }} output{{ "s" if i.outputs > 1 }}{% if not i.enabled %}, disabled{% endif %}</span></p>
+  {% else %}
+    <p class="empty">None yet.</p>
+  {% endfor %}
+  <p><a class="button" href="/instances/new?node_id={{ form.id }}">New instance on this node</a></p>
+</section>
+
+<section class="catalog">
+  <h2>What this node can do</h2>
+  {% if catalog %}{% set c = catalog.catalog %}
+    <p class="note">Reported by agent {{ catalog.agent_version or "?" }}, last received {{ catalog.received_at }} UTC.</p>
+    <dl class="facts">
+      <dt>Camera drivers</dt>
+      <dd>{% for d in c.drivers %}{{ d.label or d.name }} <code>{{ d.name }}</code>{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</dd>
+      <dt>Input types</dt>
+      <dd>{% for i in c.inputs %}{{ i.label or i.name }} <code>{{ i.name }}</code>{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</dd>
+      <dt>Gamepad models</dt>
+      <dd>{% for g in c.gamepads %}{{ g.label or g.id }} <code>{{ g.id }}</code>{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</dd>
+    </dl>
+  {% else %}
+    <p class="empty">Not reported yet: the agent sends it with its status.</p>
+  {% endif %}
+</section>
+
+<form method="post" action="/nodes/{{ form.id }}/delete" class="danger-zone"
+      onsubmit="return confirm('Delete node {{ form.id }}?')">
+  <button type="submit" class="danger">Delete this node</button>
+  <small>Refused while instances run on it.</small>
+</form>
+{% endif %}
+{% endblock %}

@@ -54,5 +54,4 @@ them on the fly: each rename has its own pull request.
 
 | Legacy | Becomes | Refactor step |
 |---|---|---|
-| `station` (Core, API, agent) | node + instance | 4 |
 | `MediaServer` | instance of module `mediamtx` | 5 |

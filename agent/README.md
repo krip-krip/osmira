@@ -24,9 +24,11 @@ What it does:
 5. sends the Core the switches made locally (the gamepad), keeping them
    while the Core is unreachable.
 
-The Core always receives the connection from the agent (ADR 0005). Until the
-Core has nodes (ADR 0019 step 4), the agent uses the station routes and sees
-a station as a node running one OsmiraCam instance (`legacy.py`).
+The Core always receives the connection from the agent (ADR 0005): routes
+`/api/nodes/{id}/config`, `/events`, `/status`, and
+`/api/instances/{id}/outputs/{n}/selection` for a local switch. `legacy.py`
+only takes over the state and refuses the `agent.toml` of agents older than
+ADR 0019 step 3 (removed after the bench test).
 
 ## Modules and adapters
 

@@ -1,5 +1,6 @@
-"""Curves of a station's system figures (CPU, temperature, memory, CMA,
-network, power flags) and of the streams it receives."""
+"""Curves of a node's system figures (CPU, temperature, memory, CMA,
+network, power flags, programs of its modules) and of the streams its
+instances receive."""
 
 import time
 from collections.abc import Callable
@@ -9,9 +10,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import StationMetric, StationSample
-from osmiracore.schemas import StationMetricsSeries
-from osmiracore.services.links import counter_delta, station_srt_delta
+from osmiracore.models import Instance, InstanceSample, NodeMetric
+from osmiracore.schemas import NodeMetricsSeries
+from osmiracore.services.links import counter_delta, instance_srt_delta
 
 DEFAULT_POINTS = 600
 UNDER_VOLTAGE = 0x1
@@ -29,32 +30,48 @@ GAUGES: dict[str, Callable[[list[float]], float]] = {
     "swap_used_mb": max,
     "cma_free_mb": min,
     "disk_used_pct": max,
-    "ptzview_cpu_pct": lambda v: sum(v) / len(v),
-    "ptzview_rss_mb": max,
+    "player_cpu_pct": lambda v: sum(v) / len(v),
+    "player_rss_mb": max,
     "agent_rss_mb": max,
 }
 
 
+def _player(row: NodeMetric, key: str) -> float | None:
+    """CPU or memory of the programs the node's modules run (OsmiraCam:
+    osmiracam-player), all together."""
+    values = [p.get(key) for p in (row.processes or {}).values() if isinstance(p, dict)]
+    numbers = [float(v) for v in values if isinstance(v, int | float)]
+    return sum(numbers) if numbers else None
+
+
+def _value(row: NodeMetric, key: str) -> float | None:
+    if key == "player_cpu_pct":
+        return _player(row, "cpu_pct")
+    if key == "player_rss_mb":
+        return _player(row, "rss_mb")
+    return getattr(row, key)
+
+
 def series(
     session: Session,
-    station_id: str,
+    node_id: str,
     since: float,
     until: float | None = None,
     points: int = DEFAULT_POINTS,
     now: float | None = None,
-) -> StationMetricsSeries:
+) -> NodeMetricsSeries:
     now = time.time() if now is None else now
     until = now if until is None else until
     bucket = max(5.0, (until - since) / max(points, 1))
     count = int((until - since) // bucket) + 1
     rows = session.scalars(
-        select(StationMetric)
+        select(NodeMetric)
         .where(
-            StationMetric.station_id == station_id,
-            StationMetric.ts >= since,
-            StationMetric.ts <= until,
+            NodeMetric.node_id == node_id,
+            NodeMetric.ts >= since,
+            NodeMetric.ts <= until,
         )
-        .order_by(StationMetric.ts, StationMetric.id)
+        .order_by(NodeMetric.ts, NodeMetric.id)
     ).all()
 
     gauges: dict[str, list[list[float]]] = {k: [[] for _ in range(count)] for k in GAUGES}
@@ -71,11 +88,11 @@ def series(
         "reboots": 0,
         "samples": len(rows),
     }
-    prev: StationMetric | None = None
+    prev: NodeMetric | None = None
     for row in rows:
         i = int((row.ts - since) // bucket)
         for key in GAUGES:
-            value = getattr(row, key)
+            value = _value(row, key)
             if value is not None:
                 gauges[key][i].append(float(value))
         if row.throttled is not None:
@@ -95,8 +112,8 @@ def series(
         _summarise(summary, row, prev)
         prev = row
 
-    return StationMetricsSeries(
-        station_id=station_id,
+    return NodeMetricsSeries(
+        node_id=node_id,
         bucket_s=round(bucket, 2),
         t=[round(since + i * bucket, 1) for i in range(count)],
         series={
@@ -125,13 +142,13 @@ def series(
             }
             for iface, per in sorted(net.items())
         },
-        sources=_source_series(session, station_id, since, until, bucket, count),
+        sources=_source_series(session, node_id, since, until, bucket, count),
         latest=_latest(rows[-1], now) if rows else None,
         summary=summary,
     )
 
 
-def _summarise(summary: dict[str, Any], row: StationMetric, prev: StationMetric | None) -> None:
+def _summarise(summary: dict[str, Any], row: NodeMetric, prev: NodeMetric | None) -> None:
     def keep(key: str, value: float | None, pick: Callable[[float, float], float]) -> None:
         if value is not None:
             summary[key] = value if summary[key] is None else pick(summary[key], value)
@@ -153,24 +170,26 @@ def _summarise(summary: dict[str, Any], row: StationMetric, prev: StationMetric 
 
 
 def _source_series(
-    session: Session, station_id: str, since: float, until: float, bucket: float, count: int
+    session: Session, node_id: str, since: float, until: float, bucket: float, count: int
 ) -> dict[str, dict[str, list[float | None]]]:
+    """Per source, what the node's instances receive (current instances)."""
+    instance_ids = select(Instance.id).where(Instance.node_id == node_id)
     rows = session.scalars(
-        select(StationSample)
+        select(InstanceSample)
         .where(
-            StationSample.station_id == station_id,
-            StationSample.source_id.is_not(None),
-            StationSample.ts >= since,
-            StationSample.ts <= until,
+            InstanceSample.instance_id.in_(instance_ids),
+            InstanceSample.source_id.is_not(None),
+            InstanceSample.ts >= since,
+            InstanceSample.ts <= until,
         )
-        .order_by(StationSample.ts, StationSample.id)
+        .order_by(InstanceSample.ts, InstanceSample.id)
     ).all()
     fps: dict[str, list[list[float]]] = {}
     errors: dict[str, list[float | None]] = {}
     dropped: dict[str, list[float | None]] = {}
     lost: dict[str, list[int]] = {}
     packets: dict[str, list[int]] = {}
-    prev: dict[str, StationSample] = {}
+    prev: dict[str, InstanceSample] = {}
     for row in rows:
         cam = row.source_id or ""
         i = int((row.ts - since) // bucket)
@@ -183,7 +202,7 @@ def _source_series(
         if before is not None:
             if row.decode_errors is not None and before.decode_errors is not None:
                 errs[i] = (errs[i] or 0) + counter_delta(row.decode_errors, before.decode_errors)
-            d = station_srt_delta(row, before)
+            d = instance_srt_delta(row, before)
             if d is not None:
                 drops[i] = (drops[i] or 0) + d.dropped
                 cam_lost[i] += d.lost
@@ -203,13 +222,13 @@ def _source_series(
     }
 
 
-def _latest(row: StationMetric, now: float) -> dict[str, Any]:
+def _latest(row: NodeMetric, now: float) -> dict[str, Any]:
     flags = row.throttled
     return {
         "seen": datetime.fromtimestamp(row.ts, UTC).isoformat(timespec="seconds"),
         "seconds_since": round(max(0.0, now - row.ts), 1),
         **{
-            key: getattr(row, key)
+            key: _value(row, key)
             for key in (
                 "cpu_pct",
                 "load1",
@@ -222,12 +241,13 @@ def _latest(row: StationMetric, now: float) -> dict[str, Any]:
                 "cma_free_mb",
                 "disk_used_pct",
                 "uptime_s",
-                "ptzview_cpu_pct",
-                "ptzview_rss_mb",
+                "player_cpu_pct",
+                "player_rss_mb",
                 "agent_cpu_pct",
                 "agent_rss_mb",
             )
         },
+        "processes": row.processes or {},
         "throttled": flags,
         "under_voltage_now": bool(flags & UNDER_VOLTAGE) if flags is not None else None,
         "throttled_now": bool(flags & THROTTLING) if flags is not None else None,

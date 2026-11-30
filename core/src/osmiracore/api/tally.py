@@ -1,5 +1,5 @@
 """/api/tally and /api/umd: tally and UMD of the sources, for the web page and
-the modules (mixer). Pushed to the stations over SSE ('tally', 'umd')."""
+the modules (mixer). Pushed to the instances over SSE ('tally', 'umd')."""
 
 from fastapi import APIRouter
 

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ "New instance" if is_new else form.id }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/instances">Instances</a> /</p>
+<h1>{{ "New instance" if is_new else "Instance " ~ form.id }}</h1>
+{% include "_errors.html" %}
+<form method="post" class="form">
+  <fieldset>
+    <legend>Instance (a module running on a node)</legend>
+    <label>Id
+      {% if is_new %}
+        <input name="id" value="{{ form.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" placeholder="cam-op1">
+        <small>Unique in the whole system. Cannot be changed later.</small>
+      {% else %}
+        <input value="{{ form.id }}" disabled>
+      {% endif %}
+    </label>
+    <label>Label <input name="label" value="{{ form.label }}" required maxlength="64" placeholder="Cadreur 1"></label>
+    <label>Node
+      <select name="node_id" required>
+        <option value="">–</option>
+        {% for n in nodes %}<option value="{{ n.id }}" {% if form.node_id == n.id %}selected{% endif %}>{{ n.label }} ({{ n.id }})</option>{% endfor %}
+      </select>
+      <small>The machine that runs it. <a href="/nodes/new">New node</a></small>
+    </label>
+    <label>Module
+      <select name="module">
+        {% for m in modules %}<option value="{{ m }}" {% if form.module == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+      </select>
+      <small>OsmiraCam: camera operator position (“poste cadreur”).</small>
+    </label>
+    <label>Video outputs
+      <input name="outputs" value="{{ form.outputs }}" type="number" min="1">
+      <small>Columns of this instance in the matrix; taken from the node's outputs.</small>
+    </label>
+    <label class="check"><input type="checkbox" name="enabled" value="true" {% if form.enabled %}checked{% endif %}> Enabled
+      <small>A disabled instance is not sent to its node.</small>
+    </label>
+  </fieldset>
+  <fieldset>
+    <legend>Gamepad</legend>
+    <label>Profile
+      <select name="profile_id">
+        <option value="">Built-in profile of the agent</option>
+        {% for p in profiles %}<option value="{{ p.id }}" {% if form.profile_id == p.id %}selected{% endif %}>{{ p.label }} ({{ p.id }})</option>{% endfor %}
+      </select>
+      <small>Mapping, sensitivity and rumble: <a href="/profiles">Profiles</a>.</small>
+    </label>
+    <label>Follows output
+      <input name="gamepad_output" value="{{ form.gamepad_output }}" type="number" min="1">
+      <small>The gamepad drives the camera shown on this output.</small>
+    </label>
+  </fieldset>
+  <div class="buttons">
+    <button type="submit" class="primary">{{ "Create" if is_new else "Save" }}</button>
+    <a class="button" href="/instances">Cancel</a>
+    {% if not is_new %}<a class="button" href="/instances/{{ form.id }}/rights">Sources &amp; rights</a>{% endif %}
+  </div>
+</form>
+
+{% if not is_new %}
+<form method="post" action="/instances/{{ form.id }}/delete" class="danger-zone"
+      onsubmit="return confirm('Delete instance {{ form.id }}? Its rights and matrix selections go with it.')">
+  <button type="submit" class="danger">Delete this instance</button>
+</form>
+{% endif %}
+{% endblock %}

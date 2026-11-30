@@ -9,7 +9,7 @@ from pathlib import Path
 class Settings:
     # SQLite database file (created on first start).
     db_path: Path
-    # A station is offline when its last status is older than this (it sends
+    # An instance is offline when its last status is older than this (it sends
     # one every 5 s by default).
     online_timeout_s: float = 15.0
     # SRT statistics read from the media servers (ADR 0010).

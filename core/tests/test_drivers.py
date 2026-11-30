@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from conftest import add_node_instance, instance_config
 from test_catalog import PANASONIC as REPORTED_PANASONIC
 from test_catalog import catalog, post_status
 
@@ -36,17 +37,17 @@ def source_with(client, driver: str, options: dict | None = None):
 
 
 @pytest.fixture
-def station(client):
-    client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
+def instance(client):
+    add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
     return client
 
 
 def drive_right(client) -> None:
     full = {"position": 1, "decode": True, "view": True, "control": True}
-    assert client.put("/api/stations/panelTest/rights/cam1", json=full).status_code == 200
+    assert client.put("/api/instances/panelTest/rights/cam1", json=full).status_code == 200
 
 
-# --- the same rules as the stations ---------------------------------------------------
+# --- the same rules as the instances ---------------------------------------------------
 
 
 def test_core_and_agent_check_definitions_with_the_same_code():
@@ -92,13 +93,13 @@ def test_taken_names_are_refused(client, name):
     assert create(client, {**DEFINITION, "name": name}).status_code == 409
 
 
-def test_name_of_a_builtin_driver_is_refused(station):
-    post_status(station, "panelTest", catalog(REPORTED_PANASONIC))
+def test_name_of_a_builtin_driver_is_refused(instance):
+    post_status(instance, "panelTest", catalog(REPORTED_PANASONIC))
 
-    response = create(station, {**DEFINITION, "name": "panasonic_aw"})
+    response = create(instance, {**DEFINITION, "name": "panasonic_aw"})
 
     assert response.status_code == 409
-    assert "built into the agent (panelTest)" in response.json()["detail"]
+    assert "built into a module (nodes panelTest)" in response.json()["detail"]
 
 
 def test_update_keeps_the_name(client):
@@ -128,29 +129,31 @@ def test_examples_are_offered(client):
     assert client.get("/api/drivers/examples").json() == {EXAMPLE.stem: DEFINITION}
 
 
-# --- sent to the stations -------------------------------------------------------------
+# --- sent to the instances -------------------------------------------------------------
 
 
-def test_config_carries_the_definition(station):
-    create(station)
-    assert source_with(station, NAME).status_code == 201
-    drive_right(station)
+def test_config_carries_the_definition(instance):
+    create(instance)
+    assert source_with(instance, NAME).status_code == 201
+    drive_right(instance)
 
-    control = station.get("/api/stations/panelTest/config").json()["sources"][0]["control"]
+    control = instance_config(instance.get("/api/nodes/panelTest/config").json())["sources"][0][
+        "control"
+    ]
 
     assert control["driver"] == NAME
     assert control["definition"] == DEFINITION
 
 
-def test_editing_a_used_driver_changes_the_config_version(station):
-    create(station)
-    source_with(station, NAME)
-    drive_right(station)
-    before = station.get("/api/stations/panelTest/config").json()["version"]
+def test_editing_a_used_driver_changes_the_config_version(instance):
+    create(instance)
+    source_with(instance, NAME)
+    drive_right(instance)
+    before = instance.get("/api/nodes/panelTest/config").json()["version"]
 
-    station.put(f"/api/drivers/{NAME}", json={**DEFINITION, "label": "UE150"})
+    instance.put(f"/api/drivers/{NAME}", json={**DEFINITION, "label": "UE150"})
 
-    assert station.get("/api/stations/panelTest/config").json()["version"] != before
+    assert instance.get("/api/nodes/panelTest/config").json()["version"] != before
 
 
 def test_declarative_driver_has_no_options(client):
@@ -162,15 +165,15 @@ def test_declarative_driver_has_no_options(client):
     assert "unknown to driver" in response.json()["detail"]
 
 
-def test_station_without_the_engine_is_flagged(station):
-    create(station)
-    source_with(station, NAME)
-    drive_right(station)
+def test_instance_without_the_engine_is_flagged(instance):
+    create(instance)
+    source_with(instance, NAME)
+    drive_right(instance)
 
-    post_status(station, "panelTest", catalog(REPORTED_PANASONIC))  # older agent: no engines
-    old = station.get("/sources").text
-    post_status(station, "panelTest", {**catalog(REPORTED_PANASONIC), "engines": {"http": 1}})
-    new = station.get("/sources").text
+    post_status(instance, "panelTest", catalog(REPORTED_PANASONIC))  # older agent: no engines
+    old = instance.get("/sources").text
+    post_status(instance, "panelTest", {**catalog(REPORTED_PANASONIC), "engines": {"http": 1}})
+    new = instance.get("/sources").text
 
     assert "panelTest cannot run declarative drivers" in old
     assert "cannot run declarative drivers" not in new

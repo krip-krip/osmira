@@ -2,7 +2,6 @@ import asyncio
 from pathlib import Path
 
 import pytest
-from osmira_agent import legacy
 from osmira_agent.settings import Settings
 from osmira_agent.store import NodeConfigStore
 
@@ -10,7 +9,7 @@ from osmiracam import settings as cam_settings
 from osmiracam.adapter import OsmiraCamAdapter
 from osmiracam.settings import PlayerSettings
 
-STATION = "panelTest"  # node id, station id and instance id while the Core knows stations
+STATION = "panelTest"  # node id and instance id in these tests
 
 
 @pytest.fixture
@@ -19,9 +18,10 @@ def anyio_backend():
 
 
 def core_config(sources: list[tuple[str, int, bool]], version: str = "sha256:v1") -> dict:
-    """Configuration as sent by OsmiraCore: sources = [(id, position, view), ...]."""
+    """Configuration of the OsmiraCam instance as the Core sends it (inside the
+    node configuration): sources = [(id, position, view), ...]."""
     return {
-        "station": {"id": STATION, "label": "Cadreur 1", "max_decoders": 4, "outputs": 1},
+        "instance": {"id": STATION, "label": "Cadreur 1", "outputs": 1},
         "version": version,
         "sources": [
             {
@@ -85,9 +85,38 @@ def conf_path(settings: Settings) -> Path:
     return instance_dir(settings) / "osmiracam-player.conf"
 
 
+def node_config(data: dict) -> dict:
+    """The node configuration carrying one instance configuration."""
+    return {
+        "node": {"id": STATION, "label": "Pi 1"},
+        "version": data["version"],
+        "instances": [
+            {"id": STATION, "module": "osmiracam", "version": data["version"], "config": data}
+        ],
+    }
+
+
+def node_state(data: dict) -> dict:
+    """A "state" event of the node from the instance's view of it
+    (config_version, selections, sources)."""
+    state = {
+        "config_version": data.get("config_version"),
+        "instances": {STATION: {"selections": data.get("selections", [])}},
+    }
+    if "sources" in data:  # absent: a Core older than tally and UMD
+        state["sources"] = data["sources"]
+    return state
+
+
+def instance_status(status: dict) -> dict:
+    """What the OsmiraCam instance reports in the node status."""
+    [instance] = [i for i in status["instances"] if i["id"] == STATION]
+    return instance["status"]
+
+
 def save_config(settings: Settings, data: dict) -> None:
-    """Store a station configuration as the agent keeps it (a node configuration)."""
-    NodeConfigStore(settings.state_dir).save(legacy.station_to_node(data, STATION))
+    """Store an instance configuration as the agent keeps it (a node configuration)."""
+    NodeConfigStore(settings.state_dir).save(node_config(data))
 
 
 def stored_version(settings: Settings) -> str:

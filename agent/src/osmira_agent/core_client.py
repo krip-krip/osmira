@@ -1,8 +1,6 @@
 """HTTP client for OsmiraCore. The agent always opens the connection (ADR 0005).
-
-Until the Core has nodes (ADR 0019 step 4) it uses the station routes, the
-node id being the station id; legacy.py turns the answer into a node
-configuration."""
+Routes of the node (ADR 0019): /api/nodes/{id}/config, /events, /status;
+a local switch goes to /api/instances/{id}/outputs/{n}/selection."""
 
 import json
 from collections.abc import AsyncIterator
@@ -10,8 +8,6 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx2
-
-from osmira_agent import legacy
 
 # The Core sends a keep-alive comment every 15 s on the event stream: after
 # 45 s of silence the connection is considered dead and reopened.
@@ -42,9 +38,7 @@ class CoreClient:
         """New node configuration, or None if it has not changed since known_version."""
         headers = {"If-None-Match": f'"{known_version}"'} if known_version else {}
         try:
-            response = await self._http.get(
-                f"/api/stations/{self._node_id}/config", headers=headers
-            )
+            response = await self._http.get(f"/api/nodes/{self._node_id}/config", headers=headers)
         except httpx2.HTTPError as exc:
             raise CoreUnavailable(f"cannot reach the Core: {exc!r}") from exc
         if response.status_code == 304:
@@ -55,14 +49,14 @@ class CoreClient:
                 f"'{self._node_id}': {response.text[:200]}"
             )
         try:
-            return legacy.station_to_node(response.json(), self._node_id)
-        except (ValueError, KeyError, TypeError, AttributeError) as exc:
-            raise CoreUnavailable(f"Core sent an unusable configuration: {exc!r}") from exc
+            return response.json()
+        except ValueError as exc:
+            raise CoreUnavailable("Core sent invalid JSON") from exc
 
     async def post_status(self, status: dict[str, Any]) -> None:
         """Report the node status (also its heartbeat)."""
         try:
-            response = await self._http.post(f"/api/stations/{self._node_id}/status", json=status)
+            response = await self._http.post(f"/api/nodes/{self._node_id}/status", json=status)
         except httpx2.HTTPError as exc:
             raise CoreUnavailable(f"cannot reach the Core: {exc!r}") from exc
         if response.status_code >= 300:
@@ -73,10 +67,9 @@ class CoreClient:
     async def put_selection(self, instance_id: str, output: int, source_id: str) -> None:
         """Tell the Core which source an instance shows on an output (a
         switch made locally, with the gamepad: ADR 0016 §7)."""
-        del instance_id  # station routes: the instance is the station (legacy.py)
         try:
             response = await self._http.put(
-                f"/api/stations/{self._node_id}/outputs/{output}/selection",
+                f"/api/instances/{instance_id}/outputs/{output}/selection",
                 json={"source_id": source_id},
             )
         except httpx2.HTTPError as exc:
@@ -94,7 +87,7 @@ class CoreClient:
 
         Raises CoreUnavailable when the connection fails or breaks.
         """
-        url = f"/api/stations/{self._node_id}/events"
+        url = f"/api/nodes/{self._node_id}/events"
         timeout = httpx2.Timeout(5.0, read=EVENTS_READ_TIMEOUT_S)
         try:
             async with self._http.stream("GET", url, timeout=timeout) as response:

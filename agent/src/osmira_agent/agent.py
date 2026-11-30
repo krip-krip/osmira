@@ -5,9 +5,9 @@ with its latest configuration, routes the Core's events, reports the status.
   instances run even when the Core is unreachable.
 - Listen to the Core's event stream (SSE): "config_changed" (and a "state"
   with another version) fetches the new configuration; "select" goes to the
-  instance it names (all of them while the Core speaks of stations); "tally",
-  "umd" and "state" concern sources, so every instance gets them. The stream
-  is reopened after any break.
+  instance it names; "tally" and "umd" concern sources, so every instance
+  gets them; "state" is split, each instance getting its selections. The
+  stream is reopened after any break.
 - Also ask the Core for a newer configuration every poll_interval_s, as a
   fallback (If-None-Match: a 304 costs almost nothing).
 - Send the status every status_interval_s (the Core's heartbeat): node
@@ -160,7 +160,7 @@ class Agent:
         if event.name == "state" and event.data.get("config_version") != self.version:
             await self.refresh()
         for instance in self._targets(event):
-            forwarded = self._without_pending(instance.id, event)
+            forwarded = self._without_pending(instance.id, self._for_instance(instance, event))
             if forwarded is not None:
                 await instance.handle_event(forwarded)
         if event.name == "state":
@@ -171,6 +171,22 @@ class Agent:
         if isinstance(named, str):
             return [self.instances[named]] if named in self.instances else []
         return list(self.instances.values())
+
+    @staticmethod
+    def _for_instance(instance: Instance, event: Event) -> Event:
+        """The node's "state" as one instance sees it: its configuration
+        version, its selections, the sources' tally and UMD."""
+        if event.name != "state":
+            return event
+        per_instance = event.data.get("instances")
+        mine = per_instance.get(instance.id, {}) if isinstance(per_instance, dict) else {}
+        data: dict[str, Any] = {
+            "config_version": instance.version,
+            "selections": mine.get("selections", []) if isinstance(mine, dict) else [],
+        }
+        if "sources" in event.data:
+            data["sources"] = event.data["sources"]
+        return Event("state", data)
 
     def _without_pending(self, instance_id: str, event: Event) -> Event | None:
         """Hide the Core's choice for outputs switched locally and not yet
@@ -266,17 +282,17 @@ class Agent:
             "system": {"uptime_s": node_info.uptime_s(), "temp_c": node_info.temperature_c()},
             # Drivers, input types, gamepad models...: the Core keeps the last one.
             "catalog": self._catalog,
-            "instances": [instance.summary() for instance in self.instances.values()],
+            "instances": [],
         }
         for instance in self.instances.values():
-            part = await instance.status()
-            if not part:
-                continue
-            # The Core still knows stations: the instance's figures go at the top.
+            part = await instance.status() or {}
+            # Figures of the node seen by the instance (CMA, temperature...).
             system = part.pop("system", None)
             if isinstance(system, dict):
                 result["system"].update(system)
-            result.update(part)
+            summary = instance.summary()
+            summary["status"] = part
+            result["instances"].append(summary)
         return result
 
     async def report(self, stop: asyncio.Event) -> None:

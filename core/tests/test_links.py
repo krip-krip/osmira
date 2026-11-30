@@ -4,23 +4,24 @@ import time
 from datetime import UTC, datetime
 
 import pytest
+from conftest import add_node_instance, flat_status
 
-from osmiracore.models import SrtSample, StationSample
-from osmiracore.schemas import PlayerSource, PlayerStatus, StationStatusIn
+from osmiracore.models import InstanceSample, SrtSample
+from osmiracore.schemas import NodeStatusIn, PlayerSource, PlayerStatus
 from osmiracore.services import links
 from osmiracore.services import status as heartbeat
 
 T0 = 1_000_000.0  # fixed clock for the samples
 
 
-def srt(ts, link, path, conn, packets, lost, station=None, remote=None, **extra) -> SrtSample:
+def srt(ts, link, path, conn, packets, lost, instance=None, remote=None, **extra) -> SrtSample:
     return SrtSample(
         ts=ts,
         server_id="mtx",
         link=link,
         path=path,
         source_id=None,
-        station_id=station,
+        instance_id=instance,
         connection_id=conn,
         remote_addr=remote,
         rtt_ms=extra.get("rtt", 5.0),
@@ -34,9 +35,9 @@ def srt(ts, link, path, conn, packets, lost, station=None, remote=None, **extra)
     )
 
 
-def status(*cams: tuple[str, float, int, int]) -> StationStatusIn:
+def status(*cams: tuple[str, float, int, int]) -> NodeStatusIn:
     """cams: (source_id, fps, connects, decode_errors)."""
-    return StationStatusIn(
+    return flat_status(
         agent_version="0.1.0",
         player=PlayerStatus(
             running=True,
@@ -61,7 +62,7 @@ def setup(client):
     client.post(
         "/api/media-servers", json={"id": "mtx", "label": "MediaMTX", "api_url": "http://m:9997"}
     )
-    client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
+    add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
     client.post(
         "/api/sources",
         json={
@@ -88,19 +89,19 @@ def setup(client):
                 srt(T0 + 10, "source", "cam1", "B", 0, 0),
                 srt(T0 + 15, "source", "cam1", "B", 500, 5),
                 # server -> panelTest (tagged) and an untagged reader
-                srt(T0, "station", "cam1", "r1", 1000, 0, station="panelTest", rtt=4.0),
+                srt(T0, "instance", "cam1", "r1", 1000, 0, instance="panelTest", rtt=4.0),
                 srt(
                     T0 + 5,
-                    "station",
+                    "instance",
                     "cam1",
                     "r1",
                     3000,
                     80,
-                    station="panelTest",
+                    instance="panelTest",
                     rtt=8.0,
                     dropped=2,
                 ),
-                srt(T0 + 5, "station", "cam1", "r9", 100, 0, remote="10.0.0.9:4000"),
+                srt(T0 + 5, "instance", "cam1", "r9", 100, 0, remote="10.0.0.9:4000"),
             ]
         )
         session.commit()
@@ -126,10 +127,10 @@ def test_one_link_per_pair_of_ends(setup):
     found = summaries(setup)
 
     assert sorted(found) == [
-        "server_station|mtx|cam1|?10.0.0.9",
-        "server_station|mtx|cam1|panelTest",
+        "server_instance|mtx|cam1|?10.0.0.9",
+        "server_instance|mtx|cam1|panelTest",
+        "source_instance|cam5|panelTest",
         "source_server|mtx|cam1",
-        "source_station|cam5|panelTest",
     ]
 
 
@@ -141,11 +142,11 @@ def test_source_to_server_adds_up_its_connections(setup):
     assert link.packets_lost == 10 + 5
     assert link.loss_percent == 1.0
     assert link.duration_s == 15.0
-    assert link.fps_avg is None  # no station on this side
+    assert link.fps_avg is None  # no instance on this side
 
 
-def test_server_to_station_has_both_sides(setup):
-    link = summaries(setup)["server_station|mtx|cam1|panelTest"]
+def test_server_to_instance_has_both_sides(setup):
+    link = summaries(setup)["server_instance|mtx|cam1|panelTest"]
 
     assert link.source_id == "cam1"
     assert (link.packets, link.packets_lost, link.packets_dropped) == (2000, 80, 2)
@@ -154,10 +155,10 @@ def test_server_to_station_has_both_sides(setup):
     assert link.fps_min == 49.0 and link.decode_errors == 3 and link.reconnects == 0
 
 
-def test_direct_link_has_station_figures_only(setup):
-    link = summaries(setup)["source_station|cam5|panelTest"]
+def test_direct_link_has_instance_figures_only(setup):
+    link = summaries(setup)["source_instance|cam5|panelTest"]
 
-    assert link.kind == "source_station"
+    assert link.kind == "source_instance"
     assert link.connections is None and link.loss_percent is None
     assert link.no_picture_s == 5.0  # one 5 s interval at 0 fps
     assert link.reconnects == 1
@@ -169,14 +170,14 @@ def test_active_and_ended_links(setup):
     recent = summaries(setup, now=T0 + 21)  # active means seen in the last 15 s
 
     assert not any(x.active for x in late.values())
-    assert recent["source_station|cam5|panelTest"].active is True
-    assert recent["server_station|mtx|cam1|?10.0.0.9"].active is False  # last seen at T0+5
+    assert recent["source_instance|cam5|panelTest"].active is True
+    assert recent["server_instance|mtx|cam1|?10.0.0.9"].active is False  # last seen at T0+5
 
 
 def test_series_buckets(setup):
     with setup.app.state.session_factory() as session:
         s = links.series(
-            session, "server_station|mtx|cam1|panelTest", since=T0, until=T0 + 10, points=2
+            session, "server_instance|mtx|cam1|panelTest", since=T0, until=T0 + 10, points=2
         )
 
     assert s.bucket_s == 5.0
@@ -194,8 +195,8 @@ def test_period_filters_the_samples(setup):
 
     assert {x.id for x in found} == {
         "source_server|mtx|cam1",
-        "server_station|mtx|cam1|panelTest",
-        "source_station|cam5|panelTest",
+        "server_instance|mtx|cam1|panelTest",
+        "source_instance|cam5|panelTest",
     }
 
 
@@ -208,11 +209,11 @@ def test_api_defaults_to_since_the_core_started(setup):
     assert setup.get("/api/links").json() == []
 
     old = setup.get("/api/links", params={"since": iso(T0 - 1), "until": iso(T0 + 100)}).json()
-    setup.post("/api/stations/panelTest/status", json=status(("cam5", 50, 1, 0)).model_dump())
+    setup.post("/api/nodes/panelTest/status", json=status(("cam5", 50, 1, 0)).model_dump())
     recent = setup.get("/api/links").json()
 
     assert len(old) == 4
-    assert [x["id"] for x in recent] == ["source_station|cam5|panelTest"]
+    assert [x["id"] for x in recent] == ["source_instance|cam5|panelTest"]
     assert recent[0]["active"] is True
 
 
@@ -220,7 +221,7 @@ def test_api_series(setup):
     response = setup.get(
         "/api/links/series",
         params={
-            "id": "source_station|cam5|panelTest",
+            "id": "source_instance|cam5|panelTest",
             "since": iso(T0),
             "until": iso(T0 + 10),
             "points": 10,
@@ -234,11 +235,11 @@ def test_api_series(setup):
 
 
 def test_samples_are_recorded_with_each_status(client):
-    client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
-    client.post("/api/stations/panelTest/status", json=status(("cam9", 25, 1, 0)).model_dump())
+    add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
+    client.post("/api/nodes/panelTest/status", json=status(("cam9", 25, 1, 0)).model_dump())
 
     with client.app.state.session_factory() as session:
-        rows = session.query(StationSample).order_by(StationSample.id).all()
+        rows = session.query(InstanceSample).order_by(InstanceSample.id).all()
 
     assert [(r.source_id, r.fps, r.temp_c) for r in rows] == [
         (None, None, 52.0),

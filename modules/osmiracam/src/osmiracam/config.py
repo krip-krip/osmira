@@ -1,5 +1,5 @@
-"""Configuration of an OsmiraCam instance (today the station configuration of
-GET /api/stations/{id}/config, handed over by the agent, which keeps the local
+"""Configuration of an OsmiraCam instance (its part of the node configuration,
+GET /api/nodes/{id}/config, handed over by the agent, which keeps the local
 copy), and the instance's own saved state: selection per output, sources per
 player input."""
 
@@ -28,9 +28,9 @@ class Source:
 
 
 @dataclass(frozen=True)
-class StationConfig:
+class InstanceConfig:
     version: str
-    station_id: str
+    instance_id: str
     outputs: int
     sources: list[Source]  # sorted by position, as sent by the Core
     # Gamepad: the output whose source it drives, and the profile from the
@@ -39,7 +39,9 @@ class StationConfig:
     input_profile: dict[str, Any] | None = None
 
     @classmethod
-    def from_json(cls, data: dict[str, Any]) -> "StationConfig":
+    def from_json(cls, data: dict[str, Any]) -> "InstanceConfig":
+        # "station": configuration saved before ADR 0019 (taken over once).
+        header = data["instance"] if "instance" in data else data["station"]
         sources = [
             Source(
                 id=c["id"],
@@ -56,8 +58,8 @@ class StationConfig:
         gamepad = data.get("input") or {}
         return cls(
             version=data["version"],
-            station_id=data["station"]["id"],
-            outputs=data["station"].get("outputs", 1),
+            instance_id=header["id"],
+            outputs=header.get("outputs", 1),
             sources=sorted(sources, key=lambda c: c.position),
             input_output=int(gamepad.get("output", 1)),
             input_profile=gamepad.get("profile"),

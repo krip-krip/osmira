@@ -9,7 +9,7 @@
   <div class="scroll">
     <table class="list tally">
       <thead>
-        <tr><th>Source</th><th>Tally</th><th>UMD</th><th>Stations</th></tr>
+        <tr><th>Source</th><th>Tally</th><th>UMD</th><th>Instances</th></tr>
       </thead>
       <tbody>
         {% for s in states %}
@@ -34,7 +34,7 @@
             </form>
           </td>
           <td class="mono">
-            {% for station_id in stations.get(s.source_id, []) %}{{ station_id }}{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor %}
+            {% for instance_id in instances.get(s.source_id, []) %}{{ instance_id }}{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor %}
           </td>
         </tr>
         {% endfor %}

@@ -10,16 +10,16 @@ dernière configuration (`state/node-config.json`) ; il la transmet à
 l'instance OsmiraCam, qui garde ses propres fichiers dans
 `state/<instance>/`. L'instance :
 
-1. reçoit la configuration du poste (aujourd'hui
-   `GET /api/stations/<id>/config`, l'instance porte l'identifiant de la station) ;
+1. reçoit sa configuration, partie de celle du node
+   (`GET /api/nodes/<node>/config`) ;
 2. écrit `osmiracam-player.conf` à partir de cette configuration ;
 3. lance `osmiracam-player`, le relance s'il s'arrête, et le relance quand la
    configuration change ;
-4. reçoit, par l'agent, les événements du Core (`GET /api/stations/<id>/events`, SSE) :
+4. reçoit, par l'agent, les événements du Core (`GET /api/nodes/<node>/events`, SSE) :
    - `select` : bascule la sortie concernée sur la caméra choisie dans la
      matrice (`/select/N` pour la sortie 1, `/output/M/select/N` pour les
      autres, sans relance) ; le nombre de sorties vient du Core (`outputs` de
-     la station, 4 au plus) ;
+     l'instance, 4 au plus) ;
    - `config_changed` : l'agent récupère tout de suite la nouvelle configuration ;
    - `state` (à chaque connexion) : se remet à jour ;
    - coupure : l'agent se reconnecte toutes les `events_retry_s` secondes ;
@@ -35,7 +35,7 @@ l'instance OsmiraCam, qui garde ses propres fichiers dans
    sinon profil intégré, sortie 1), seulement pour les caméras où le poste a
    le droit `control`. La croix (ou L1/R1) change de caméra : l'image bascule
    tout de suite, puis l'agent envoie le choix au Core (`PUT
-   /api/stations/<id>/outputs/<n>/selection`) ; Core injoignable : le choix
+   /api/instances/<instance>/outputs/<n>/selection`) ; Core injoignable : le choix
    attend et part à son retour, sans être écrasé par l'ancien choix du Core.
    Un stop part au démarrage, à chaque changement de caméra pilotée, quand
    une caméra devient pilotable, quand la manette est débranchée et à
@@ -50,18 +50,18 @@ la règle udev (plus bas).
 Si le Core n'a choisi aucune caméra (ou une caméra que le poste ne peut pas
 voir), le poste affiche sa première caméra visible (ADR 0009).
 
-L'agent envoie aussi l'**état** du poste au Core toutes les 5 s (`POST /api/stations/<id>/status`,
+L'agent envoie aussi l'**état** du poste au Core toutes les 5 s (`POST /api/nodes/<node>/status`,
 c'est son signal de vie) : versions de l'agent et de la config, caméra
 affichée, flux reçus par `osmiracam-player` (i/s, débit, résolution, erreurs),
 matériel (modèle du Pi, RAM, OS), température, CMA libre. La page Stations du
 Core l'affiche (en ligne / hors ligne).
 
 Identifiant du node : `node_id` dans `agent.toml` (`station_id` accepté),
-ou à défaut le **hostname** du Pi ; c'est aussi l'identifiant de la station
-tant que le Core ne connaît pas les nodes.
+ou à défaut le **hostname** du Pi. L'instance (ex. `cam-op1`) est créée dans
+le Core, page Instances, sur ce node.
 
 Chaque connexion SRT est signée avec l'identifiant du poste
-(`streamid=read:cam1:::station=panelTest`) : le Core attribue ainsi les
+(`streamid=read:cam1:::instance=cam-op1`) : le Core attribue ainsi les
 statistiques SRT lues dans MediaMTX au bon poste, même derrière un relais
 (ADR 0010). Désactivable avec `tag_srt_streamid = false` dans `[osmiracam]`.
 
@@ -223,7 +223,7 @@ caméras. Changer ces droits (ajout, retrait, ordre) est appliqué aussitôt
 la matrice bascule sans relance :
 
 ```
-curl -X PUT http://<core>:8000/api/stations/panelTest/outputs/1/selection \
+curl -X PUT http://<core>:8000/api/instances/cam-op1/outputs/1/selection \
   -H 'Content-Type: application/json' -d '{"source_id": "cam2"}'
 ```
 

@@ -1,9 +1,9 @@
-"""Source shown on each station output, chosen from the Core (ADR 0009)."""
+"""Source shown on each instance output, chosen from the Core (ADR 0009)."""
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import Right, Selection, Source, Station
+from osmiracore.models import Instance, Right, Selection, Source
 from osmiracore.schemas import (
     CellState,
     Matrix,
@@ -12,35 +12,35 @@ from osmiracore.schemas import (
     OutputSelection,
     PlayerOutput,
 )
-from osmiracore.services import sources, stations
+from osmiracore.services import instances, sources
 from osmiracore.services.errors import ConflictError, NotFoundError
 
 
-def set_selection(session: Session, station_id: str, output: int, source_id: str) -> None:
-    station = stations.get_station(session, station_id)
+def set_selection(session: Session, instance_id: str, output: int, source_id: str) -> None:
+    instance = instances.get_instance(session, instance_id)
     sources.get_source(session, source_id)
-    if not 1 <= output <= station.outputs:
-        raise NotFoundError(f"station '{station_id}' has no output {output}")
-    right = session.get(Right, (station_id, source_id))
+    if not 1 <= output <= instance.outputs:
+        raise NotFoundError(f"instance '{instance_id}' has no output {output}")
+    right = session.get(Right, (instance_id, source_id))
     if right is None or not right.view:
-        raise ConflictError(f"station '{station_id}' has no 'view' right on source '{source_id}'")
+        raise ConflictError(f"instance '{instance_id}' has no 'view' right on source '{source_id}'")
 
-    selection = session.get(Selection, (station_id, output))
+    selection = session.get(Selection, (instance_id, output))
     if selection is None:
-        session.add(Selection(station_id=station_id, output=output, source_id=source_id))
+        session.add(Selection(instance_id=instance_id, output=output, source_id=source_id))
     else:
         selection.source_id = source_id
     session.commit()
 
 
-def output_selections(session: Session, station: Station) -> list[OutputSelection]:
-    """One entry per output of the station, source_id None when nothing is chosen."""
+def output_selections(session: Session, instance: Instance) -> list[OutputSelection]:
+    """One entry per output of the instance, source_id None when nothing is chosen."""
     chosen = {
         s.output: s.source_id
-        for s in session.scalars(select(Selection).where(Selection.station_id == station.id))
+        for s in session.scalars(select(Selection).where(Selection.instance_id == instance.id))
     }
     return [
-        OutputSelection(output=n, source_id=chosen.get(n)) for n in range(1, station.outputs + 1)
+        OutputSelection(output=n, source_id=chosen.get(n)) for n in range(1, instance.outputs + 1)
     ]
 
 
@@ -57,12 +57,12 @@ def cell_state(
     decoded: dict[str, str | None],
 ) -> CellState:
     """State of one cell. `selected`: the Core's choice for the output;
-    `shown`: what the station reports on it (None: unknown, e.g. offline);
-    `decoded`: source id -> player state, for the sources the station decodes."""
+    `shown`: what the instance reports on it (None: unknown, e.g. offline);
+    `decoded`: source id -> player state, for the sources the instance decodes."""
     if shown == source_id:
         return "shown"
     if selected == source_id:
-        return "pending"  # stays so until the station shows it, online or not
+        return "pending"  # stays so until the instance shows it, online or not
     if not allowed:
         return "forbidden"
     if source_id in decoded:
@@ -76,46 +76,46 @@ def build_matrix(
     outputs: dict[tuple[str, int], PlayerOutput] | None = None,
     decoded: dict[str, dict[str, str | None]] | None = None,
 ) -> Matrix:
-    """`online`: ids of the stations currently online; `outputs`: what they
+    """`online`: ids of the instances currently online; `outputs`: what they
     report for each output (see services.status.output_states); `decoded`:
-    per online station, the sources it decodes and their state
+    per online instance, the sources it decodes and their state
     (services.status.decoded_sources)."""
     sources = [
         MatrixSource(source_id=c.id, label=c.label)
         for c in session.scalars(select(Source).order_by(Source.id))
     ]
     destinations: list[MatrixDestination] = []
-    # Rows in the order people read them: by station name, then id.
-    for station in sorted(stations.list_stations(session), key=lambda s: (s.label, s.id)):
+    # Rows in the order people read them: by instance name, then id.
+    for instance in sorted(instances.list_instances(session), key=lambda s: (s.label, s.id)):
         allowed = list(
             session.scalars(
                 select(Right.source_id)
-                .where(Right.station_id == station.id, Right.view)
+                .where(Right.instance_id == instance.id, Right.view)
                 .order_by(Right.position)
             )
         )
-        for selection in output_selections(session, station):
-            state = (outputs or {}).get((station.id, selection.output))
+        for selection in output_selections(session, instance):
+            state = (outputs or {}).get((instance.id, selection.output))
             shown = state.shown_source if state else None
-            station_decoded = (decoded or {}).get(station.id, {})
+            instance_decoded = (decoded or {}).get(instance.id, {})
             cells = {
                 s.source_id: cell_state(
                     s.source_id,
                     allowed=s.source_id in allowed,
                     selected=selection.source_id,
                     shown=shown,
-                    decoded=station_decoded,
+                    decoded=instance_decoded,
                 )
                 for s in sources
             }
             destinations.append(
                 MatrixDestination(
-                    station_id=station.id,
-                    station_label=station.label,
+                    instance_id=instance.id,
+                    instance_label=instance.label,
                     output=selection.output,
                     selected=selection.source_id,
                     allowed=allowed,
-                    online=station.id in (online or set()),
+                    online=instance.id in (online or set()),
                     connected=state.connected if state else None,
                     screen=state.screen if state else None,
                     shown=shown,

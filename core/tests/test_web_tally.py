@@ -1,18 +1,19 @@
 """Tally page (/tally)."""
 
 import pytest
+from conftest import add_node_instance
 
 
 @pytest.fixture
 def setup(client):
-    client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
+    add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
     for n in (1, 2):
         client.post(
             "/api/sources",
             json={"id": f"cam{n}", "label": f"CAM {n}", "media": {"srt_url": "srt://m"}},
         )
     client.put(
-        "/api/stations/panelTest/rights/cam1", json={"position": 1, "decode": True, "view": True}
+        "/api/instances/panelTest/rights/cam1", json={"position": 1, "decode": True, "view": True}
     )
     return client
 
@@ -21,7 +22,7 @@ def test_empty_page_explains_what_to_do(client):
     assert "create one" in client.get("/tally").text
 
 
-def test_page_lists_sources_and_their_stations(setup):
+def test_page_lists_sources_and_their_instances(setup):
     page = setup.get("/tally").text
 
     assert 'href="/tally" class="active"' in page

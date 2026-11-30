@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}{{ station.label }} · rights{% endblock %}
+{% block title %}{{ instance.label }} · rights{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/stations">Stations</a> / <a href="/stations/{{ station.id }}">{{ station.id }}</a> /</p>
-<h1>{{ station.label }}: sources &amp; rights</h1>
+<p class="crumbs"><a href="/instances">Instances</a> / <a href="/instances/{{ instance.id }}">{{ instance.id }}</a> /</p>
+<h1>{{ instance.label }}: sources &amp; rights</h1>
 <p class="hint">
-  <strong>Decode</strong>: the station receives and decodes the stream permanently
+  <strong>Decode</strong>: the instance receives and decodes the stream permanently
   (counts against max decoders).
   <strong>View</strong>: it may show it (needs decode).
   <strong>Control</strong>: it may drive the source as a camera (needs view).
-  <strong>Position</strong>: source order on the station (cam1…camN of the player).
-  Each row is saved on its own; the station applies changes at once.
+  <strong>Position</strong>: source order on the instance (cam1…camN of the player).
+  Each row is saved on its own; the instance applies changes at once.
 </p>
 {% include "_rights_table.html" %}
 {% endblock %}

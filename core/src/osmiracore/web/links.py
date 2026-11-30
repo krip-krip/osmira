@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from osmiracore.api.deps import SessionDep, SettingsDep
 from osmiracore.schemas import LinkSummary
-from osmiracore.services import links, media_servers, sources, stations
+from osmiracore.services import instances, links, media_servers, sources
 from osmiracore.web.templating import TEMPLATES
 
 router = APIRouter(include_in_schema=False)
@@ -62,13 +62,13 @@ def resolve_period(request: Request, period: str, since: str | None, until: str 
 def _names(session: Session) -> dict[str, dict[str, str]]:
     return {
         "source": {c.id: c.label for c in sources.list_sources(session)},
-        "station": {s.id: s.label for s in stations.list_stations(session)},
+        "instance": {s.id: s.label for s in instances.list_instances(session)},
         "server": {s.id: s.label for s in media_servers.list_servers(session)},
     }
 
 
 def _groups(items: list[LinkSummary]) -> list[tuple[str | None, list[LinkSummary]]]:
-    """Links grouped by source (source -> server, server -> stations, direct)."""
+    """Links grouped by source (source -> server, server -> instances, direct)."""
     groups: dict[str | None, list[LinkSummary]] = {}
     for item in items:
         groups.setdefault(item.source_id, []).append(item)
@@ -159,34 +159,34 @@ def _iso(ts: float) -> str:
     return datetime.fromtimestamp(ts).astimezone().isoformat(timespec="seconds")
 
 
-@router.get("/stations/{station_id}/metrics")
-def station_metrics_page(
+@router.get("/nodes/{node_id}/metrics")
+def node_metrics_page(
     request: Request,
     session: SessionDep,
-    station_id: str,
+    node_id: str,
     period: str = "core",
     since: str | None = None,
     until: str | None = None,
 ) -> HTMLResponse:
-    """System figures of one station over a period, with curves."""
-    from osmiracore.services import station_metrics
+    """System figures of one node over a period, with curves."""
+    from osmiracore.services import node_metrics, nodes
 
-    station = stations.get_station(session, station_id)
+    node = nodes.get_node(session, node_id)
     p = resolve_period(request, period, since, until)
-    data = station_metrics.series(session, station_id, p.since, p.until, points=10)
+    data = node_metrics.series(session, node_id, p.since, p.until, points=10)
     params = {"since": _iso(p.since)}
     if p.until is not None:
         params["until"] = _iso(p.until)
     return TEMPLATES.TemplateResponse(
         request,
-        "station_metrics.html",
+        "node_metrics.html",
         {
-            "active": "stations",
-            "station": station,
+            "active": "nodes",
+            "node": node,
             "period": p,
             "periods": PERIODS,
             "latest": data.latest,
             "summary": data.summary,
-            "series_url": f"/api/stations/{station_id}/metrics?" + urlencode(params),
+            "series_url": f"/api/nodes/{node_id}/metrics?" + urlencode(params),
         },
     )

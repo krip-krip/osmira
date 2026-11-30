@@ -41,7 +41,7 @@ def get_driver(name: str, session: SessionDep) -> DriverOut:
 def update_driver(
     name: str, session: SessionDep, bus: BusDep, definition: dict[str, Any] = Definition
 ) -> DriverOut:
-    """Stations whose sources use this driver get a new configuration."""
+    """Instances whose sources use this driver get a new configuration."""
     driver = drivers.update_driver(session, name, definition)
     bus.sync(session)
     return drivers.to_out(session, driver)

@@ -50,7 +50,7 @@ def get_profile(profile_id: str, session: SessionDep) -> InputProfileOut:
 def update_profile(
     profile_id: str, data: InputProfileUpdate, session: SessionDep, bus: BusDep
 ) -> InputProfileOut:
-    """Stations using this profile get it at once (config_changed)."""
+    """Instances using this profile get it at once (config_changed)."""
     profile = input_profiles.update_profile(session, profile_id, data)
     bus.sync(session)
     return input_profiles.to_out(session, profile)
@@ -58,6 +58,6 @@ def update_profile(
 
 @router.delete("/{profile_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_profile(profile_id: str, session: SessionDep, bus: BusDep) -> None:
-    """Stations using it go back to the agent's built-in profile."""
+    """Instances using it go back to the agent's built-in profile."""
     input_profiles.delete_profile(session, profile_id)
     bus.sync(session)

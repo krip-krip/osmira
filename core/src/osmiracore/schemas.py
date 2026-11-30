@@ -17,10 +17,10 @@ SrtUrl = Annotated[str, Field(pattern=r"^srt://", max_length=500)]
 
 
 class Media(StrictModel):
-    """How the stations receive the picture.
+    """How the instances receive the picture.
 
-    via "media_server": a path of a media server (the station calls it).
-    via "direct": straight from the source, the station as SRT caller (it
+    via "media_server": a path of a media server (the instance calls it).
+    via "direct": straight from the source, the instance as SRT caller (it
     calls host:port) or listener (it waits for the source on port).
     srt_url: send it only to impose a URL instead of the computed one; null or
     the computed URL itself means "use the computed URL".
@@ -36,7 +36,7 @@ class Media(StrictModel):
     port: Annotated[int, Field(ge=1, le=65535)] | None = None
     srt_url: SrtUrl | None = None
     latency_ms: Annotated[int, Field(ge=0, le=10_000)] = 20
-    # Expected format. None = auto: nothing declared, the stations play what
+    # Expected format. None = auto: nothing declared, the instances play what
     # they receive and the Core shows what was actually received.
     codec: Literal["hevc", "h264"] | None = None
     width: Annotated[int, Field(gt=0, le=7680)] | None = None
@@ -59,7 +59,7 @@ class Media(StrictModel):
 
 
 class MediaOut(Media):
-    # Effective URL sent to the stations (override or computed).
+    # Effective URL sent to the instances (override or computed).
     srt_url: str
     # URL computed from "via" (None if it cannot be computed).
     srt_url_computed: str | None
@@ -71,7 +71,7 @@ class MediaOut(Media):
 
 
 class ConfigMedia(StrictModel):
-    """What a station needs to receive the stream."""
+    """What an instance needs to receive the stream."""
 
     type: str
     srt_url: str
@@ -83,13 +83,13 @@ class ConfigMedia(StrictModel):
 
 
 class ReceivedMedia(StrictModel):
-    """Format actually received by a station (from its status report)."""
+    """Format actually received by an instance (from its status report)."""
 
-    station_id: str
+    instance_id: str
     width: int | None
     height: int | None
     fps: float | None
-    # Seconds since that station reported it.
+    # Seconds since that instance reported it.
     seconds_since: float
 
 
@@ -137,7 +137,7 @@ class SourceOut(StrictModel):
     label: str
     media: MediaOut
     control: ControlOut
-    # What online stations actually receive (None: no station streams it now).
+    # What online instances actually receive (None: no instance streams it now).
     received: ReceivedMedia | None = None
     # The stream as the media server sees it (None: no media server knows it).
     server_stream: ServerStream | None = None
@@ -145,19 +145,43 @@ class SourceOut(StrictModel):
     warnings: list[str] = Field(default_factory=list)
 
 
-class StationUpdate(StrictModel):
+class NodeUpdate(StrictModel):
     label: Annotated[str, Field(min_length=1, max_length=64)]
-    # Hardware capacity of this station, no global limit (4 for a Pi 4 in 1080p50).
+    # Hardware capacity of this node, all its instances together (4 for a
+    # Pi 4 in 1080p50); no global limit.
     max_decoders: Annotated[int, Field(ge=0)] = 4
-    # Number of video outputs (destinations in the matrix).
-    outputs: Annotated[int, Field(ge=1)] = 1
+    # Physical video outputs (HDMI), shared by its instances.
+    outputs: Annotated[int, Field(ge=0)] = 1
 
 
-class StationCreate(StationUpdate):
+class NodeCreate(NodeUpdate):
     id: Identifier
 
 
-class StationOut(StationUpdate):
+class NodeOut(NodeUpdate):
+    id: str
+
+
+# Modules an instance may run (ADR 0019); more come with their adapters.
+Module = Literal["osmiracam"]
+
+
+class InstanceUpdate(StrictModel):
+    label: Annotated[str, Field(min_length=1, max_length=64)]
+    node_id: Identifier
+    module: Module = "osmiracam"
+    # Video outputs it uses (destinations in the matrix), within the node's.
+    outputs: Annotated[int, Field(ge=1)] = 1
+    # A disabled instance is not sent to its node.
+    enabled: bool = True
+
+
+class InstanceCreate(InstanceUpdate):
+    # Unique in the whole system (ADR 0019).
+    id: Identifier
+
+
+class InstanceOut(InstanceUpdate):
     id: str
 
 
@@ -248,7 +272,7 @@ class RumbleSettings(StrictModel):
 
 
 class ProfileData(StrictModel):
-    """What the stations receive: the mapping of one gamepad model."""
+    """What the instances receive: the mapping of one gamepad model."""
 
     match: ProfileMatch = Field(default_factory=ProfileMatch)
     long_press_s: Annotated[float, Field(ge=0.2, le=10)] = 1.5
@@ -286,23 +310,23 @@ class InputProfileCreate(InputProfileUpdate):
 
 class InputProfileOut(InputProfileUpdate):
     id: str
-    # Stations that use this profile.
-    stations: list[str] = Field(default_factory=list)
+    # Instances that use this profile.
+    instances: list[str] = Field(default_factory=list)
 
 
-class StationControlIn(StrictModel):
+class InstanceControlIn(StrictModel):
     # None: the agent's built-in profile.
     profile_id: Identifier | None = None
     # Video output whose camera the gamepad drives (ADR 0016).
     output: Annotated[int, Field(ge=1)] = 1
 
 
-class StationControlOut(StationControlIn):
+class InstanceControlOut(InstanceControlIn):
     pass
 
 
 class ConfigControl(StrictModel):
-    """How the station reaches the source to drive it (right "control" only)."""
+    """How the instance reaches the source to drive it (right "control" only)."""
 
     driver: str
     host: str | None
@@ -332,7 +356,7 @@ class ConfigProfile(ProfileData):
 
 
 class ConfigInput(StrictModel):
-    """Gamepad of the station: which output it follows and its profile."""
+    """Gamepad of the instance: which output it follows and its profile."""
 
     output: int
     # None: the agent uses its built-in profile.
@@ -394,8 +418,8 @@ class MatrixSource(StrictModel):
     label: str
 
 
-# State of one matrix cell (source x station output), most important first:
-# shown: on the output now (reported by the station); pending: chosen by the
+# State of one matrix cell (source x instance output), most important first:
+# shown: on the output now (reported by the instance); pending: chosen by the
 # Core, not shown yet; ready: decoded with signal (immediate switch);
 # no_signal: decoded, no signal now; idle: may be shown, not decoded now;
 # forbidden: no "view" right.
@@ -403,15 +427,15 @@ CellState = Literal["shown", "pending", "ready", "no_signal", "idle", "forbidden
 
 
 class MatrixDestination(StrictModel):
-    station_id: str
-    station_label: str
+    instance_id: str
+    instance_label: str
     output: int
     selected: str | None
-    # Sources this output may show (station has the "view" right on them).
+    # Sources this output may show (instance has the "view" right on them).
     allowed: list[str]
-    # The station reported its status recently.
+    # The instance reported its status recently.
     online: bool = False
-    # What the station reports for this output (None: unknown, e.g. offline).
+    # What the instance reports for this output (None: unknown, e.g. offline).
     connected: bool | None = None
     screen: str | None = None
     shown: str | None = None
@@ -420,19 +444,19 @@ class MatrixDestination(StrictModel):
 
 
 class Matrix(StrictModel):
-    """Routing matrix: sources x destinations (station outputs)."""
+    """Routing matrix: sources x destinations (instance outputs)."""
 
     sources: list[MatrixSource]
     destinations: list[MatrixDestination]
 
 
 class LenientModel(BaseModel):
-    # Sent by the stations: a newer agent may add fields, an older Core ignores them.
+    # Sent by the instances: a newer agent may add fields, an older Core ignores them.
     model_config = ConfigDict(extra="ignore")
 
 
 class PlayerSrt(LenientModel):
-    """SRT figures seen by the station (receiver side, ADR 0013). Counters
+    """SRT figures seen by the instance (receiver side, ADR 0013). Counters
     are cumulative since the connection started."""
 
     rtt_ms: float | None = None
@@ -461,12 +485,12 @@ class PlayerSource(LenientModel):
 
 
 class PlayerOutput(LenientModel):
-    """One video output of the station, as its player reports it."""
+    """One video output of the instance, as its player reports it."""
 
     output: int
     connected: bool | None = None  # a screen was found when the player started
     screen: str | None = None  # "HDMI-A-1 1920x1080@50", None without a screen
-    selected_source: str | None = None  # chosen by the Core, as the station knows it
+    selected_source: str | None = None  # chosen by the Core, as the instance knows it
     shown_source: str | None = None  # actually on this output
 
 
@@ -524,43 +548,68 @@ class Catalog(LenientModel):
     engines: dict[str, int] = Field(default_factory=dict)
 
 
-class StationStatusIn(LenientModel):
-    """Status a station sends every few seconds; it is also its heartbeat."""
+class InstanceRuntime(LenientModel):
+    """What an OsmiraCam instance reports (its adapter's status)."""
+
+    # Version of the configuration the instance applies.
+    config_version: str | None = None
+    # Source the Core chose for output 1, as the instance knows it.
+    selected_source: str | None = None
+    player: PlayerStatus = Field(default_factory=PlayerStatus)
+    # Gamepad and controlled camera (None: camera control off).
+    control: dict[str, Any] | None = None
+
+
+class InstanceReport(LenientModel):
+    """One instance in its node's status."""
+
+    id: str
+    module: str = ""
+    # "running", "failed", "missing" (no adapter on the node), "idle", "stopped".
+    state: str = ""
+    config_version: str | None = None
+    error: str | None = None
+    status: InstanceRuntime = Field(default_factory=InstanceRuntime)
+
+
+class NodeStatusIn(LenientModel):
+    """Status a node's agent sends every few seconds; it is also its heartbeat."""
 
     agent_version: str
     hostname: str | None = None
     addresses: list[str] = Field(default_factory=list)
-    # Version of the configuration the station applies.
+    # Version of the node configuration the agent applies.
     config_version: str | None = None
-    # Source the Core chose for output 1, as the station knows it.
-    selected_source: str | None = None
-    player: PlayerStatus = Field(default_factory=PlayerStatus)
     # Model, architecture, RAM, OS, kernel...
     hardware: dict[str, Any] = Field(default_factory=dict)
     # Temperature, free memory, CMA, uptime...
     system: dict[str, Any] = Field(default_factory=dict)
     # CPU, load, frequency, power flags, memory, CMA, disk, network, processes.
     metrics: dict[str, Any] = Field(default_factory=dict)
-    # Drivers, input types, gamepad models. None: older agent, the Core keeps
-    # the last catalog it received (table station_catalog).
+    # Adapters and what they offer (drivers, input types, gamepad models).
+    # None: the Core keeps the last catalog it received (table node_catalog).
     catalog: Catalog | None = None
+    instances: list[InstanceReport] = Field(default_factory=list)
+
+    def instance(self, instance_id: str) -> InstanceReport | None:
+        return next((i for i in self.instances if i.id == instance_id), None)
 
 
-class StationStatusOut(StrictModel):
-    station_id: str
+class NodeStatusOut(StrictModel):
+    node_id: str
     online: bool
     # ISO 8601 UTC time of the last status, None if never seen.
     last_seen: str | None
     seconds_since: float | None
-    # Does the station run the current configuration? None if unknown.
+    # Does the node run the current configuration? None if unknown.
     config_up_to_date: bool | None
-    status: StationStatusIn | None
+    status: NodeStatusIn | None
 
 
-class StationCatalogOut(StrictModel):
-    """Last catalog a station reported."""
+class NodeCatalogOut(StrictModel):
+    """Last catalog a node reported."""
 
-    station_id: str
+    node_id: str
     # ISO 8601 UTC time it was received.
     received_at: str
     agent_version: str | None
@@ -568,34 +617,61 @@ class StationCatalogOut(StrictModel):
 
 
 class KnownDriver(DriverInfo):
-    """A driver reported by at least one station (most recent description),
+    """A driver reported by at least one node (most recent description),
     or a declarative driver of the Core (`declarative`, ADR 0018)."""
 
-    stations: list[str] = Field(default_factory=list)
+    nodes: list[str] = Field(default_factory=list)
     declarative: bool = False
 
 
 class CatalogOut(StrictModel):
-    """Union of the station catalogs: what the Core offers in its forms."""
+    """Union of the node catalogs: what the Core offers in its forms."""
 
     drivers: list[KnownDriver]
-    stations: list[StationCatalogOut]
+    nodes: list[NodeCatalogOut]
 
 
-class StationConfig(StrictModel):
-    """Everything a station needs to run on its own. See docs/api.md."""
+class ConfigInstanceHeader(StrictModel):
+    id: str
+    label: str
+    outputs: int
 
-    station: StationOut
+
+class InstanceConfig(StrictModel):
+    """Everything an OsmiraCam instance needs to run on its own. See docs/api.md."""
+
+    instance: ConfigInstanceHeader
     # "sha256:<hex>" fingerprint of the rest of the document.
     version: str
     sources: list[ConfigSource]
     input: ConfigInput
 
 
+class NodeConfigInstance(StrictModel):
+    id: str
+    module: str
+    version: str  # the instance configuration's version
+    config: InstanceConfig
+
+
+class ConfigNodeHeader(StrictModel):
+    id: str
+    label: str
+
+
+class NodeConfig(StrictModel):
+    """Configuration of a node: the instances it runs (enabled ones only).
+    `version` fingerprints the node and the versions of its instances."""
+
+    node: ConfigNodeHeader
+    version: str
+    instances: list[NodeConfigInstance]
+
+
 class MediaServerUpdate(StrictModel):
     label: Annotated[str, Field(min_length=1, max_length=64)]
     api_url: Annotated[str, Field(pattern=r"^https?://", max_length=300)]
-    # host:port where stations read SRT; empty: API host and port 8890.
+    # host:port where instances read SRT; empty: API host and port 8890.
     srt_address: Annotated[str, Field(pattern=r"^[A-Za-z0-9.\-\[\]]+:\d{1,5}$")] | None = None
     api_username: Annotated[str, Field(max_length=100)] | None = None
     # Write-only. On update: absent or null keeps it, "" clears it.
@@ -631,11 +707,11 @@ class MediaServerOut(StrictModel):
 class SrtLink(StrictModel):
     """Latest state of one SRT link, with rates over the last interval."""
 
-    link: Literal["source", "station"]
+    link: Literal["source", "instance"]
     server_id: str
     path: str
     source_id: str | None
-    station_id: str | None
+    instance_id: str | None
     remote_addr: str | None
     seen: str  # ISO 8601 UTC
     seconds_since: float
@@ -678,15 +754,15 @@ class ExposedMedia(StrictModel):
     paths: list[ExposedPath]
 
 
-LinkKind = Literal["source_server", "server_station", "source_station"]
+LinkKind = Literal["source_server", "server_instance", "source_instance"]
 
 
 class LinkSummary(StrictModel):
     """One link (pair of ends) over a period, all its connections together.
 
     source_server: source -> media server (MediaMTX, receiver side);
-    server_station: media server -> station (MediaMTX sender side, plus what
-    the station reports); source_station: direct, station reports only.
+    server_instance: media server -> instance (MediaMTX sender side, plus what
+    the instance reports); source_instance: direct, instance reports only.
     """
 
     id: str
@@ -694,7 +770,7 @@ class LinkSummary(StrictModel):
     source_id: str | None
     server_id: str | None
     path: str | None
-    station_id: str | None
+    instance_id: str | None
     active: bool
     first_seen: str
     last_seen: str
@@ -709,16 +785,16 @@ class LinkSummary(StrictModel):
     rtt_avg_ms: float | None
     rtt_max_ms: float | None
     mbps_avg: float | None
-    # SRT seen by the station (receiver side, ADR 0013); None when the
-    # station does not report it (source -> server links, older players).
-    station_packets: int | None
-    station_lost: int | None
-    station_retrans: int | None
-    station_dropped: int | None
-    station_loss_percent: float | None
-    station_rtt_avg_ms: float | None
-    station_latency_ms: int | None  # last negotiated SRT latency
-    # What the station reports (None for source -> server links).
+    # SRT seen by the instance (receiver side, ADR 0013); None when the
+    # instance does not report it (source -> server links, older players).
+    instance_packets: int | None
+    instance_lost: int | None
+    instance_retrans: int | None
+    instance_dropped: int | None
+    instance_loss_percent: float | None
+    instance_rtt_avg_ms: float | None
+    instance_latency_ms: int | None  # last negotiated SRT latency
+    # What the instance reports (None for source -> server links).
     fps_avg: float | None
     fps_min: float | None
     no_picture_s: float | None
@@ -738,31 +814,31 @@ class LinkSeries(StrictModel):
     retrans_per_s: list[float | None]
     dropped: list[int | None]
     fps: list[float | None]
-    station_mbps: list[float | None]
+    instance_mbps: list[float | None]
     decode_errors: list[int | None]
-    # SRT seen by the station (receiver side).
-    station_rtt_ms: list[float | None]
-    station_loss_percent: list[float | None]
-    station_retrans_per_s: list[float | None]
-    station_dropped: list[int | None]
+    # SRT seen by the instance (receiver side).
+    instance_rtt_ms: list[float | None]
+    instance_loss_percent: list[float | None]
+    instance_retrans_per_s: list[float | None]
+    instance_dropped: list[int | None]
 
 
-class StationMetricsSeries(StrictModel):
-    """Curves of a station's system figures, in time buckets (None: no data)."""
+class NodeMetricsSeries(StrictModel):
+    """Curves of a node's system figures, in time buckets (None: no data)."""
 
-    station_id: str
+    node_id: str
     bucket_s: float
     t: list[float]
     # cpu_pct, load1, cpu_mhz, temp_c, mem_available_mb (min), swap_used_mb,
-    # cma_free_mb (min), disk_used_pct, ptzview_cpu_pct, ptzview_rss_mb,
-    # agent_rss_mb, under_voltage (0/1), throttled (0/1: capped, throttled or
-    # temperature limit)
+    # cma_free_mb (min), disk_used_pct, player_cpu_pct, player_rss_mb
+    # (osmiracam-player), agent_rss_mb, under_voltage (0/1), throttled (0/1:
+    # capped, throttled or temperature limit)
     series: dict[str, list[float | None]]
     # interface -> rx_mbps, tx_mbps, rx_dropped, errors
     net: dict[str, dict[str, list[float | None]]]
     # source -> fps, decode_errors, srt_dropped, srt_loss_percent
     sources: dict[str, dict[str, list[float | None]]]
-    # Latest row (None if the station never sent figures) and its age.
+    # Latest row (None if the node never sent figures) and its age.
     latest: dict[str, Any] | None
     # Over the period: cpu_max, temp_max, cma_free_min, mem_available_min,
     # under_voltage_s, throttled_s, reboots, samples.

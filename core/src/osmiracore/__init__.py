@@ -1,4 +1,4 @@
-"""OsmiraCore: central configuration server for OsmiraCam stations."""
+"""OsmiraCore: central configuration server for OsmiraCam instances."""
 
 from importlib.metadata import version
 

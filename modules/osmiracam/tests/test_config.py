@@ -26,11 +26,11 @@ def test_config_saved_by_an_older_core_is_read():
     """Before ADR 0017 the Core sent "cameras": a saved config must still start."""
     from conftest import core_config
 
-    from osmiracam.config import StationConfig
+    from osmiracam.config import InstanceConfig
 
     data = core_config([("cam1", 1, True), ("cam2", 2, False)])
     data["cameras"] = data.pop("sources")
 
-    config = StationConfig.from_json(data)
+    config = InstanceConfig.from_json(data)
 
     assert [s.id for s in config.sources] == ["cam1", "cam2"]

@@ -1,5 +1,5 @@
 {#- Options of the chosen driver, redrawn by htmx when the driver changes.
-    Fields come from the driver description the stations reported (catalog). -#}
+    Fields come from the driver description the instances reported (catalog). -#}
 <div id="driver-options" class="contents">
   {% if form.driver == "none" %}
   {% elif driver and driver.declarative %}
@@ -32,12 +32,12 @@
       <p class="note">This driver has no option.</p>
     {% endfor %}
     <p class="note">
-      Empty fields use the driver default. Known by: {{ driver.stations|join(", ") }}.
+      Empty fields use the driver default. Known by: {{ driver.nodes|join(", ") }}.
       {% if driver.capabilities %}Can do: {{ driver.capabilities|dictsort|selectattr(1)|map("first")|join(", ")|replace("_", " ") }}.{% endif %}
     </p>
   {% else %}
     <label class="wide">Driver options (JSON) <textarea name="options" rows="2" class="mono">{{ form.options }}</textarea>
-      <small>No station reported this driver: its options cannot be described, type them as JSON.</small>
+      <small>No instance reported this driver: its options cannot be described, type them as JSON.</small>
     </label>
   {% endif %}
 </div>

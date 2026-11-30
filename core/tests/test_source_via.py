@@ -3,6 +3,7 @@ SRT URL, override and back, live media list from MediaMTX."""
 
 import httpx2
 import pytest
+from conftest import add_node_instance, instance_config
 
 API = "http://192.168.104.253:9997"
 VIA_MTX = {"via": "media_server", "media_server_id": "mtx", "path": "cam1"}
@@ -189,11 +190,11 @@ def test_sources_follow_a_new_srt_address(client, mtx):
 
 
 def test_config_sends_the_effective_url_only(client, mtx):
-    client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
+    add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
     create(client, **VIA_MTX)
-    client.put("/api/stations/panelTest/rights/cam1", json={"position": 1, "decode": True})
+    client.put("/api/instances/panelTest/rights/cam1", json={"position": 1, "decode": True})
 
-    sent = client.get("/api/stations/panelTest/config").json()["sources"][0]["media"]
+    sent = instance_config(client.get("/api/nodes/panelTest/config").json())["sources"][0]["media"]
 
     assert sent == {
         "type": "srt",

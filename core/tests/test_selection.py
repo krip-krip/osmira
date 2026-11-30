@@ -1,13 +1,14 @@
 import pytest
+from conftest import add_node_instance, node_status
 
-STATION = {"id": "panelTest", "label": "Cadreur 1", "max_decoders": 4, "outputs": 2}
+INSTANCE = {"id": "panelTest", "label": "Cadreur 1", "max_decoders": 4, "outputs": 2}
 VIEW = {"decode": True, "view": True}
 
 
 @pytest.fixture
 def setup(client):
-    """Station with 2 outputs; cam1..cam3 viewable, cam4 decoded only, cam5 no right."""
-    client.post("/api/stations", json=STATION)
+    """Instance with 2 outputs; cam1..cam3 viewable, cam4 decoded only, cam5 no right."""
+    add_node_instance(client, INSTANCE)
     for n in range(1, 6):
         client.post(
             "/api/sources",
@@ -21,16 +22,16 @@ def setup(client):
 
 def put_right(client, source_id: str, position: int, **levels):
     body = {"position": position, **levels}
-    return client.put(f"/api/stations/panelTest/rights/{source_id}", json=body)
+    return client.put(f"/api/instances/panelTest/rights/{source_id}", json=body)
 
 
 def select(client, output: int, source_id: str):
-    url = f"/api/stations/panelTest/outputs/{output}/selection"
+    url = f"/api/instances/panelTest/outputs/{output}/selection"
     return client.put(url, json={"source_id": source_id})
 
 
 def outputs(client) -> list:
-    return client.get("/api/stations/panelTest/outputs").json()
+    return client.get("/api/instances/panelTest/outputs").json()
 
 
 def test_outputs_start_empty(setup):
@@ -60,23 +61,23 @@ def test_select_unknown_things(setup):
     assert select(setup, 3, "cam1").status_code == 404  # no output 3
     assert select(setup, 0, "cam1").status_code == 404
     assert select(setup, 1, "nope").status_code == 404
-    url = "/api/stations/nope/outputs/1/selection"
+    url = "/api/instances/nope/outputs/1/selection"
     assert setup.put(url, json={"source_id": "cam1"}).status_code == 404
 
 
 def test_selection_is_not_part_of_config_version(setup):
-    before = setup.get("/api/stations/panelTest/config").json()["version"]
+    before = setup.get("/api/nodes/panelTest/config").json()["version"]
 
     select(setup, 1, "cam2")
 
-    assert setup.get("/api/stations/panelTest/config").json()["version"] == before
+    assert setup.get("/api/nodes/panelTest/config").json()["version"] == before
 
 
 @pytest.mark.parametrize(
     "remove",
     [
         lambda c: put_right(c, "cam2", 2, decode=True),  # view removed
-        lambda c: c.delete("/api/stations/panelTest/rights/cam2"),
+        lambda c: c.delete("/api/instances/panelTest/rights/cam2"),
         lambda c: c.delete("/api/sources/cam2"),
     ],
 )
@@ -95,14 +96,14 @@ def test_losing_the_view_right_clears_the_selection(setup, remove):
 def test_removing_an_output_clears_its_selection(setup):
     select(setup, 2, "cam3")
 
-    update = {"label": "Cadreur 1", "max_decoders": 4}
-    assert setup.put("/api/stations/panelTest", json={**update, "outputs": 1}).status_code == 200
-    assert setup.put("/api/stations/panelTest", json={**update, "outputs": 2}).status_code == 200
+    update = {"label": "Cadreur 1", "node_id": "panelTest"}
+    assert setup.put("/api/instances/panelTest", json={**update, "outputs": 1}).status_code == 200
+    assert setup.put("/api/instances/panelTest", json={**update, "outputs": 2}).status_code == 200
 
     assert outputs(setup)[1] == {"output": 2, "source_id": None}
 
 
-# Output state of a station that is offline (or never seen).
+# Output state of an instance that is offline (or never seen).
 NOTHING_REPORTED = {"connected": None, "screen": None, "shown": None}
 
 
@@ -110,7 +111,7 @@ IDLE_123 = {"cam1": "idle", "cam2": "idle", "cam3": "idle"}
 
 
 def test_matrix(setup):
-    setup.post("/api/stations", json={"id": "other", "label": "Cadreur 2"})
+    add_node_instance(setup, {"id": "other", "label": "Cadreur 2"})
     select(setup, 2, "cam3")
 
     matrix = setup.get("/api/matrix").json()
@@ -118,8 +119,8 @@ def test_matrix(setup):
     assert [s["source_id"] for s in matrix["sources"]] == ["cam1", "cam2", "cam3", "cam4", "cam5"]
     assert matrix["destinations"] == [
         {
-            "station_id": "panelTest",
-            "station_label": "Cadreur 1",
+            "instance_id": "panelTest",
+            "instance_label": "Cadreur 1",
             "output": 1,
             "selected": None,
             "allowed": ["cam1", "cam2", "cam3"],
@@ -128,19 +129,19 @@ def test_matrix(setup):
             "cells": {**IDLE_123, "cam4": "forbidden", "cam5": "forbidden"},
         },
         {
-            "station_id": "panelTest",
-            "station_label": "Cadreur 1",
+            "instance_id": "panelTest",
+            "instance_label": "Cadreur 1",
             "output": 2,
             "selected": "cam3",
             "allowed": ["cam1", "cam2", "cam3"],
             "online": False,
             **NOTHING_REPORTED,
-            # Asked, never acknowledged (station offline): stays pending.
+            # Asked, never acknowledged (instance offline): stays pending.
             "cells": {**IDLE_123, "cam3": "pending", "cam4": "forbidden", "cam5": "forbidden"},
         },
         {
-            "station_id": "other",
-            "station_label": "Cadreur 2",
+            "instance_id": "other",
+            "instance_label": "Cadreur 2",
             "output": 1,
             "selected": None,
             "allowed": [],
@@ -164,17 +165,18 @@ def report(client, shown: str | None, decoded: dict[str, str], output: int = 1):
             "outputs": [{"output": output, "connected": True, "shown_source": shown}],
         },
     }
-    assert client.post("/api/stations/panelTest/status", json=body).status_code == 204
+    sent = node_status("panelTest", body)
+    assert client.post("/api/nodes/panelTest/status", json=sent).status_code == 204
 
 
 def cells(client, output: int = 1) -> dict[str, str]:
     for dest in client.get("/api/matrix").json()["destinations"]:
-        if dest["station_id"] == "panelTest" and dest["output"] == output:
+        if dest["instance_id"] == "panelTest" and dest["output"] == output:
             return dest["cells"]
     raise AssertionError("no such destination")
 
 
-def test_cells_follow_what_the_station_reports(setup):
+def test_cells_follow_what_the_instance_reports(setup):
     # cam1 shown, cam2 decoded with pictures, cam3 decoded without signal.
     report(setup, "cam1", {"cam1": "streaming", "cam2": "streaming", "cam3": "waiting"})
 
@@ -187,7 +189,7 @@ def test_cells_follow_what_the_station_reports(setup):
     }
 
 
-def test_asked_source_is_pending_until_the_station_shows_it(setup):
+def test_asked_source_is_pending_until_the_instance_shows_it(setup):
     report(setup, "cam1", {"cam1": "streaming", "cam2": "streaming"})
     select(setup, 1, "cam2")
 
@@ -215,7 +217,7 @@ STREAM = {"a": "streaming"}
         (True, "a", "a", {}, "shown"),
         (False, None, "a", {}, "shown"),  # what is on screen always shows
         (True, "a", "b", STREAM, "pending"),
-        (True, "a", None, {}, "pending"),  # station offline: stays pending
+        (True, "a", None, {}, "pending"),  # instance offline: stays pending
         (True, None, None, STREAM, "ready"),
         (True, None, None, {"a": "connecting"}, "no_signal"),
         (True, None, None, {"a": None}, "no_signal"),
