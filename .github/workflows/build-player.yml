@@ -23,7 +23,7 @@ jobs:
             libdrm-dev libcairo2-dev libmicrohttpd-dev libsrt-gnutls-dev
 
       - name: Build ptzview (-Werror)
-        working-directory: osmiracam/player
+        working-directory: modules/osmiracam/player
         # CFLAGS is passed through the environment (not "make CFLAGS=...") so
         # that the Makefile's "+=" still appends the pkg-config flags.
         env:

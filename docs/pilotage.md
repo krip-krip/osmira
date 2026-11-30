@@ -42,7 +42,7 @@ sait pas d'où vient la commande. Ajouter un périphérique, c'est écrire un
 module d'entrée (ou seulement un profil). Ajouter une marque, c'est écrire un
 pilote.
 
-Emplacement dans l'agent : `osmiracam/agent/src/osmiracam_agent/control/`
+Emplacement dans l'agent : `agent/src/osmiracam_agent/control/`
 
 ```
 control/
@@ -289,7 +289,7 @@ Fait (D2) : le catalogue part à chaque signal de vie (environ 4 Ko) ; table
 (`api.md`). Les options sont vérifiées d'après la description du pilote quand
 il est connu ; un pilote qu'aucun poste n'a annoncé garde ses options en JSON
 libre. Les modèles de manette du catalogue sont gardés et affichés ; l'éditeur
-de profils utilise encore le modèle du Core (`osmiracore/gamepads/`, qui porte
+de profils utilise encore le modèle du Core (`core/src/osmiracore/gamepads/`, qui porte
 le dessin).
 
 ## Configuration reçue par le poste
@@ -350,7 +350,7 @@ montrer les ignore. `control/feedback.py` décide quoi montrer ; le module
   État recalculé toutes les 0,25 s et à chaque nouvelle manette, envoyé
   seulement quand il change ; retour au bleu à la sortie. Écrite dans les LED
   du pilote noyau `hid-playstation` (`/sys/class/input/eventN/device/device/leds/inputM:red|green|blue`),
-  qui appartiennent à root : règle udev `osmiracam/agent/udev/` (groupe
+  qui appartiennent à root : règle udev `modules/osmiracam/udev/` (groupe
   `input`).
 - **Vibration**, seulement pour les évènements que le profil active
   (`rumble`, tous désactivés par défaut) ; effet `FF_RUMBLE` d'evdev, accessible au groupe `input` :

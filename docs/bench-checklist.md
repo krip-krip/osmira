@@ -14,9 +14,17 @@ Rules on the real cameras: **never store or delete a preset** (no
       sources (cam1–cam4 via `mtx`, test1–test4 test patterns) and the rights of
       panelTest; remove the test entries (`enc1`, and cam2's test driver if
       not wanted).
-- [ ] Deploy the agent of `main` on panelTest:
-      `git archive HEAD osmiracam | ssh paneltest 'tar -x -C ~/osmira'`,
-      then `uv sync` on the Pi.
+- [ ] Deploy the agent of `main` on panelTest. Since ADR 0019 step 2 the
+      folders moved (`osmiracam/agent` → `agent`, `osmiracam/player` →
+      `modules/osmiracam/player`), so the first time:
+      1. `git archive HEAD agent modules | ssh paneltest 'tar -x -C ~/osmira'`
+      2. on the Pi: `mv ~/osmira/osmiracam/agent/agent.toml ~/osmira/osmiracam/agent/state ~/osmira/agent/`
+      3. in `~/osmira/agent/agent.toml`: `binary = "../modules/osmiracam/player/ptzview"`
+      4. `cd ~/osmira/modules/osmiracam/player && make`, then
+         `cd ~/osmira/agent && ~/.local/bin/uv sync`
+      5. the udev rule is the same file (`modules/osmiracam/udev/`): nothing
+         to reinstall
+      6. once the agent works: `rm -r ~/osmira/osmiracam`
 
 ## 1. Agent after the "sources" renaming (#56)
 - [ ] **First, with the Core stopped**: start the agent. It must start from
@@ -48,8 +56,8 @@ Rules on the real cameras: **never store or delete a preset** (no
       Ctrl+Shift+R (versioned static files).
 
 ## 3. Declarative driver, Panasonic example (#58)
-From the PC first, no Core needed (`cd osmiracam/agent`):
-- [ ] `uv run osmiracam-ptz --definition ../../docs/drivers/examples/panasonic_aw_http.json --host 192.168.105.51 -v move 0.3 0 --duration 1`
+From the PC first, no Core needed (`cd agent`):
+- [ ] `uv run osmiracam-ptz --definition ../docs/drivers/examples/panasonic_aw_http.json --host 192.168.105.51 -v move 0.3 0 --duration 1`
       → moves right, then stops.
 - [ ] Same with `move 0 0.3`, `zoom -0.5`, `focus 0.3`, `autofocus on|off`,
       `preset recall 1` (**recall only**), `stop`; compare the latency of each

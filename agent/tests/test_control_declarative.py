@@ -18,7 +18,7 @@ from osmiracam_agent.control.drivers.panasonic_aw import PanasonicAW
 
 pytestmark = pytest.mark.anyio
 
-EXAMPLE = Path(__file__).parents[3] / "docs" / "drivers" / "examples" / "panasonic_aw_http.json"
+EXAMPLE = Path(__file__).parents[2] / "docs" / "drivers" / "examples" / "panasonic_aw_http.json"
 PANASONIC = json.loads(EXAMPLE.read_text())
 HOST = "192.168.105.51"
 

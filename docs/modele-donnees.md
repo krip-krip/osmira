@@ -153,7 +153,7 @@ sensibilité, stick ou gâchette ; ou changement de source pour la croix) et `bu
 précédente/suivante/n°, stop, autofocus, vitesse). Même format que
 l'agent (`osmiracam_agent/control/mapping.py`), validé par le Core
 (`ProfileData`). Modèles de manette (contrôles, dessin, profil par défaut) :
-`osmiracore/gamepads/`.
+`core/src/osmiracore/gamepads/`.
 
 ## StationControl (manette d'un poste) — ADR 0016
 

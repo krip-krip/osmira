@@ -18,7 +18,7 @@
   problem is logged once, then ignored.
 
 Reading needs the user to be in the "input" group; the light bar needs the
-udev rule of osmiracam/agent/udev/ (the LEDs belong to root otherwise).
+udev rule of modules/osmiracam/udev/ (the LEDs belong to root otherwise).
 """
 
 import asyncio
@@ -154,7 +154,7 @@ def source_id(device: Device, by_path_dir: str = BY_PATH_DIR) -> str:
 # --- feedback: light bar and rumble ----------------------------------------------
 
 SYSFS_INPUT_DIR = "/sys/class/input"
-UDEV_HINT = "install the udev rule of osmiracam/agent/udev/ (see the agent README)"
+UDEV_HINT = "install the udev rule of modules/osmiracam/udev/ (see the agent README)"
 
 Rgb = tuple[int, int, int]
 COLOURS: dict[Indicator, Rgb] = {

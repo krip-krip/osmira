@@ -54,7 +54,6 @@ them on the fly: each rename has its own pull request.
 
 | Legacy | Becomes | Refactor step |
 |---|---|---|
-| folders `osmiracore/`, `osmiracam/` | `core/`, `agent/`, `modules/osmiracam/`… | 2 |
 | `ptzview` | `osmiracam-player` (ADRs and measurements keep `ptzview`) | 3 |
 | `osmiracam_agent`, `osmiracam-agent` | `osmira_agent`, `osmira-agent` + module `osmiracam` | 3 |
 | `station` (Core, API, agent) | node + instance | 4 |

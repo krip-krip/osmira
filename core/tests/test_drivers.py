@@ -9,9 +9,9 @@ from test_catalog import PANASONIC as REPORTED_PANASONIC
 from test_catalog import catalog, post_status
 
 REPO = Path(__file__).parents[2]
-CORE_FORMAT = REPO / "osmiracore" / "src" / "osmiracore" / "driver_format.py"
+CORE_FORMAT = REPO / "core" / "src" / "osmiracore" / "driver_format.py"
 AGENT_FORMAT = (
-    REPO / "osmiracam" / "agent" / "src" / "osmiracam_agent" / "control" / "drivers"
+    REPO / "agent" / "src" / "osmiracam_agent" / "control" / "drivers"
     / "definition.py"
 )  # fmt: skip
 EXAMPLE = REPO / "docs" / "drivers" / "examples" / "panasonic_aw_http.json"
@@ -55,7 +55,7 @@ def test_core_and_agent_check_definitions_with_the_same_code():
 
 
 def test_shipped_example_is_the_documented_one():
-    shipped = REPO / "osmiracore" / "src" / "osmiracore" / "driver_examples" / EXAMPLE.name
+    shipped = REPO / "core" / "src" / "osmiracore" / "driver_examples" / EXAMPLE.name
     assert json.loads(shipped.read_text()) == DEFINITION
 
 
