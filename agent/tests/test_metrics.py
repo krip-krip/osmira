@@ -2,7 +2,10 @@
 
 from pathlib import Path
 
-from osmiracam_agent.metrics import SystemMetrics, _Reader
+from osmira_agent.metrics import SystemMetrics, _Reader
+
+# Processes a module asks the node to follow: {report key: process name}.
+WATCHED = {"player": "osmiracam-player"}
 
 STAT_1 = "cpu  1000 0 1000 8000 0 0 0 0 0 0\n"
 STAT_2 = "cpu  1300 0 1300 8400 0 0 0 0 0 0\n"  # +600 busy, +400 idle -> 60 %
@@ -59,17 +62,18 @@ def test_first_sample_has_no_rates_second_has_them(tmp_path):
     fake_root(tmp_path, STAT_1, NET_1, ptz_ticks=1000)
     metrics = SystemMetrics(_Reader(tmp_path), clock)
 
-    first = metrics.sample(throttled=0)
+    first = metrics.sample(throttled=0, processes=WATCHED)
     fake_root(tmp_path, STAT_2, NET_2, ptz_ticks=1250)  # +250 ticks in 5 s = 50 %
     clock.t += 5
-    second = metrics.sample(throttled=0x50005)
+    second = metrics.sample(throttled=0x50005, processes=WATCHED)
 
     assert first["cpu_pct"] is None and first["net"]["eth0"]["rx_mbps"] is None
     assert second["cpu_pct"] == 60.0
     assert second["net"]["eth0"] == {"rx_mbps": 16.0, "tx_mbps": 2.0, "rx_dropped": 0, "errors": 0}
     assert second["net"]["wt0"]["rx_dropped"] == 3 and second["net"]["wt0"]["errors"] == 2
     assert "lo" not in second["net"]
-    assert second["processes"]["ptzview"] == {"cpu_pct": 50.0, "rss_mb": 100.0}
+    # Found under its 15-character name (/proc/<pid>/comm).
+    assert second["processes"]["player"] == {"cpu_pct": 50.0, "rss_mb": 100.0}
     assert second["throttled"] == 0x50005
 
 
@@ -85,8 +89,8 @@ def test_fixed_figures(tmp_path):
 
 
 def test_missing_files_give_none(tmp_path):
-    m = SystemMetrics(_Reader(tmp_path), Clock()).sample()
+    m = SystemMetrics(_Reader(tmp_path), Clock()).sample(processes=WATCHED)
 
     assert m["cpu_pct"] is None and m["temp_c"] is None and m["cma_free_mb"] is None
-    assert m["processes"]["ptzview"] == {"cpu_pct": None, "rss_mb": None}
+    assert m["processes"]["player"] == {"cpu_pct": None, "rss_mb": None}
     assert m["net"] == {}

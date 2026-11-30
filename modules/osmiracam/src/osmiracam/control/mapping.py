@@ -35,7 +35,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from osmiracam_agent.control.actions import (
+from osmiracam.control.actions import (
     Action,
     AutoFocus,
     Axis,
@@ -46,7 +46,7 @@ from osmiracam_agent.control.actions import (
     Stop,
     clamp,
 )
-from osmiracam_agent.control.inputs import base
+from osmiracam.control.inputs import base
 
 log = logging.getLogger(__name__)
 

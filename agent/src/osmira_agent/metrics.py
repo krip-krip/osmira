@@ -1,14 +1,13 @@
-"""System figures of the station, sent with each status (read from /proc and
+"""System figures of the node, sent with each status (read from /proc and
 /sys; no dependency). Rates (CPU %, Mb/s) are computed between two calls."""
 
 import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
 from typing import Any
 
-# Name of the player process as Linux shows it (/proc/<pid>/comm keeps 15 characters).
-PLAYER_PROCESS = "osmiracam-player"[:15]
 THROTTLED_SYSFS = Path("/sys/devices/platform/soc/soc:firmware/get_throttled")
 
 
@@ -51,7 +50,11 @@ class SystemMetrics:
         self._prev_proc: dict[int, int] = {}
         self._prev_t: float | None = None
 
-    def sample(self, throttled: int | None = None) -> dict[str, Any]:
+    def sample(
+        self, throttled: int | None = None, processes: dict[str, str] | None = None
+    ) -> dict[str, Any]:
+        """Figures of the node; `processes` = {report key: process name} to
+        follow besides the agent (given by the module adapters)."""
         now = self._clock()
         dt = now - self._prev_t if self._prev_t is not None else None
         self._prev_t = now
@@ -71,8 +74,10 @@ class SystemMetrics:
             "uptime_s": self._uptime_s(),
             "net": self._net(dt),
             "processes": {
-                # Key still "ptzview": the Core reads it until step 4 of ADR 0019.
-                "ptzview": self._process(self._pid_of(PLAYER_PROCESS), dt),
+                **{
+                    key: self._process(self._pid_of(name), dt)
+                    for key, name in (processes or {}).items()
+                },
                 "agent": self._process(os.getpid(), dt),
             },
         }
@@ -119,12 +124,12 @@ class SystemMetrics:
 
     def _disk_used_pct(self) -> float | None:
         try:
-            st = os.statvfs(self._r.root)
+            usage = shutil.disk_usage(self._r.root)  # also on Windows
         except OSError:
             return None
-        if not st.f_blocks:
+        if not usage.total:
             return None
-        return round(100 * (1 - st.f_bavail / st.f_blocks), 1)
+        return round(100 * (1 - usage.free / usage.total), 1)
 
     def _net(self, dt: float | None) -> dict[str, dict[str, float | int | None]]:
         """Per interface: Mb/s received and sent, dropped and error packets since
@@ -160,7 +165,8 @@ class SystemMetrics:
         except OSError:
             return None
         for entry in entries:
-            if self._r.text(f"/proc/{entry}/comm").strip() == name:
+            # /proc/<pid>/comm keeps the first 15 characters of the name.
+            if self._r.text(f"/proc/{entry}/comm").strip() == name[:15]:
                 return int(entry)
         return None
 

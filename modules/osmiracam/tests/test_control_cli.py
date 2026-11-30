@@ -6,10 +6,10 @@ import json
 
 import pytest
 
-from osmiracam_agent.control import cli, drivers, profiles
-from osmiracam_agent.control.drivers.base import ControlParams
-from osmiracam_agent.control.drivers.fake import FakeCamera
-from osmiracam_agent.control.inputs.base import (
+from osmiracam.control import cli, drivers, profiles
+from osmiracam.control.drivers.base import ControlParams
+from osmiracam.control.drivers.fake import FakeCamera
+from osmiracam.control.inputs.base import (
     Axis,
     Button,
     DeviceAdded,
@@ -18,7 +18,7 @@ from osmiracam_agent.control.inputs.base import (
     Indicator,
     Pulse,
 )
-from osmiracam_agent.control.inputs.fake import FakeInput
+from osmiracam.control.inputs.fake import FakeInput
 
 
 @pytest.fixture
@@ -192,7 +192,7 @@ async def test_drive_without_feedback(created):
 def test_definition_file_is_tried_with_the_declarative_engine(created, tmp_path):
     from test_control_declarative import PANASONIC
 
-    from osmiracam_agent.control.drivers.declarative import DeclarativeDriver
+    from osmiracam.control.drivers.declarative import DeclarativeDriver
 
     path = tmp_path / "driver.json"
     path.write_text(json.dumps(PANASONIC))

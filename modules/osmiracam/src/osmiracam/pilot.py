@@ -22,13 +22,13 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from osmiracam_agent.control import drivers, profiles
-from osmiracam_agent.control.actions import Action, SelectSource
-from osmiracam_agent.control.controller import Controller, CreateDriver
-from osmiracam_agent.control.feedback import Feedback
-from osmiracam_agent.control.inputs.base import InputEvent, InputModule, Pulse
-from osmiracam_agent.control.mapping import Mapper, Profile, ProfileError
-from osmiracam_agent.station_config import StationConfig
+from osmiracam.config import StationConfig
+from osmiracam.control import drivers, profiles
+from osmiracam.control.actions import Action, SelectSource
+from osmiracam.control.controller import Controller, CreateDriver
+from osmiracam.control.feedback import Feedback
+from osmiracam.control.inputs.base import InputEvent, InputModule, Pulse
+from osmiracam.control.mapping import Mapper, Profile, ProfileError
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +36,7 @@ OnSwitch = Callable[[SelectSource], Awaitable[None]]
 
 
 def _evdev() -> InputModule:
-    from osmiracam_agent.control.inputs.linux_evdev import EvdevInput
+    from osmiracam.control.inputs.linux_evdev import EvdevInput
 
     return EvdevInput()
 

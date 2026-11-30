@@ -7,9 +7,9 @@ from dataclasses import dataclass, field
 import pytest
 from evdev import InputEvent, ecodes
 
-from osmiracam_agent.control import controllers, inputs
-from osmiracam_agent.control.inputs import linux_evdev
-from osmiracam_agent.control.inputs.base import (
+from osmiracam.control import controllers, inputs
+from osmiracam.control.inputs import linux_evdev
+from osmiracam.control.inputs.base import (
     Axis,
     Button,
     DeviceAdded,
@@ -17,8 +17,8 @@ from osmiracam_agent.control.inputs.base import (
     Indicator,
     Pulse,
 )
-from osmiracam_agent.control.inputs.fake import FakeInput
-from osmiracam_agent.control.inputs.linux_evdev import (
+from osmiracam.control.inputs.fake import FakeInput
+from osmiracam.control.inputs.linux_evdev import (
     EvdevInput,
     classify,
     code_name,

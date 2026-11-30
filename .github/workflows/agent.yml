@@ -1,4 +1,5 @@
-# Lint and test the OsmiraCam agent (Python). No Pi needed: fake Core, fake player.
+# Lint and test the generic Osmira agent (Python), on Linux and on Windows
+# (OsmiraView will run on Windows, ADR 0019). No module needed: fake adapters.
 name: agent
 
 on:
@@ -26,6 +27,23 @@ jobs:
 
       - name: Check formatting
         run: uv run ruff format --check
+
+      - name: Tests
+        run: uv run pytest
+
+  agent-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install dependencies (locked)
+        run: uv sync --locked
 
       - name: Tests
         run: uv run pytest

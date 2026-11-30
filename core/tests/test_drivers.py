@@ -11,7 +11,7 @@ from test_catalog import catalog, post_status
 REPO = Path(__file__).parents[2]
 CORE_FORMAT = REPO / "core" / "src" / "osmiracore" / "driver_format.py"
 AGENT_FORMAT = (
-    REPO / "agent" / "src" / "osmiracam_agent" / "control" / "drivers"
+    REPO / "modules" / "osmiracam" / "src" / "osmiracam" / "control" / "drivers"
     / "definition.py"
 )  # fmt: skip
 EXAMPLE = REPO / "docs" / "drivers" / "examples" / "panasonic_aw_http.json"

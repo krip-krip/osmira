@@ -1,19 +1,19 @@
 """Tally and UMD from the Core: player inputs, osmiracam-player.conf, light bar."""
 
 import pytest
-from conftest import FakeSpawner, core_config, until
-from test_agent import TWO_CAMS, FakeCore, FakePlayer, make_agent, ptz_cam
+from conftest import FakeSpawner, cam, conf_path, core_config, until
+from osmira_agent.core_client import CoreEvent
+from test_instance import TWO_CAMS, FakeCore, FakePlayer, make_agent, ptz_cam
 from test_pilot import DS4, PAD, SwitchCore, agent_with_pilot, control_config
 
-from osmiracam_agent.control.inputs import base
-from osmiracam_agent.core_client import CoreEvent
+from osmiracam.control.inputs import base
 
 pytestmark = pytest.mark.anyio
 
 
 def conf_lines(settings, source: int) -> list[str]:
     """The [camN] section of osmiracam-player.conf."""
-    lines = settings.player.conf_path.read_text().splitlines()
+    lines = conf_path(settings).read_text().splitlines()
     start = lines.index(f"[cam{source}]")
     end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
     return [line for line in lines[start + 1 : end] if line]
@@ -72,7 +72,7 @@ async def test_state_from_an_older_core_leaves_tally_as_is(settings):
 
     await agent.on_event(CoreEvent("state", {"config_version": "sha256:v1", "selections": []}))
 
-    assert agent.tally == {"cam1": "pgm"}
+    assert cam(agent).tally == {"cam1": "pgm"}
 
 
 async def test_bad_events_and_unknown_sources_are_ignored(settings):
@@ -83,7 +83,7 @@ async def test_bad_events_and_unknown_sources_are_ignored(settings):
     await agent.on_event(CoreEvent("tally", {"source_id": "cam9", "tally": "pgm"}))
 
     assert player.tallies == []
-    assert agent.tally == {"cam9": "pgm"}  # kept: the source may come in a new config
+    assert cam(agent).tally == {"cam9": "pgm"}  # kept: the source may come in a new config
 
 
 async def test_tally_lost_while_player_restarts_is_put_right_by_the_status_check(settings):
@@ -145,7 +145,7 @@ async def test_new_config_keeps_the_tally_in_the_conf(settings):
     await agent.on_event(CoreEvent("tally", {"source_id": "cam2", "tally": "pgm"}))
 
     config = core_config([*TWO_CAMS, ("cam3", 3, True)], version="sha256:v2")
-    await agent._apply(config)
+    await cam(agent).apply(config)
 
     assert "tally = pgm" in conf_lines(settings, 2)
 
@@ -168,7 +168,7 @@ async def test_light_bar_follows_the_tally_of_the_driven_camera(settings):
     await agent.on_event(CoreEvent("tally", {"source_id": "cam2", "tally": "pgm"}))
     assert pad.indicators[-1] == (PAD, base.Indicator.PVW)  # not the driven camera
 
-    await agent.select("cam2", 1)
+    await cam(agent).select("cam2", 1)
     pilot.refresh_feedback()
     assert pad.indicators[-1] == (PAD, base.Indicator.PGM)
 
@@ -184,7 +184,7 @@ async def test_warning_wins_over_the_tally(settings):
     pad.send(base.DeviceAdded(PAD, DS4))
     pilot._feedback._devices.add(PAD)
 
-    await agent.select("cam3", 1)  # on PGM, but no control right here
+    await cam(agent).select("cam3", 1)  # on PGM, but no control right here
     pilot.refresh_feedback()
 
     await until(lambda: pad.indicators[-1:] == [(PAD, base.Indicator.WARNING)])

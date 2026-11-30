@@ -1,16 +1,14 @@
 [project]
-name = "osmiracam-agent"
+name = "osmira-agent"
 version = "0.1.0"
-description = "OsmiraCam station agent: fetches its configuration from OsmiraCore and drives osmiracam-player"
+description = "Osmira agent: the only program of a node that talks to OsmiraCore; runs module instances through adapters"
 requires-python = ">=3.11"
 dependencies = [
-    "evdev>=2.0.0",
     "httpx2>=2.16.2",
 ]
 
 [project.scripts]
-osmiracam-agent = "osmiracam_agent.__main__:main"
-osmiracam-ptz = "osmiracam_agent.control.cli:main"
+osmira-agent = "osmira_agent.__main__:main"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]

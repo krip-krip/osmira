@@ -1,8 +1,8 @@
 import pytest
 
-from osmiracam_agent.control import drivers
-from osmiracam_agent.control.drivers.base import ControlParams
-from osmiracam_agent.control.drivers.fake import FakeCamera
+from osmiracam.control import drivers
+from osmiracam.control.drivers.base import ControlParams
+from osmiracam.control.drivers.fake import FakeCamera
 
 
 def test_fake_driver_is_in_the_catalog():

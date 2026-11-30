@@ -8,7 +8,7 @@ import importlib
 import pkgutil
 from typing import Any, TypeVar
 
-from osmiracam_agent.control.inputs.base import InputModule
+from osmiracam.control.inputs.base import InputModule
 
 _MODULES: dict[str, type[InputModule]] = {}
 M = TypeVar("M", bound=type[InputModule])

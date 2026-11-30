@@ -1,0 +1,73 @@
+# osmira-agent — the agent of a node
+
+The only program of a node (a machine of the system) that talks to
+OsmiraCore. One per node, generic: it knows no module. Vocabulary:
+[glossary](../docs/glossary.md); decision: [ADR 0019](../docs/decisions/0019-nodes-agents-modules-instances.md).
+
+What it does:
+
+1. fetches the configuration of its node from the Core and keeps a local
+   copy (`state/node-config.json`): with the Core unreachable, the node
+   starts again on it;
+2. runs each **instance** listed in that configuration through the
+   **adapter** of its module, each one with its own folder
+   (`state/<instance>/`) and supervised on its own: an instance that fails
+   is stopped (left safe) and started again after `restart_delay_s`,
+   without touching the others;
+3. follows the Core's event stream (SSE) and routes the events: a new
+   configuration is fetched by the agent; `select` goes to the instance it
+   names; `tally`, `umd`, `state` concern sources and go to every instance;
+4. sends the node status every `status_interval_s` (heartbeat): node figures
+   (CPU, memory, temperature, disk, network...), the state of each instance
+   and what each one reports, and the **catalog** of the node (its adapters
+   and what they offer);
+5. sends the Core the switches made locally (the gamepad), keeping them
+   while the Core is unreachable.
+
+The Core always receives the connection from the agent (ADR 0005). Until the
+Core has nodes (ADR 0019 step 4), the agent uses the station routes and sees
+a station as a node running one OsmiraCam instance (`legacy.py`).
+
+## Modules and adapters
+
+A module plugs in with an adapter class implementing `ModuleAdapter`
+(`src/osmira_agent/adapter.py`), declared in the module's `pyproject.toml`:
+
+```toml
+[project.entry-points."osmira.adapters"]
+osmiracam = "osmiracam.adapter:OsmiraCamAdapter"
+```
+
+Installing the module next to the agent is enough. The agent never imports a
+module (a test checks it). The table of `agent.toml` named after the module
+(`[osmiracam]`...) is handed to its adapter as is.
+
+Modules today: [OsmiraCam](../modules/osmiracam/README.md).
+
+## Install and run
+
+The agent and the modules share one Python environment: a uv workspace
+(`pyproject.toml` and `uv.lock` at the root of the repository). Run the agent
+from the folder of a module installed on the node, so that the module is in
+the environment; on an OsmiraCam node (the Pi):
+
+```
+cd ~/osmira/modules/osmiracam && uv sync
+cd ~/osmira/agent && cp agent.toml.example agent.toml   # then set core_url
+cd ~/osmira/modules/osmiracam && uv run osmira-agent -c ../../agent/agent.toml
+```
+
+Ctrl+C (or SIGTERM) stops the agent: every instance is stopped and left
+safe first. Also works on Windows (no module for it yet).
+
+## Development
+
+```
+cd agent
+uv run pytest            # tests of the agent alone, with fake adapters
+uv run ruff check        # style
+uv run ruff format       # formatting
+```
+
+`uv run` in `agent/` installs the agent only (the module tests run in their
+own folder). CI: `.github/workflows/agent.yml`, on Linux and Windows.

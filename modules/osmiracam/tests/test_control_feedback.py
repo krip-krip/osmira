@@ -4,19 +4,19 @@ import asyncio
 
 import pytest
 
-from osmiracam_agent.control import drivers
-from osmiracam_agent.control.actions import Axis, PresetRecall, PresetStore, Speed
-from osmiracam_agent.control.controller import Controller
-from osmiracam_agent.control.drivers.base import ControlParams
-from osmiracam_agent.control.feedback import Feedback
-from osmiracam_agent.control.inputs.base import (
+from osmiracam.control import drivers
+from osmiracam.control.actions import Axis, PresetRecall, PresetStore, Speed
+from osmiracam.control.controller import Controller
+from osmiracam.control.drivers.base import ControlParams
+from osmiracam.control.feedback import Feedback
+from osmiracam.control.inputs.base import (
     DeviceAdded,
     DeviceInfo,
     DeviceLost,
     Indicator,
     Pulse,
 )
-from osmiracam_agent.control.inputs.fake import FakeInput
+from osmiracam.control.inputs.fake import FakeInput
 
 pytestmark = pytest.mark.anyio
 

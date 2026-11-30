@@ -1,6 +1,6 @@
 import json
 
-from osmiracam_agent.station_config import SelectionStore
+from osmiracam.config import SelectionStore
 
 
 def test_selection_store_reads_the_single_output_format(tmp_path):
@@ -26,7 +26,7 @@ def test_config_saved_by_an_older_core_is_read():
     """Before ADR 0017 the Core sent "cameras": a saved config must still start."""
     from conftest import core_config
 
-    from osmiracam_agent.station_config import StationConfig
+    from osmiracam.config import StationConfig
 
     data = core_config([("cam1", 1, True), ("cam2", 2, False)])
     data["cameras"] = data.pop("sources")

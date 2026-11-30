@@ -31,7 +31,7 @@ class GamepadModel:
 
 
 def _models() -> tuple[GamepadModel, ...]:
-    from osmiracam_agent.control.controllers.ds4 import DS4
+    from osmiracam.control.controllers.ds4 import DS4
 
     return (DS4,)
 

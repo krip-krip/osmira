@@ -29,14 +29,14 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from osmiracam_agent.control import controllers, drivers, inputs, profiles
-from osmiracam_agent.control.actions import Action, Axis, SelectSource, Speed
-from osmiracam_agent.control.catalog import build_catalog
-from osmiracam_agent.control.controller import Controller
-from osmiracam_agent.control.drivers.base import CameraDriver, ControlParams
-from osmiracam_agent.control.drivers.definition import parse as parse_definition
-from osmiracam_agent.control.feedback import Feedback
-from osmiracam_agent.control.mapping import Mapper, Profile, ProfileError
+from osmiracam.control import controllers, drivers, inputs, profiles
+from osmiracam.control.actions import Action, Axis, SelectSource, Speed
+from osmiracam.control.catalog import build_catalog
+from osmiracam.control.controller import Controller
+from osmiracam.control.drivers.base import CameraDriver, ControlParams
+from osmiracam.control.drivers.definition import parse as parse_definition
+from osmiracam.control.feedback import Feedback
+from osmiracam.control.mapping import Mapper, Profile, ProfileError
 
 STOP_TIMEOUT_S = 3.0
 
@@ -286,7 +286,7 @@ async def drive(
 
 
 def _evdev() -> inputs.base.InputModule:
-    from osmiracam_agent.control.inputs.linux_evdev import EvdevInput
+    from osmiracam.control.inputs.linux_evdev import EvdevInput
 
     return EvdevInput()
 
@@ -300,7 +300,7 @@ NO_ACCESS = (
 
 
 def list_inputs(device_dir: str = "/dev/input") -> int:
-    from osmiracam_agent.control.inputs import linux_evdev
+    from osmiracam.control.inputs import linux_evdev
 
     paths = sorted(linux_evdev.evdev.list_devices(device_dir))
     if not paths:
@@ -324,7 +324,7 @@ def list_inputs(device_dir: str = "/dev/input") -> int:
 
 
 async def monitor() -> int:
-    from osmiracam_agent.control.inputs import linux_evdev
+    from osmiracam.control.inputs import linux_evdev
 
     if not linux_evdev.evdev.list_devices():
         print(NO_ACCESS if glob.glob("/dev/input/event*") else "no input device")

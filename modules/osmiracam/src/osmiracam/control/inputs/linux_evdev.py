@@ -32,8 +32,8 @@ from typing import Protocol
 import evdev
 from evdev import ecodes, ff
 
-from osmiracam_agent.control.inputs import register
-from osmiracam_agent.control.inputs.base import (
+from osmiracam.control.inputs import register
+from osmiracam.control.inputs.base import (
     Axis,
     Button,
     DeviceAdded,
@@ -154,7 +154,7 @@ def source_id(device: Device, by_path_dir: str = BY_PATH_DIR) -> str:
 # --- feedback: light bar and rumble ----------------------------------------------
 
 SYSFS_INPUT_DIR = "/sys/class/input"
-UDEV_HINT = "install the udev rule of modules/osmiracam/udev/ (see the agent README)"
+UDEV_HINT = "install the udev rule of modules/osmiracam/udev/ (see modules/osmiracam/README.md)"
 
 Rgb = tuple[int, int, int]
 COLOURS: dict[Indicator, Rgb] = {

@@ -6,8 +6,8 @@ camera form: adding a driver to the agent is enough for the Core to know it.
 
 from typing import Any
 
-from osmiracam_agent.control import controllers, drivers, inputs
-from osmiracam_agent.control.drivers import declarative
+from osmiracam.control import controllers, drivers, inputs
+from osmiracam.control.drivers import declarative
 
 
 def build_catalog() -> dict[str, Any]:

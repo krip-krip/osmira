@@ -1,5 +1,7 @@
-"""Station configuration received from OsmiraCore (GET /api/stations/{id}/config),
-and its local copy used when the Core is unreachable."""
+"""Configuration of an OsmiraCam instance (today the station configuration of
+GET /api/stations/{id}/config, handed over by the agent, which keeps the local
+copy), and the instance's own saved state: selection per output, sources per
+player input."""
 
 import json
 import logging
@@ -8,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from osmiracam_agent.control.drivers.base import ControlParams
+from osmiracam.control.drivers.base import ControlParams
 
 log = logging.getLogger(__name__)
 
@@ -74,32 +76,6 @@ def _control(block: dict[str, Any] | None) -> ControlParams | None:
         options=dict(block.get("options") or {}),
         definition=block.get("definition"),
     )
-
-
-class ConfigStore:
-    """Keeps the last configuration on disk (raw JSON from the Core)."""
-
-    def __init__(self, state_dir: Path) -> None:
-        self.path = state_dir / "config.json"
-
-    def load(self) -> dict[str, Any] | None:
-        try:
-            data = json.loads(self.path.read_text())
-            StationConfig.from_json(data)  # make sure it is usable
-            return data
-        except FileNotFoundError:
-            return None
-        except (ValueError, KeyError, TypeError) as exc:
-            log.warning("ignoring unreadable stored config %s: %s", self.path, exc)
-            return None
-
-    def save(self, data: dict[str, Any]) -> None:
-        # Write to a temporary file then rename: a power cut never leaves a
-        # half-written config behind.
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False))
-        os.replace(tmp, self.path)
 
 
 class SelectionStore:

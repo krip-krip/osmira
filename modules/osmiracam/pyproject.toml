@@ -1,0 +1,44 @@
+[project]
+name = "osmiracam"
+version = "0.1.0"
+description = "OsmiraCam module: adapter for the Osmira agent, osmiracam-player driving, camera control with a gamepad"
+requires-python = ">=3.11"
+dependencies = [
+    "evdev>=2.0.0",
+    "httpx2>=2.16.2",
+    "osmira-agent",
+]
+
+[project.scripts]
+osmiracam-ptz = "osmiracam.control.cli:main"
+
+# How the agent finds this module (ADR 0019): the module name and its adapter.
+[project.entry-points."osmira.adapters"]
+osmiracam = "osmiracam.adapter:OsmiraCamAdapter"
+
+[tool.uv.sources]
+osmira-agent = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# Same rules as osmiracore: E/F, import order, modern syntax, likely bugs, type hints.
+select = ["E", "F", "I", "UP", "B", "ANN"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ANN"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

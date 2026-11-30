@@ -54,6 +54,5 @@ them on the fly: each rename has its own pull request.
 
 | Legacy | Becomes | Refactor step |
 |---|---|---|
-| `osmiracam_agent`, `osmiracam-agent` | `osmira_agent`, `osmira-agent` + module `osmiracam` | 3 |
 | `station` (Core, API, agent) | node + instance | 4 |
 | `MediaServer` | instance of module `mediamtx` | 5 |

@@ -4,9 +4,9 @@ import asyncio
 
 import pytest
 
-from osmiracam_agent.control.actions import Axis, Speed
-from osmiracam_agent.control.drivers.base import ControlParams
-from osmiracam_agent.control.drivers.fake import FakeCamera
+from osmiracam.control.actions import Axis, Speed
+from osmiracam.control.drivers.base import ControlParams
+from osmiracam.control.drivers.fake import FakeCamera
 
 pytestmark = pytest.mark.anyio
 

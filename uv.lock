@@ -6,6 +6,12 @@ resolution-markers = [
     "python_full_version < '3.12' or sys_platform != 'emscripten'",
 ]
 
+[manifest]
+members = [
+    "osmira-agent",
+    "osmiracam",
+]
+
 [[package]]
 name = "anyio"
 version = "4.16.0"
@@ -101,12 +107,36 @@ wheels = [
 ]
 
 [[package]]
-name = "osmiracam-agent"
+name = "osmira-agent"
 version = "0.1.0"
-source = { editable = "." }
+source = { editable = "agent" }
+dependencies = [
+    { name = "httpx2" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "httpx2", specifier = ">=2.16.2" }]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "ruff", specifier = ">=0.17.6" },
+]
+
+[[package]]
+name = "osmiracam"
+version = "0.1.0"
+source = { editable = "modules/osmiracam" }
 dependencies = [
     { name = "evdev" },
     { name = "httpx2" },
+    { name = "osmira-agent" },
 ]
 
 [package.dev-dependencies]
@@ -119,6 +149,7 @@ dev = [
 requires-dist = [
     { name = "evdev", specifier = ">=2.0.0" },
     { name = "httpx2", specifier = ">=2.16.2" },
+    { name = "osmira-agent", editable = "agent" },
 ]
 
 [package.metadata.requires-dev]

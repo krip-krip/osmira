@@ -5,8 +5,8 @@ import dataclasses
 
 import pytest
 
-from osmiracam_agent.control import controllers, profiles
-from osmiracam_agent.control.actions import (
+from osmiracam.control import controllers, profiles
+from osmiracam.control.actions import (
     AutoFocus,
     Axis,
     PresetRecall,
@@ -15,8 +15,8 @@ from osmiracam_agent.control.actions import (
     Speed,
     Stop,
 )
-from osmiracam_agent.control.inputs import base
-from osmiracam_agent.control.mapping import (
+from osmiracam.control.inputs import base
+from osmiracam.control.mapping import (
     AxisMap,
     Mapper,
     Profile,

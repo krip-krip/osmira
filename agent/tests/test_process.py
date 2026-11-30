@@ -1,9 +1,7 @@
-import signal
-
 import pytest
 from conftest import FakeSpawner, until
 
-from osmiracam_agent.supervisor import Supervisor
+from osmira_agent.process import Supervisor
 
 pytestmark = pytest.mark.anyio
 
@@ -20,7 +18,7 @@ async def test_start_and_stop_cleanly():
     await until(lambda: supervisor.starts == 1)
     await supervisor.stop()
 
-    assert spawner.processes[0].signals == [signal.SIGINT]
+    assert spawner.processes[0].asked_to_stop  # SIGINT on Linux, terminate() on Windows
     assert not supervisor.running
 
 
@@ -30,7 +28,7 @@ async def test_crash_is_restarted():
     supervisor.start()
     await until(lambda: supervisor.starts == 1)
 
-    spawner.processes[0].exit(1)  # player crashes
+    spawner.processes[0].exit(1)  # the program crashes
 
     await until(lambda: supervisor.starts == 2)
     await supervisor.stop()
@@ -45,12 +43,12 @@ async def test_restart_on_demand():
     await supervisor.restart()
 
     await until(lambda: supervisor.starts == 2)
-    assert spawner.processes[0].signals == [signal.SIGINT]
+    assert spawner.processes[0].asked_to_stop  # SIGINT on Linux, terminate() on Windows
     await supervisor.stop()
 
 
-async def test_kill_if_sigint_is_ignored():
-    spawner = FakeSpawner(ignore_sigint=True)
+async def test_kill_if_the_stop_is_ignored():
+    spawner = FakeSpawner(ignore_stop=True)
     supervisor = make(spawner)
     supervisor.start()
     await until(lambda: supervisor.starts == 1)
@@ -65,7 +63,7 @@ async def test_missing_binary_keeps_retrying():
 
     async def broken_spawn():
         attempts.append(1)
-        raise FileNotFoundError("player")
+        raise FileNotFoundError("program")
 
     supervisor = Supervisor(broken_spawn, restart_delay_s=0.01, stop_timeout_s=0.1)
     supervisor.start()

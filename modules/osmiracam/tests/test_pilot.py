@@ -6,21 +6,18 @@ import json
 
 import httpx2
 import pytest
-from conftest import FakeSpawner, core_config, until
-from test_agent import FakeCore, FakePlayer
+from conftest import FakeSpawner, cam, core_config, until
+from osmira_agent.core_client import CoreEvent
+from test_instance import FakeCore, FakePlayer, make_agent
 
-from osmiracam_agent.agent import Agent
-from osmiracam_agent.control import drivers
-from osmiracam_agent.control.actions import SelectSource
-from osmiracam_agent.control.drivers.base import ControlParams
-from osmiracam_agent.control.drivers.fake import FakeCamera
-from osmiracam_agent.control.inputs import base
-from osmiracam_agent.control.inputs.fake import FakeInput
-from osmiracam_agent.core_client import CoreClient, CoreEvent
-from osmiracam_agent.pilot import Pilot
-from osmiracam_agent.player_client import PlayerClient
-from osmiracam_agent.station_config import ConfigStore, SelectionStore, StationConfig
-from osmiracam_agent.supervisor import Supervisor
+from osmiracam.config import StationConfig
+from osmiracam.control import drivers
+from osmiracam.control.actions import SelectSource
+from osmiracam.control.drivers.base import ControlParams
+from osmiracam.control.drivers.fake import FakeCamera
+from osmiracam.control.inputs import base
+from osmiracam.control.inputs.fake import FakeInput
+from osmiracam.pilot import Pilot
 
 pytestmark = pytest.mark.anyio
 
@@ -176,23 +173,8 @@ class SwitchCore(FakeCore):
 def agent_with_pilot(settings, core, player=None):
     made, pad = Made(), FakeInput()
     pilot = Pilot(input_module=pad, create_driver=made, stop_timeout_s=0.5)
-    core_http = httpx2.AsyncClient(
-        base_url="http://core.test", transport=httpx2.MockTransport(core.handler)
-    )
     player = player or FakePlayer()
-    local_http = httpx2.AsyncClient(
-        base_url="http://127.0.0.1:8081", transport=httpx2.MockTransport(player.handler)
-    )
-    agent = Agent(
-        settings,
-        CoreClient(core_http, "panelTest"),
-        ConfigStore(settings.state_dir),
-        Supervisor(FakeSpawner(), restart_delay_s=0.01, stop_timeout_s=0.1),
-        PlayerClient(local_http),
-        SelectionStore(settings.state_dir),
-        hardware={},
-        pilot=pilot,
-    )
+    agent = make_agent(settings, core, FakeSpawner(), player, pilot=pilot)
     return agent, pilot, made, pad, player
 
 
@@ -202,9 +184,9 @@ async def test_agent_drives_the_shown_camera(settings):
     await agent.refresh()
 
     assert pilot.target == "cam1"  # nothing chosen by the Core: first viewable camera
-    await agent.select("cam2", 1)
+    await cam(agent).select("cam2", 1)
     assert pilot.target == "cam2"
-    await agent.select("cam3", 1)  # shown, but no control right
+    await cam(agent).select("cam3", 1)  # shown, but no control right
     assert pilot.target is None
 
 
@@ -214,9 +196,9 @@ async def test_followed_output_only(settings):
     agent, pilot, *_ = agent_with_pilot(settings, core)
     await agent.refresh()
 
-    await agent.select("cam2", 1)
+    await cam(agent).select("cam2", 1)
     assert pilot.target == "cam1"  # output 1 is not followed
-    await agent.select("cam2", 2)
+    await cam(agent).select("cam2", 2)
     assert pilot.target == "cam2"
 
 
@@ -226,18 +208,18 @@ async def test_gamepad_switch_shows_then_tells_the_core(settings):
     agent, pilot, *_ = agent_with_pilot(settings, core, player)
     await agent.refresh()
 
-    await agent.gamepad_switch(SelectSource("next"))
-    assert agent.selected[1] == "cam2"
+    await cam(agent).gamepad_switch(SelectSource("next"))
+    assert cam(agent).selected[1] == "cam2"
     assert pilot.target == "cam2"
     assert core.selections == [(1, "cam2")]
 
-    await agent.gamepad_switch(SelectSource("previous"))
-    await agent.gamepad_switch(SelectSource("previous"))  # wraps around
-    assert agent.selected[1] == "cam3"
-    await agent.gamepad_switch(SelectSource("next"))
-    assert agent.selected[1] == "cam1"
-    await agent.gamepad_switch(SelectSource(2))  # second viewable camera
-    assert agent.selected[1] == "cam2"
+    await cam(agent).gamepad_switch(SelectSource("previous"))
+    await cam(agent).gamepad_switch(SelectSource("previous"))  # wraps around
+    assert cam(agent).selected[1] == "cam3"
+    await cam(agent).gamepad_switch(SelectSource("next"))
+    assert cam(agent).selected[1] == "cam1"
+    await cam(agent).gamepad_switch(SelectSource(2))  # second viewable camera
+    assert cam(agent).selected[1] == "cam2"
     await until(lambda: player.selects[-1:] == [2])  # input of cam2
 
 
@@ -247,19 +229,19 @@ async def test_switch_while_the_core_is_away_is_sent_when_it_is_back(settings):
     await agent.refresh()
     core.down = True
 
-    await agent.gamepad_switch(SelectSource("next"))
-    assert agent.selected[1] == "cam2"  # switched locally all the same
+    await cam(agent).gamepad_switch(SelectSource("next"))
+    assert cam(agent).selected[1] == "cam2"  # switched locally all the same
     assert core.selections == []
 
     core.down = False
     # Reconnection: the Core still has its older choice; it must not win.
     await agent.on_event(CoreEvent("state", {"config_version": "sha256:v1",
                          "selections": [{"output": 1, "source_id": "cam1"}]}))  # fmt: skip
-    assert agent.selected[1] == "cam2"
+    assert cam(agent).selected[1] == "cam2"
     assert core.selections == [(1, "cam2")]
 
     await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam3"}))
-    assert agent.selected[1] == "cam3"  # a newer choice of the Core applies again
+    assert cam(agent).selected[1] == "cam3"  # a newer choice of the Core applies again
 
 
 async def test_switch_refused_by_the_core_is_dropped(settings):
@@ -268,10 +250,10 @@ async def test_switch_refused_by_the_core_is_dropped(settings):
     agent, *_ = agent_with_pilot(settings, core)
     await agent.refresh()
 
-    await agent.gamepad_switch(SelectSource("next"))
+    await cam(agent).gamepad_switch(SelectSource("next"))
     await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam1"}))
 
-    assert agent.selected[1] == "cam1"  # the Core's answer applies
+    assert cam(agent).selected[1] == "cam1"  # the Core's answer applies
 
 
 async def test_agent_run_stops_the_cameras(settings):

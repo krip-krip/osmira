@@ -151,7 +151,7 @@ sur erreur caméra, preset mémorisé, preset rappelé, chacune désactivée par
 défaut), `axes` (fonction, zone morte, courbe, inversion, vitesse max =
 sensibilité, stick ou gâchette ; ou changement de source pour la croix) et `buttons` (preset, source
 précédente/suivante/n°, stop, autofocus, vitesse). Même format que
-l'agent (`osmiracam_agent/control/mapping.py`), validé par le Core
+l'agent (`modules/osmiracam/src/osmiracam/control/mapping.py`), validé par le Core
 (`ProfileData`). Modèles de manette (contrôles, dessin, profil par défaut) :
 `core/src/osmiracore/gamepads/`.
 

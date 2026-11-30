@@ -20,7 +20,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, ClassVar, Literal
 
-from osmiracam_agent.control.actions import Axis, clamp
+from osmiracam.control.actions import Axis, clamp
 
 log = logging.getLogger(__name__)
 

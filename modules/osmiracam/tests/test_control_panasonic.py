@@ -6,11 +6,11 @@ import base64
 import httpx2
 import pytest
 
-from osmiracam_agent.control import drivers
-from osmiracam_agent.control.actions import Axis
-from osmiracam_agent.control.controller import Controller
-from osmiracam_agent.control.drivers.base import CameraError, ControlParams
-from osmiracam_agent.control.drivers.panasonic_aw import PanasonicAW, speed_code
+from osmiracam.control import drivers
+from osmiracam.control.actions import Axis
+from osmiracam.control.controller import Controller
+from osmiracam.control.drivers.base import CameraError, ControlParams
+from osmiracam.control.drivers.panasonic_aw import PanasonicAW, speed_code
 
 pytestmark = pytest.mark.anyio
 

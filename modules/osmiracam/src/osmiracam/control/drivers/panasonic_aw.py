@@ -15,8 +15,8 @@ import time
 
 import httpx2
 
-from osmiracam_agent.control.drivers import register
-from osmiracam_agent.control.drivers.base import (
+from osmiracam.control.drivers import register
+from osmiracam.control.drivers.base import (
     CameraDriver,
     CameraError,
     Capabilities,

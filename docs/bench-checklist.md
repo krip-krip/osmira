@@ -14,21 +14,28 @@ Rules on the real cameras: **never store or delete a preset** (no
       sources (cam1–cam4 via `mtx`, test1–test4 test patterns) and the rights of
       panelTest; remove the test entries (`enc1`, and cam2's test driver if
       not wanted).
-- [ ] Deploy the agent of `main` on panelTest. Since ADR 0019 steps 2–3 the
-      folders moved (`osmiracam/agent` → `agent`, `osmiracam/player` →
-      `modules/osmiracam/player`), so the first time:
-      1. `git archive HEAD agent modules | ssh paneltest 'tar -x -C ~/osmira'`
+- [ ] Deploy `main` on panelTest. ADR 0019 steps 2–3 moved the folders
+      (`osmiracam/agent` → `agent` + `modules/osmiracam`, `osmiracam/player`
+      → `modules/osmiracam/player`), renamed ptzview `osmiracam-player` and
+      made the agent generic, so the first time:
+      1. `git archive HEAD pyproject.toml uv.lock agent modules | ssh paneltest 'tar -x -C ~/osmira'`
       2. on the Pi: `mv ~/osmira/osmiracam/agent/agent.toml ~/osmira/osmiracam/agent/state ~/osmira/agent/`
-      3. in `~/osmira/agent/agent.toml`, ptzview is now `osmiracam-player`:
-         rename `[ptzview]` to `[player]` (and `[ptzview.general]`,
-         `[ptzview.outputN]`; the agent refuses the old name), then
-         `binary = "../modules/osmiracam/player/osmiracam-player"` and
-         `conf_path = "state/osmiracam-player.conf"`
+      3. rewrite `~/osmira/agent/agent.toml` from `agent.toml.example`:
+         `station_id` may stay (or becomes `node_id`); `tag_srt_streamid`,
+         `[control]` and `[ptzview]` go under `[osmiracam]`,
+         `[osmiracam.control]`, `[osmiracam.player]` (`.general`,
+         `.outputN`); drop `binary` and `conf_path` (defaults are right).
+         The agent refuses the old layout with a message.
       4. `cd ~/osmira/modules/osmiracam/player && make`, then
-         `cd ~/osmira/agent && ~/.local/bin/uv sync`
-      5. the udev rule is the same file (`modules/osmiracam/udev/`): nothing
+         `cd ~/osmira/modules/osmiracam && ~/.local/bin/uv sync`
+      5. run: `cd ~/osmira/modules/osmiracam && ~/.local/bin/uv run osmira-agent -c ../../agent/agent.toml`.
+         First start: the saved configuration is taken over
+         (`state/config.json` → `state/node-config.json`, selection and
+         slots → `state/panelTest/`), so it starts even with the Core
+         stopped.
+      6. the udev rule is the same file (`modules/osmiracam/udev/`): nothing
          to reinstall
-      6. once the agent works: `rm -r ~/osmira/osmiracam`
+      7. once the agent works: `rm -r ~/osmira/osmiracam ~/osmira/agent/.venv`
 
 ## 1. Agent after the "sources" renaming (#56)
 - [ ] **First, with the Core stopped**: start the agent. It must start from
@@ -60,8 +67,8 @@ Rules on the real cameras: **never store or delete a preset** (no
       Ctrl+Shift+R (versioned static files).
 
 ## 3. Declarative driver, Panasonic example (#58)
-From the PC first, no Core needed (`cd agent`):
-- [ ] `uv run osmiracam-ptz --definition ../docs/drivers/examples/panasonic_aw_http.json --host 192.168.105.51 -v move 0.3 0 --duration 1`
+From the PC first, no Core needed (`cd modules/osmiracam`):
+- [ ] `uv run osmiracam-ptz --definition ../../docs/drivers/examples/panasonic_aw_http.json --host 192.168.105.51 -v move 0.3 0 --duration 1`
       → moves right, then stops.
 - [ ] Same with `move 0 0.3`, `zoom -0.5`, `focus 0.3`, `autofocus on|off`,
       `preset recall 1` (**recall only**), `stop`; compare the latency of each

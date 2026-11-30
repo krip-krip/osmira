@@ -1,5 +1,5 @@
-"""The agent with a fake Core and a fake player (httpx2 MockTransport), and a
-fake player process."""
+"""An OsmiraCam instance run by the real agent, with a fake Core and a fake
+player (httpx2 MockTransport), and a fake player process."""
 
 import asyncio
 import dataclasses
@@ -8,13 +8,23 @@ from urllib.parse import parse_qsl
 
 import httpx2
 import pytest
-from conftest import FakeSpawner, core_config, until
+from conftest import (
+    STATION,
+    FakeSpawner,
+    adapter_with,
+    cam,
+    conf_path,
+    core_config,
+    instance_dir,
+    save_config,
+    stored_version,
+    until,
+)
+from osmira_agent.agent import Agent
+from osmira_agent.core_client import CoreClient, CoreEvent
+from osmira_agent.store import NodeConfigStore
 
-from osmiracam_agent.agent import Agent
-from osmiracam_agent.core_client import CoreClient, CoreEvent
-from osmiracam_agent.player_client import PlayerClient
-from osmiracam_agent.station_config import ConfigStore, SelectionStore
-from osmiracam_agent.supervisor import Supervisor
+from osmiracam.config import SelectionStore
 
 pytestmark = pytest.mark.anyio
 
@@ -149,7 +159,10 @@ PLAYER_STATUS = {
 }
 
 
-def make_agent(settings, core: FakeCore, spawner: FakeSpawner, player: FakePlayer | None = None):
+def make_agent(
+    settings, core: FakeCore, spawner: FakeSpawner, player: FakePlayer | None = None, pilot=None
+):
+    """The agent of the node, running OsmiraCam with fakes."""
     core_http = httpx2.AsyncClient(
         base_url="http://core.test", transport=httpx2.MockTransport(core.handler)
     )
@@ -159,17 +172,15 @@ def make_agent(settings, core: FakeCore, spawner: FakeSpawner, player: FakePlaye
     )
     return Agent(
         settings,
-        CoreClient(core_http, "panelTest"),
-        ConfigStore(settings.state_dir),
-        Supervisor(spawner, restart_delay_s=0.01, stop_timeout_s=0.1),
-        PlayerClient(local_http),
-        SelectionStore(settings.state_dir),
+        CoreClient(core_http, STATION),
+        NodeConfigStore(settings.state_dir),
+        {"osmiracam": adapter_with(spawner, local_http, pilot)},
         hardware={"model": "Raspberry Pi 4 Model B Rev 1.5", "ram_mb": 905},
     )
 
 
 def start_camera(settings) -> str:
-    for line in settings.player.conf_path.read_text().splitlines():
+    for line in conf_path(settings).read_text().splitlines():
         if line.startswith("start_camera"):
             return line.split("=")[1].strip()
     raise AssertionError("no start_camera")
@@ -188,8 +199,8 @@ async def test_first_start_fetches_config_and_launches_player(settings):
 
     assert await agent.refresh() is True
     await until(lambda: len(spawner.processes) == 1)
-    assert "read:cam1" in settings.player.conf_path.read_text()
-    assert ConfigStore(settings.state_dir).load()["version"] == "sha256:v1"
+    assert "read:cam1" in conf_path(settings).read_text()
+    assert stored_version(settings) == "sha256:v1"
 
 
 async def test_unchanged_config_does_not_restart(settings):
@@ -218,7 +229,7 @@ async def test_new_source_only_touches_its_input(settings):
     assert len(spawner.processes) == 1  # no restart: the picture is not cut
     assert player.inputs == [(2, settings_url("cam2"), 20)]
     assert player.labels == [(2, "CAM2")]
-    assert "read:cam2" in settings.player.conf_path.read_text()  # for the next start
+    assert "read:cam2" in conf_path(settings).read_text()  # for the next start
 
 
 def settings_url(source_id: str) -> str:
@@ -237,7 +248,7 @@ async def test_removed_source_disables_its_input_only(settings):
     await agent.refresh()
 
     assert player.inputs == [(3, "", 20)]  # cam4 stays in input 4
-    assert agent.assignment == ["cam1", "cam2", None, "cam4"]
+    assert cam(agent).assignment == ["cam1", "cam2", None, "cam4"]
     assert len(spawner.processes) == 1
 
 
@@ -251,7 +262,7 @@ async def test_new_source_takes_the_free_input(settings):
     )
     await agent.refresh()
 
-    assert agent.assignment == ["cam1", "cam4", "cam5", None]
+    assert cam(agent).assignment == ["cam1", "cam4", "cam5", None]
 
 
 async def test_latency_change_only_reconnects_that_input(settings):
@@ -295,12 +306,12 @@ async def test_inputs_survive_an_agent_restart(settings):
     second = make_agent(settings, FakeCore(None), FakeSpawner(), FakePlayer())
     await second.start()
 
-    assert second.assignment == [None, "cam4", None, None]
+    assert cam(second).assignment == [None, "cam4", None, None]
 
 
 async def test_core_down_at_boot_uses_local_copies(settings):
-    ConfigStore(settings.state_dir).save(core_config(TWO_CAMS))
-    SelectionStore(settings.state_dir).save({1: "cam2"})
+    save_config(settings, core_config(TWO_CAMS))
+    SelectionStore(instance_dir(settings)).save({1: "cam2"})
     spawner = FakeSpawner()
     agent = make_agent(settings, FakeCore(None), spawner)
 
@@ -308,7 +319,7 @@ async def test_core_down_at_boot_uses_local_copies(settings):
     assert await agent.refresh() is False
 
     await until(lambda: len(spawner.processes) == 1)
-    assert "read:cam1" in settings.player.conf_path.read_text()
+    assert "read:cam1" in conf_path(settings).read_text()
     assert start_camera(settings) == "2"  # last source chosen by the Core
 
 
@@ -324,13 +335,13 @@ async def test_core_outage_keeps_player_running(settings):
         assert await agent.refresh() is False
 
     assert spawner.processes[0].returncode is None
-    assert agent.config.version == "sha256:v1"
+    assert agent.version == "sha256:v1"
 
 
 async def test_local_copy_of_another_station_is_ignored(settings):
     other = core_config([("cam1", 1, True)])
     other["station"]["id"] = "otherStation"
-    ConfigStore(settings.state_dir).save(other)
+    save_config(settings, other)
     spawner = FakeSpawner()
     agent = make_agent(settings, FakeCore(None), spawner)
 
@@ -350,7 +361,7 @@ async def test_select_event_switches_player(settings):
     await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam2"}))
 
     await until(lambda: player.selects == [2])
-    assert SelectionStore(settings.state_dir).load() == {1: "cam2"}
+    assert SelectionStore(instance_dir(settings)).load() == {1: "cam2"}
 
 
 async def test_select_null_shows_first_viewable_source(settings):
@@ -385,8 +396,8 @@ async def test_each_output_shows_its_source(settings):
     await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam1"}))
 
     await until(lambda: player.output_selects == [(2, 2)] and player.selects == [1])
-    assert SelectionStore(settings.state_dir).load() == {1: "cam1", 2: "cam2"}
-    assert agent.shown_slots == {1: 1, 2: 2}
+    assert SelectionStore(instance_dir(settings)).load() == {1: "cam1", 2: "cam2"}
+    assert cam(agent).shown_slots == {1: 1, 2: 2}
 
 
 async def test_state_event_selects_every_output(settings):
@@ -405,13 +416,13 @@ async def test_state_event_selects_every_output(settings):
 
 
 async def test_each_output_starts_on_its_stored_source(settings):
-    ConfigStore(settings.state_dir).save(two_outputs(core_config(TWO_CAMS)))
-    SelectionStore(settings.state_dir).save({1: "cam2", 2: "cam1"})
+    save_config(settings, two_outputs(core_config(TWO_CAMS)))
+    SelectionStore(instance_dir(settings)).save({1: "cam2", 2: "cam1"})
     agent = make_agent(settings, FakeCore(None), FakeSpawner())
 
     await agent.start()
 
-    text = settings.player.conf_path.read_text()
+    text = conf_path(settings).read_text()
     assert "outputs = 2" in text
     assert "start_camera = 2\n" in text.split("[output2]")[0]
     assert "start_camera = 1\n" in text.split("[output2]")[1].split("[cam1]")[0]
@@ -468,8 +479,8 @@ async def test_new_config_keeps_the_selected_source(settings):
     core.config = core_config([("cam3", 1, True), *TWO_CAMS[:1], ("cam2", 3, True)], "sha256:v2")
     await agent.on_event(CoreEvent("config_changed", {"version": "sha256:v2"}))
 
-    assert agent.config.version == "sha256:v2"
-    assert agent.assignment[:3] == ["cam1", "cam2", "cam3"]  # cam2 did not move
+    assert agent.version == "sha256:v2"
+    assert cam(agent).assignment[:3] == ["cam1", "cam2", "cam3"]  # cam2 did not move
     assert start_camera(settings) == "2"
     await until(lambda: player.selects[-1:] == [2])
 
@@ -477,14 +488,14 @@ async def test_new_config_keeps_the_selected_source(settings):
 async def test_state_event_syncs_config_and_selection(settings):
     player = FakePlayer()
     core = FakeCore(core_config(TWO_CAMS, version="sha256:v2"))
-    ConfigStore(settings.state_dir).save(core_config([("cam1", 1, True)]))  # older copy
+    save_config(settings, core_config([("cam1", 1, True)]))  # older copy
     agent = make_agent(settings, core, FakeSpawner(), player)
     await agent.start()
 
     state = {"config_version": "sha256:v2", "selections": [{"output": 1, "source_id": "cam2"}]}
     await agent.on_event(CoreEvent("state", state))
 
-    assert agent.config.version == "sha256:v2"
+    assert agent.version == "sha256:v2"
     await until(lambda: player.selects[-1:] == [2])
 
 
@@ -520,7 +531,9 @@ async def test_status_before_any_configuration(settings):
     status = await agent.status()
 
     assert status["config_version"] is None
-    assert status["player"] == {"running": False, "shown_source": None, "sources": []}
+    # No instance yet: no player block (the Core takes "not running").
+    assert "player" not in status
+    assert status["instances"] == []
     assert status["hardware"]["model"].startswith("Raspberry Pi 4")
     assert status["agent_version"] and status["hostname"]
     # The catalog goes with every status, so the Core always has the latest.

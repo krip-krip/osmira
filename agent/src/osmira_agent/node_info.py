@@ -1,8 +1,10 @@
-"""What the station is: hardware and system facts sent to the Core with its status."""
+"""What the node is: hardware and system facts sent to the Core with its status.
+Works on Linux (/proc, /sys) and gives what it can elsewhere (Windows)."""
 
 import platform
 import socket
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -39,7 +41,13 @@ def hostname() -> str:
 
 
 def addresses() -> list[str]:
-    """IPv4 addresses of the station (used later to match SRT connections)."""
+    """IPv4 addresses of the node (used later to match SRT connections)."""
+    if sys.platform != "linux":
+        try:
+            infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+        except OSError:
+            return []
+        return sorted({str(info[4][0]) for info in infos})
     try:
         out = subprocess.run(
             ["hostname", "-I"], capture_output=True, text=True, timeout=2, check=False

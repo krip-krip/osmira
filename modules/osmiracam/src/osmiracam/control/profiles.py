@@ -13,7 +13,7 @@ Sensitivity is set per axis in the profile: max_speed and curve.
 
 from typing import Any
 
-from osmiracam_agent.control.mapping import Profile
+from osmiracam.control.mapping import Profile
 
 STICK = {"deadzone": 0.15, "curve": 2.0}
 TRIGGER = {"range": "trigger", "deadzone": 0.05, "max_speed": 0.4}

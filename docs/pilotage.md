@@ -42,7 +42,7 @@ sait pas d'où vient la commande. Ajouter un périphérique, c'est écrire un
 module d'entrée (ou seulement un profil). Ajouter une marque, c'est écrire un
 pilote.
 
-Emplacement dans l'agent : `agent/src/osmiracam_agent/control/`
+Emplacement : module OsmiraCam, `modules/osmiracam/src/osmiracam/control/` (ADR 0019)
 
 ```
 control/
@@ -306,7 +306,7 @@ et du bloc **`input`** (sortie suivie par la manette, profil ou `null` pour
 le profil intégré). Tout est gardé en local comme le reste de la
 configuration : le pilotage continue si le Core est injoignable.
 
-## Dans l'agent (`osmiracam_agent/pilot.py`)
+## Dans l'instance OsmiraCam (`osmiracam/pilot.py`)
 
 `Pilot` assemble les couches : entrée evdev → retour manette → mappage →
 contrôleur → pilotes. L'agent lui donne la configuration (caméras
@@ -324,7 +324,7 @@ Core injoignable : le choix attend, part dès son retour, et l'événement
 ADR 0016). Un choix refusé par le Core est abandonné (le Core renvoie le
 sien).
 
-`agent.toml`, `[control]` : `enabled`, `allow_preset_store` (essais :
+`agent.toml`, `[osmiracam.control]` : `enabled`, `allow_preset_store` (essais :
 `false`).
 
 ## Retour à l'opérateur (DualShock 4)
@@ -362,7 +362,7 @@ montrer les ignore. `control/feedback.py` décide quoi montrer ; le module
 
 ## Outils
 
-`osmiracam-ptz` (README de l'agent) :
+`osmiracam-ptz` (README de `modules/osmiracam`) :
 - `inputs` : manettes vues, et pourquoi un périphérique est ignoré ;
 - `monitor` : événements en direct, avec le nom du contrôle (pour confirmer
   les codes d'une manette) ;

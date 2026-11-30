@@ -1,25 +1,22 @@
-"""Main loop: keep the player running with the latest station configuration and
-show on each output the source chosen in the Core's matrix (ADR 0009).
+"""One OsmiraCam instance: keeps osmiracam-player running with the latest
+configuration and shows on each output the source chosen in the Core's
+matrix (ADR 0009). The agent talks to the Core; the adapter (adapter.py)
+hands this class the configuration and the events.
 
-- At start, use the local copies of the last configuration and selection, so
-  the station shows pictures even when the Core is unreachable.
-- Listen to the Core's event stream (SSE): "select" switches the player at once,
-  "config_changed" fetches the new configuration. The stream is reopened
-  after any break.
-- Also ask the Core for a newer configuration every poll_interval_s, as a
-  fallback (If-None-Match: a 304 costs almost nothing).
-- A new configuration rewrites osmiracam-player.conf and restarts the player, which then
-  starts each output on its selected source.
+- A new configuration rewrites osmiracam-player.conf and, when needed,
+  restarts the player, which then starts each output on its selected source;
+  otherwise only the inputs that changed are updated live.
+- "select" switches the player at once.
 - Camera control (pilot.py): the source shown on the output followed by the
   gamepad is the one it drives. A switch made on the gamepad shows the new
-  source at once, then is sent to the Core; if the Core is unreachable it
-  waits and is sent when the Core is back (the last command wins, ADR 0016).
-- Tally and UMD ("tally", "umd" events, and in "state"): pushed to the player on
-  the source's input and written in osmiracam-player.conf (a restarted player shows
-  them at once); checked against the player's /status at every status report.
-  Kept in memory only: after a restart of the agent without the Core, tally
-  off and the sources' labels, until the Core answers. While the Core is
-  merely unreachable, the last tally stays.
+  source at once, then goes to the Core through the agent, which keeps it
+  while the Core is unreachable (the last command wins, ADR 0016).
+- Tally and UMD ("tally", "umd" events, and in "state"): pushed to the
+  player on the source's input and written in osmiracam-player.conf (a
+  restarted player shows them at once); checked against the player's
+  /status at every status report. Kept in memory only: after a restart
+  without the Core, tally off and the sources' labels, until the Core
+  answers. While the Core is merely unreachable, the last tally stays.
 """
 
 import asyncio
@@ -29,23 +26,16 @@ import os
 from pathlib import Path
 from typing import Any
 
-from osmiracam_agent import __version__, player_conf, station_info
-from osmiracam_agent.control.actions import SelectSource
-from osmiracam_agent.control.catalog import build_catalog
-from osmiracam_agent.core_client import CoreClient, CoreEvent, CoreRefused, CoreUnavailable
-from osmiracam_agent.metrics import SystemMetrics, throttled_flags
-from osmiracam_agent.pilot import Pilot
-from osmiracam_agent.player_client import PlayerClient, PlayerUnavailable
-from osmiracam_agent.player_conf import TALLY_VALUES, tally_of, umd_text
-from osmiracam_agent.settings import MAX_OUTPUTS, Settings
-from osmiracam_agent.station_config import (
-    ConfigStore,
-    SelectionStore,
-    SlotsStore,
-    Source,
-    StationConfig,
-)
-from osmiracam_agent.supervisor import Supervisor
+from osmira_agent.adapter import Event, InstanceContext
+from osmira_agent.process import Supervisor
+
+from osmiracam import player_conf
+from osmiracam.config import SelectionStore, SlotsStore, Source, StationConfig
+from osmiracam.control.actions import SelectSource
+from osmiracam.pilot import Pilot
+from osmiracam.player_client import PlayerClient, PlayerUnavailable
+from osmiracam.player_conf import TALLY_VALUES, tally_of, umd_text
+from osmiracam.settings import MAX_OUTPUTS, OsmiraCamSettings
 
 log = logging.getLogger(__name__)
 
@@ -53,44 +43,31 @@ SELECT_RETRY_INTERVAL_S = 0.5
 LABEL_MAX_BYTES = 95  # the player cuts longer UMD texts
 
 
-class Agent:
+class OsmiraCamInstance:
     def __init__(
         self,
-        settings: Settings,
-        core: CoreClient,
-        store: ConfigStore,
+        settings: OsmiraCamSettings,
+        context: InstanceContext,
         supervisor: Supervisor,
         player: PlayerClient,
-        selection_store: SelectionStore,
-        hardware: dict[str, object] | None = None,
         pilot: Pilot | None = None,
     ) -> None:
         self._settings = settings
-        self._core = core
-        self._store = store
+        self._context = context
         self._supervisor = supervisor
         self._player = player
-        self._selection_store = selection_store
-        self._hardware = hardware if hardware is not None else station_info.hardware()
-        self._catalog = build_catalog()  # fixed for the life of the process
-        self._status_error: str | None = None
-        self._metrics = SystemMetrics()
-        self._refresh_lock = asyncio.Lock()
+        self._selection_store = SelectionStore(settings.state_dir)
         # Switch still waiting for the player, per output (the latest choice wins).
         self._select_tasks: dict[int, asyncio.Task[None]] = {}
-        # Set after a switch: the status goes at once, so that the Core's
-        # matrix sees the switch acknowledged (orange -> blue) without waiting.
-        self._report_now = asyncio.Event()
-        self._core_reachable: bool | None = None
-        self._events_connected: bool | None = None
         self.config: StationConfig | None = None
-        # Source chosen by the Core for each output (missing or None: no choice).
-        self.selected: dict[int, str | None] = {}
+        # Source chosen by the Core for each output (missing or None: no
+        # choice), kept on disk to show it again after a restart.
+        self.selected: dict[int, str | None] = self._selection_store.load()
         # Last player input successfully switched to, per output (logs, tests).
         self.shown_slots: dict[int, int] = {}
         # Source id in each player input (stable across configuration changes).
-        self.assignment: list[str | None] | None = None
         self._slots_store = SlotsStore(settings.state_dir)
+        self.assignment: list[str | None] | None = self._slots_store.load()
         # From the Core, per source id (missing: tally off, the source's label).
         self.tally: dict[str, str] = {}
         self.umd: dict[str, str] = {}
@@ -98,46 +75,11 @@ class Agent:
         if pilot is not None:
             pilot.on_switch = self.gamepad_switch
             pilot.tally_of = lambda source_id: tally_of(source_id, self.tally)
-        # Switches made on the gamepad not yet accepted by the Core, per output.
-        self._pending: dict[int, str] = {}
-        self._pending_error: str | None = None
 
     # --- start and configuration ----------------------------------------------
 
-    async def start(self) -> None:
-        self.selected = self._selection_store.load()
-        self.assignment = self._slots_store.load()
-        stored = self._store.load()
-        if stored is None:
-            log.info("no local configuration yet: waiting for the Core")
-        elif stored["station"]["id"] != self._settings.station_id:
-            log.warning("local configuration belongs to another station: ignored")
-        else:
-            log.info("starting from the local configuration %s", stored["version"])
-            await self._apply(stored)
-
-    async def refresh(self) -> bool:
-        """Ask the Core for a newer configuration. True if one was applied."""
-        async with self._refresh_lock:  # polling and SSE may ask at the same time
-            known = self.config.version if self.config else None
-            try:
-                data = await self._core.fetch_config(known)
-            except CoreUnavailable as exc:
-                if self._core_reachable is not False:  # log once per outage
-                    log.warning("%s; keeping the current configuration", exc)
-                self._core_reachable = False
-                return False
-            if self._core_reachable is False:
-                log.info("Core reachable again")
-            self._core_reachable = True
-            if data is None or data["version"] == known:
-                return False
-            log.info("new configuration %s from the Core", data["version"])
-            self._store.save(data)
-            await self._apply(data)
-            return True
-
-    async def _apply(self, data: dict[str, Any]) -> None:
+    async def apply(self, data: dict[str, Any]) -> None:
+        """A configuration from the Core (or the local copy)."""
         config = StationConfig.from_json(data)
         ptz = self._settings.player
         if len(config.sources) > ptz.slots:
@@ -227,7 +169,9 @@ class Agent:
                 await asyncio.sleep(SELECT_RETRY_INTERVAL_S)
             else:
                 self.shown_slots[output] = slot
-                self._report_now.set()
+                # The status goes at once, so that the Core's matrix sees the
+                # switch acknowledged (orange -> blue) without waiting.
+                self._context.report_now()
                 log.info(
                     "output %d: showing input %d (%s)",
                     output,
@@ -281,27 +225,10 @@ class Agent:
             return
         log.info("gamepad: output %d -> %s", output, source_id)
         await self.select(source_id, output)
-        self._pending[output] = source_id
-        await self.send_pending()
-
-    async def send_pending(self) -> None:
-        """Tell the Core the switches made on the gamepad (kept while unreachable)."""
-        for output, source_id in list(self._pending.items()):
-            try:
-                await self._core.put_selection(output, source_id)
-            except CoreUnavailable as exc:
-                if str(exc) != self._pending_error:  # log each new problem once
-                    log.warning("switch to %s not sent to the Core yet: %s", source_id, exc)
-                self._pending_error = str(exc)
-                return
-            except CoreRefused as exc:
-                log.warning("%s", exc)  # the Core will send its own choice
-            if self._pending.get(output) == source_id:  # no newer switch meanwhile
-                del self._pending[output]
-            self._pending_error = None
+        await self._context.send_selection(output, source_id)
 
     def _known_output(self, output: object) -> bool:
-        """An output of this station that the player has (others are ignored)."""
+        """An output of this instance that the player has (others are ignored)."""
         if not isinstance(output, int):
             return False
         count = player_conf.output_count(self.config) if self.config else MAX_OUTPUTS
@@ -309,28 +236,19 @@ class Agent:
 
     # --- events from the Core ---------------------------------------------------
 
-    async def on_event(self, event: CoreEvent) -> None:
-        current = self.config.version if self.config else None
+    async def on_event(self, event: Event) -> None:
+        """Events from the Core. The agent has already fetched a newer
+        configuration if needed, and left out the choices of the Core for
+        outputs switched on the gamepad and not yet sent."""
         if event.name == "state":
-            # Taken before the refresh: a new osmiracam-player.conf then has them already.
             changed = self._take_states(event.data.get("sources"))
-            if event.data.get("config_version") != current:
-                await self.refresh()
             for item in event.data.get("selections", []):
-                if item.get("output") in self._pending:
-                    continue  # a newer switch made on the gamepad: the Core gets it now
                 if self._known_output(item.get("output")):
                     await self.select(item.get("source_id"), item["output"])
             await self._show_states(changed)
-            await self.send_pending()
         elif event.name == "select":
-            if event.data.get("output") in self._pending:
-                return  # our own switch is on its way to the Core
             if self._known_output(event.data.get("output")):
                 await self.select(event.data.get("source_id"), event.data["output"])
-        elif event.name == "config_changed":
-            if event.data.get("version") != current:
-                await self.refresh()
         elif event.name == "tally":
             source_id, value = event.data.get("source_id"), event.data.get("tally")
             if not isinstance(source_id, str) or value not in TALLY_VALUES:
@@ -437,32 +355,13 @@ class Agent:
             return []
         return player_conf.slot_sources(self.config, self._settings.player.slots, self.assignment)
 
-    async def listen(self, stop: asyncio.Event) -> None:
-        """Follow the event stream, reopening it after any break."""
-        while not stop.is_set():
-            try:
-                async for event in self._core.events():
-                    if not self._events_connected:
-                        log.info("event stream connected")
-                        self._events_connected = True
-                    await self.on_event(event)
-                raise CoreUnavailable("event stream closed by the Core")
-            except CoreUnavailable as exc:
-                if self._events_connected is not False:  # log once per outage
-                    log.warning("%s; retrying every %.0f s", exc, self._settings.events_retry_s)
-                self._events_connected = False
-            await _wait(stop, self._settings.events_retry_s)
-
     # --- status report (heartbeat) ----------------------------------------------
 
     async def status(self) -> dict[str, Any]:
-        """What the Core shows about this station (see docs/api.md)."""
+        """This instance's part of the node status (see docs/api.md)."""
         player: dict[str, Any] = {"running": self._supervisor.running, "shown_source": None}
         sources: list[dict[str, Any]] = []
-        system: dict[str, Any] = {
-            "uptime_s": station_info.uptime_s(),
-            "temp_c": station_info.temperature_c(),
-        }
+        system: dict[str, Any] = {}
         ptz_status = None
         if self._supervisor.running:
             with contextlib.suppress(PlayerUnavailable):
@@ -501,7 +400,7 @@ class Agent:
             ptz_system = ptz_status.get("system", {})
             system.update(
                 {
-                    "temp_c": ptz_system.get("temp_c", system["temp_c"]),
+                    **({"temp_c": ptz_system["temp_c"]} if "temp_c" in ptz_system else {}),
                     "mem_available_mb": ptz_system.get("mem_available_kb", 0) // 1024,
                     "cma_free_mb": ptz_system.get("cma_free_kb", 0) // 1024,
                     "cma_total_mb": ptz_system.get("cma_total_kb", 0) // 1024,
@@ -519,82 +418,21 @@ class Agent:
                 for item in ptz_status.get("outputs", [])
             ]
         player["sources"] = sources
-        metrics = await asyncio.to_thread(lambda: self._metrics.sample(throttled_flags()))
         return {
-            "metrics": metrics,
-            "agent_version": __version__,
-            "hostname": station_info.hostname(),
-            "addresses": station_info.addresses(),
             "config_version": self.config.version if self.config else None,
             "selected_source": self.selected.get(1),
             "player": player,
-            "hardware": self._hardware,
             "system": system,
             "control": self._pilot.status() if self._pilot is not None else None,
-            # Drivers, input types, gamepad models: the Core keeps the last one.
-            "catalog": self._catalog,
         }
 
-    async def report(self, stop: asyncio.Event) -> None:
-        """Send the status every status_interval_s (the Core's heartbeat), and
-        right after each switch."""
-        while not stop.is_set():
-            self._report_now.clear()
-            try:
-                await self._core.post_status(await self.status())
-            except CoreUnavailable as exc:
-                if str(exc) != self._status_error:  # log each new problem once
-                    log.warning("status not delivered: %s", exc)
-                self._status_error = str(exc)
-            else:
-                self._status_error = None
-            await self.send_pending()  # gamepad switches made while the Core was away
-            await _wait_either(stop, self._report_now, self._settings.status_interval_s)
-
-    # --- main loop ----------------------------------------------------------------
-
-    async def poll(self, stop: asyncio.Event) -> None:
-        while not stop.is_set():
-            await self.refresh()
-            await _wait(stop, self._settings.poll_interval_s)
-
-    async def run(self, stop: asyncio.Event) -> None:
-        await self.start()
-        tasks = [
-            asyncio.create_task(self.poll(stop), name="poll"),
-            asyncio.create_task(self.listen(stop), name="events"),
-            asyncio.create_task(self.report(stop), name="status"),
-        ]
-        pilot = (
-            asyncio.create_task(self._pilot.run(stop), name="pilot")
-            if self._pilot is not None
-            else None
-        )
-        await stop.wait()
-        log.info("stopping")
-        if pilot is not None:
-            await pilot  # stops the cameras it may drive, then closes
-        for task in [*tasks, *self._select_tasks.values()]:
+    async def close(self) -> None:
+        """Drop the switches still waiting for the player, then stop it."""
+        for task in self._select_tasks.values():
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
         await self._supervisor.stop()
-
-
-async def _wait(stop: asyncio.Event, seconds: float) -> None:
-    """Sleep, but wake up at once when the agent stops."""
-    with contextlib.suppress(TimeoutError):
-        await asyncio.wait_for(stop.wait(), seconds)
-
-
-async def _wait_either(stop: asyncio.Event, wake: asyncio.Event, seconds: float) -> None:
-    """Sleep `seconds`, but wake up at once when the agent stops or `wake` is set."""
-    waiters = [asyncio.ensure_future(stop.wait()), asyncio.ensure_future(wake.wait())]
-    try:
-        await asyncio.wait(waiters, timeout=seconds, return_when=asyncio.FIRST_COMPLETED)
-    finally:
-        for waiter in waiters:
-            waiter.cancel()
 
 
 def _write_atomic(path: Path, text: str) -> None:

@@ -5,7 +5,7 @@ before it). To be confirmed with a real gamepad: `osmiracam-ptz monitor`.
 The touchpad and the motion sensors are separate devices, not used.
 """
 
-from osmiracam_agent.control.controllers import Control, GamepadModel
+from osmiracam.control.controllers import Control, GamepadModel
 
 DS4 = GamepadModel(
     id="ds4",

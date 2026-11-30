@@ -16,8 +16,8 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
-from osmiracam_agent.control import drivers
-from osmiracam_agent.control.actions import (
+from osmiracam.control import drivers
+from osmiracam.control.actions import (
     Action,
     AutoFocus,
     Axis,
@@ -27,7 +27,7 @@ from osmiracam_agent.control.actions import (
     Speed,
     Stop,
 )
-from osmiracam_agent.control.drivers.base import CameraDriver, ControlParams
+from osmiracam.control.drivers.base import CameraDriver, ControlParams
 
 log = logging.getLogger(__name__)
 

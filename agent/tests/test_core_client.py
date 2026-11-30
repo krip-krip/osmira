@@ -2,7 +2,7 @@ import httpx2
 import pytest
 from conftest import core_config
 
-from osmiracam_agent.core_client import CoreClient, CoreEvent, CoreUnavailable, parse_sse
+from osmira_agent.core_client import CoreClient, CoreEvent, CoreUnavailable, parse_sse
 
 pytestmark = pytest.mark.anyio
 
@@ -21,7 +21,16 @@ async def test_fetch_config():
 
     data = await client_with(handler).fetch_config(None)
 
+    # The station configuration, seen as a node running one OsmiraCam instance.
     assert data["version"] == "sha256:v1"
+    assert data["node"] == {"id": "panelTest"}
+    [instance] = data["instances"]
+    assert (instance["id"], instance["module"], instance["version"]) == (
+        "panelTest",
+        "osmiracam",
+        "sha256:v1",
+    )
+    assert instance["config"]["sources"][0]["id"] == "cam1"
     assert seen[0].url.path == "/api/stations/panelTest/config"
     assert "if-none-match" not in seen[0].headers
 

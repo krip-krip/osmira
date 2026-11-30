@@ -12,13 +12,13 @@ from typing import Any
 
 import httpx2
 
-from osmiracam_agent.control.drivers.base import (
+from osmiracam.control.drivers.base import (
     CameraDriver,
     CameraError,
     Capabilities,
     ControlParams,
 )
-from osmiracam_agent.control.drivers.definition import Command, Definition, parse
+from osmiracam.control.drivers.definition import Command, Definition, parse
 
 log = logging.getLogger(__name__)
 

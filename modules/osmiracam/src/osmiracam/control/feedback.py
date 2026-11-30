@@ -17,11 +17,11 @@ Knows no device model: the input module turns these into colours and rumbles.
 import asyncio
 from collections.abc import Callable
 
-from osmiracam_agent.control.actions import Action, PresetRecall, PresetStore
-from osmiracam_agent.control.controller import Controller
-from osmiracam_agent.control.drivers.base import CameraDriver
-from osmiracam_agent.control.inputs import base
-from osmiracam_agent.control.inputs.base import Indicator, Pulse
+from osmiracam.control.actions import Action, PresetRecall, PresetStore
+from osmiracam.control.controller import Controller
+from osmiracam.control.drivers.base import CameraDriver
+from osmiracam.control.inputs import base
+from osmiracam.control.inputs.base import Indicator, Pulse
 
 
 class Feedback:

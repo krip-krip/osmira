@@ -11,7 +11,7 @@ import pkgutil
 from dataclasses import asdict
 from typing import Any, TypeVar
 
-from osmiracam_agent.control.drivers.base import CameraDriver, ControlParams
+from osmiracam.control.drivers.base import CameraDriver, ControlParams
 
 _DRIVERS: dict[str, type[CameraDriver]] = {}
 D = TypeVar("D", bound=type[CameraDriver])
@@ -41,7 +41,7 @@ def create(params: ControlParams) -> CameraDriver:
     """New, not yet started driver for one camera: the declarative engine when
     the Core sent a definition (ADR 0018), else the built-in driver of that name."""
     if params.definition is not None:
-        from osmiracam_agent.control.drivers.declarative import DeclarativeDriver
+        from osmiracam.control.drivers.declarative import DeclarativeDriver
 
         return DeclarativeDriver(params)
     return driver_class(params.driver)(params)

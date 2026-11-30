@@ -2,8 +2,8 @@
 
 import asyncio
 
-from osmiracam_agent.control.inputs import register
-from osmiracam_agent.control.inputs.base import Emit, Indicator, InputEvent, InputModule, Pulse
+from osmiracam.control.inputs import register
+from osmiracam.control.inputs.base import Emit, Indicator, InputEvent, InputModule, Pulse
 
 
 @register

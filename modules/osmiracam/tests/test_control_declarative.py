@@ -9,16 +9,16 @@ import httpx2
 import pytest
 from test_control_panasonic import FakeUE150
 
-from osmiracam_agent.control import drivers
-from osmiracam_agent.control.actions import Axis
-from osmiracam_agent.control.drivers.base import ControlParams
-from osmiracam_agent.control.drivers.declarative import DeclarativeDriver
-from osmiracam_agent.control.drivers.definition import DefinitionError, Offset, Scale, parse
-from osmiracam_agent.control.drivers.panasonic_aw import PanasonicAW
+from osmiracam.control import drivers
+from osmiracam.control.actions import Axis
+from osmiracam.control.drivers.base import ControlParams
+from osmiracam.control.drivers.declarative import DeclarativeDriver
+from osmiracam.control.drivers.definition import DefinitionError, Offset, Scale, parse
+from osmiracam.control.drivers.panasonic_aw import PanasonicAW
 
 pytestmark = pytest.mark.anyio
 
-EXAMPLE = Path(__file__).parents[2] / "docs" / "drivers" / "examples" / "panasonic_aw_http.json"
+EXAMPLE = Path(__file__).parents[3] / "docs" / "drivers" / "examples" / "panasonic_aw_http.json"
 PANASONIC = json.loads(EXAMPLE.read_text())
 HOST = "192.168.105.51"
 
