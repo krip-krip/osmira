@@ -19,7 +19,7 @@
 
   const charts = {
     cpu: (d) => ({
-      series: [line("CPU %", 0), line("ptzview %", 1), line("load", 2, "l")],
+      series: [line("CPU %", 0), line("player %", 1), line("load", 2, "l")],
       axes: [axis("%"), axis("load", "l", 1)],
       data: [d.series.cpu_pct, d.series.ptzview_cpu_pct, d.series.load1],
     }),

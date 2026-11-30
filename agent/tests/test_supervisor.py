@@ -30,7 +30,7 @@ async def test_crash_is_restarted():
     supervisor.start()
     await until(lambda: supervisor.starts == 1)
 
-    spawner.processes[0].exit(1)  # ptzview crashes
+    spawner.processes[0].exit(1)  # player crashes
 
     await until(lambda: supervisor.starts == 2)
     await supervisor.stop()
@@ -65,7 +65,7 @@ async def test_missing_binary_keeps_retrying():
 
     async def broken_spawn():
         attempts.append(1)
-        raise FileNotFoundError("ptzview")
+        raise FileNotFoundError("player")
 
     supervisor = Supervisor(broken_spawn, restart_delay_s=0.01, stop_timeout_s=0.1)
     supervisor.start()

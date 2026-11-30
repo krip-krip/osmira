@@ -5,7 +5,7 @@
 
 #include <microhttpd.h>
 
-#include "ptzview.h"
+#include "player.h"
 
 /* ------------------------------------------------------------------ */
 /* API HTTP                                                            */

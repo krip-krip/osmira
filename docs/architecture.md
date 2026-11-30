@@ -26,8 +26,8 @@
    │   ├─ entrées : manette (evdev) → événements génériques             │
    │   ├─ mappage : événements → actions (profil venant du Core)        │
    │   ├─ pilotes caméras : Panasonic, Sony, Canon…  ──────────────► caméras PTZ
-   │   └─ pilote ptzview en HTTP local                                  │
-   │  ptzview (C) : N décodages HEVC permanents → HDMI + calques        │
+   │   └─ pilote osmiracam-player en HTTP local                         │
+   │  osmiracam-player (C) : N décodages HEVC permanents → HDMI, calques│
    └────────────────────▲───────────────────────────────────────────────┘
                         │ SRT/H.265
                    MediaMTX ◄──── caméras (SRT listener)
@@ -35,7 +35,7 @@
 
 ## Composants
 
-### ptzview — moteur vidéo d'OsmiraCam (C)
+### osmiracam-player — moteur vidéo d'OsmiraCam (C, ex-`osmiracam-player`)
 - Reçoit 4 flux SRT (MPEG-TS/HEVC) depuis MediaMTX et les décode en permanence
   (FFmpeg `+rpt`, hwaccel `drm`, décodeur `rpi-hevc-dec`, images DRM PRIME en
   zéro copie).
@@ -70,9 +70,9 @@
     reconnexion.
   - L'agent annonce son **catalogue** (pilotes, types d'entrée) dans son signal
     de vie ; le Core s'en sert pour le menu des pilotes.
-- Pilote `ptzview` (bascule, tally, UMD). Tally et UMD reçus par SSE, poussés
-  sur l'entrée de la caméra et écrits dans `ptzview.conf` ; vérifiés à chaque
-  signal de vie (5 s) contre le `/status` de `ptzview`. Gardés en mémoire
+- Pilote `osmiracam-player` (bascule, tally, UMD). Tally et UMD reçus par SSE, poussés
+  sur l'entrée de la caméra et écrits dans `osmiracam-player.conf` ; vérifiés à chaque
+  signal de vie (5 s) contre le `/status` de `osmiracam-player`. Gardés en mémoire
   seulement : après un redémarrage de l'agent sans Core, tally éteint et nom
   des caméras ; pendant une coupure du Core, le dernier tally reste.
 

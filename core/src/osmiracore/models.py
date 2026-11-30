@@ -85,7 +85,7 @@ class Right(Base):
     source_id: Mapped[str] = mapped_column(
         ForeignKey("sources.id", ondelete="CASCADE"), primary_key=True
     )
-    # Source order on the station (cam1..camN in ptzview).
+    # Source order on the station (cam1..camN in the player).
     position: Mapped[int]
     decode: Mapped[bool]
     view: Mapped[bool]

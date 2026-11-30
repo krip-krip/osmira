@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ptzview.h"
+#include "player.h"
 
 long meminfo_kb(const char *key)
 {

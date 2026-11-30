@@ -175,7 +175,7 @@ def decoded_sources(
     session: Session, timeout_s: float, now: float | None = None
 ) -> dict[str, dict[str, str | None]]:
     """Station id -> {source id: player state} for what each online station
-    decodes now (its ptzview inputs, player running)."""
+    decodes now (its player inputs, player running)."""
     now = time.time() if now is None else now
     found: dict[str, dict[str, str | None]] = {}
     for row in session.scalars(select(StationStatus)):

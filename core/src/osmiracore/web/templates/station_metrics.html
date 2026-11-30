@@ -30,7 +30,7 @@
     <span>CMA free</span><strong>{{ l.cma_free_mb|num }} MB</strong><small>min {{ s.cma_free_min|num }} of {{ l.cma_total_mb|num }} MB</small>
   </div>
   <div class="card"><span>RAM available</span><strong>{{ l.mem_available_mb|num }} MB</strong><small>min {{ s.mem_available_min|num }} of {{ l.mem_total_mb|num }} MB · swap {{ l.swap_used_mb|num }} MB</small></div>
-  <div class="card"><span>ptzview</span><strong>{{ l.ptzview_cpu_pct|num }} %</strong><small>{{ l.ptzview_rss_mb|num }} MB · agent {{ l.agent_rss_mb|num }} MB</small></div>
+  <div class="card"><span>player</span><strong>{{ l.ptzview_cpu_pct|num }} %</strong><small>{{ l.ptzview_rss_mb|num }} MB · agent {{ l.agent_rss_mb|num }} MB</small></div>
   <div class="card {{ 'warn' if l.disk_used_pct and l.disk_used_pct >= 90 }}"><span>Disk</span><strong>{{ l.disk_used_pct|num }} %</strong><small>SD card used</small></div>
   <div class="card {{ 'warn' if s.reboots }}"><span>Uptime</span><strong>{{ l.uptime_s|duration }}</strong><small>{{ s.reboots }} reboot(s) in the period</small></div>
 </div>

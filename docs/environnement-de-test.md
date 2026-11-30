@@ -60,11 +60,11 @@ Vérifications utiles :
   2026-11-27 ; la maquette utilisait `HDMI-A-1`), 1080p50. `connector = auto`
   dans `agent.toml` prend le premier écran branché.
 - CMA : 512 Mo (`dtoverlay=vc4-kms-v3d` par défaut).
-- Port 8080 déjà occupé (probablement `talktome-headless`) → `ptzview` sur **8081**.
+- Port 8080 déjà occupé (probablement `talktome-headless`) → `osmiracam-player` sur **8081**.
 
 ## Pièges rencontrés
 - **Unités de latence SRT** : millisecondes dans les URL `source:` de MediaMTX,
   **microsecondes** dans FFmpeg/mpv (`latency=20000` = 20 ms).
 - FFmpeg lancé en arrière-plan : ajouter `-nostdin`, sinon il est suspendu.
 - mpv numérote les cartes DRM à partir de 1 (« card 1 » = `/dev/dri/card0`).
-- Un seul programme peut tenir l'écran : arrêter mpv avant `ptzview`.
+- Un seul programme peut tenir l'écran : arrêter mpv avant `osmiracam-player`.

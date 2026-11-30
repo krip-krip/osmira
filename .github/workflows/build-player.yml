@@ -1,4 +1,4 @@
-# Build the ptzview video engine, treating warnings as errors.
+# Build osmiracam-player, the video engine of OsmiraCam (ex-ptzview), treating warnings as errors.
 # Ubuntu ships stock FFmpeg (no "+rpt"): this checks that the code compiles
 # cleanly, not that it works on the Pi.
 name: build-player
@@ -22,7 +22,7 @@ jobs:
             libavformat-dev libavcodec-dev libavutil-dev \
             libdrm-dev libcairo2-dev libmicrohttpd-dev libsrt-gnutls-dev
 
-      - name: Build ptzview (-Werror)
+      - name: Build osmiracam-player (-Werror)
         working-directory: modules/osmiracam/player
         # CFLAGS is passed through the environment (not "make CFLAGS=...") so
         # that the Makefile's "+=" still appends the pkg-config flags.

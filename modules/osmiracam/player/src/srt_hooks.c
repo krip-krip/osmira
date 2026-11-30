@@ -1,9 +1,9 @@
 /* srt_hooks.c — libsrt workarounds (ADR 0012) and receiver-side SRT stats (ADR 0013).
  * The srt_* functions defined here replace the libsrt ones for libavformat:
- * ptzview is linked with -rdynamic so that they are exported. */
+ * osmiracam-player is linked with -rdynamic so that they are exported. */
 #include <dlfcn.h>
 
-#include "ptzview.h"
+#include "player.h"
 
 /*
  * Workaround for libsrt 1.5.4 (Debian trixie): srt_startup() only counts its
@@ -11,8 +11,8 @@
  * srt_cleanup() decrements the count. FFmpeg calls both for each SRT input,
  * so the first input that closes or fails to connect shuts the whole library
  * down and breaks every other SRT connection of the process ("EID ... no
- * sockets to check"). ptzview defines srt_cleanup() as a no-op: the library
- * stays up while ptzview runs and the system frees it at exit. Linked with
+ * sockets to check"). osmiracam-player defines srt_cleanup() as a no-op: the library
+ * stays up while osmiracam-player runs and the system frees it at exit. Linked with
  * -rdynamic so that libavformat calls this definition (ADR 0012).
  */
 int srt_cleanup(void);
@@ -23,7 +23,7 @@ int srt_cleanup(void)
 
 /*
  * Receiver-side SRT statistics (ADR 0013). FFmpeg does not give the libsrt
- * socket of an input, so ptzview defines srt_connect() (caller mode) and
+ * socket of an input, so osmiracam-player defines srt_connect() (caller mode) and
  * srt_accept() (listener mode): they call the real libsrt functions and note
  * the socket in the input being opened. FFmpeg opens an input in the thread
  * that calls avformat_open_input(), so a per-thread variable tells which

@@ -1,5 +1,5 @@
 /*
- * ptzview — lecteur N x SRT/HEVC (Raspberry Pi 4 et autres)
+ * osmiracam-player — lecteur N x SRT/HEVC (Raspberry Pi 4 et autres)
  *
  *  - N entrées SRT (MPEG-TS/HEVC, réglage cameras, 4 par défaut) reçues et
  *    décodées en permanence
@@ -9,7 +9,7 @@
  *    seulement quand l'état change)
  *  - API HTTP (libmicrohttpd) : sélection, texte, tally, état JSON
  *
- * Usage : ptzview [-n] [fichier.conf]
+ * Usage : osmiracam-player [-n] [fichier.conf]
  *   -n : pas d'affichage (décodage + API seulement, pour diagnostic)
  */
 #include <stdint.h>
@@ -19,7 +19,7 @@
 #include <strings.h>
 #include <unistd.h>
 
-#include "ptzview.h"
+#include "player.h"
 
 struct state g;
 
@@ -49,7 +49,7 @@ static int parse_loglevel(const char *s)
 
 int main(int argc, char **argv)
 {
-    const char *cfgpath = "ptzview.conf";
+    const char *cfgpath = "osmiracam-player.conf";
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-n"))
             g.no_display = true;

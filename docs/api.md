@@ -208,7 +208,7 @@ page Matrix (une couleur, pas de texte) ; du plus fort au plus faible :
 | `pending` | orange | demandée par le Core, pas encore à l'écran ; le reste tant que le poste ne l'affiche pas (hors ligne compris) |
 | `ready` | vert | décodée par le poste avec du signal : bascule immédiate |
 | `no_signal` | vert pâle | décodée, sans signal en ce moment |
-| `idle` | vide | droit `view`, mais pas décodée (au-delà des entrées de `ptzview`, poste hors ligne) |
+| `idle` | vide | droit `view`, mais pas décodée (au-delà des entrées de `osmiracam-player`, poste hors ligne) |
 | `forbidden` | X | pas de droit `view` |
 
 Le poste envoie son état **aussitôt après chaque bascule** (en plus du signal
@@ -300,7 +300,7 @@ curl -N localhost:8000/api/stations/panelTest/events
   renvoyé par `GET /status` (`"catalog": null`).
 
 - `srt` : statistiques SRT vues par le poste (récepteur, ADR 0013), lues
-  dans `ptzview`. Compteurs cumulés depuis la connexion (une reconnexion fait
+  dans `osmiracam-player`. Compteurs cumulés depuis la connexion (une reconnexion fait
   changer `connects`) ; `dropped` = paquets jamais arrivés à temps (image
   abîmée). `null` ou absent si l'entrée n'est pas connectée ou si le lecteur
   est ancien.
@@ -324,7 +324,7 @@ curl -N localhost:8000/api/stations/panelTest/events
   démarrage), `mem_total_mb`, `mem_available_mb`, `swap_used_mb`,
   `cma_total_mb`, `cma_free_mb`, `disk_used_pct`, `uptime_s`, `net` (par
   interface : `rx_mbps`, `tx_mbps`, `rx_dropped`, `errors`) et `processes`
-  (`ptzview`, `agent` : `cpu_pct`, `rss_mb`).
+  (`ptzview` — le player, nom gardé jusqu'à l'étape 4 de l'ADR 0019 —, `agent` : `cpu_pct`, `rss_mb`).
 - `GET /api/stations/{id}/metrics?since=&until=&points=` : courbes de ces
   mesures par tranches (`series` : moyenne, mais minimum pour la RAM et la
   CMA libres et maximum pour la température ; `under_voltage` / `throttled` à

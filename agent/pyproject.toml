@@ -1,7 +1,7 @@
 [project]
 name = "osmiracam-agent"
 version = "0.1.0"
-description = "OsmiraCam station agent: fetches its configuration from OsmiraCore and drives ptzview"
+description = "OsmiraCam station agent: fetches its configuration from OsmiraCore and drives osmiracam-player"
 requires-python = ">=3.11"
 dependencies = [
     "evdev>=2.0.0",

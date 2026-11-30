@@ -376,7 +376,7 @@ class TallyIn(StrictModel):
 class UmdIn(StrictModel):
     source_id: Identifier
     # Empty or null: back to the source's label. One line, no control character
-    # (ptzview.conf is line based).
+    # (osmiracam-player.conf is line based).
     text: Annotated[str, Field(max_length=64, pattern=r"^[^\x00-\x1f\x7f]*$")] | None = None
 
 

@@ -1,4 +1,4 @@
-# Lint and test the OsmiraCam agent (Python). No Pi needed: fake Core, fake ptzview.
+# Lint and test the OsmiraCam agent (Python). No Pi needed: fake Core, fake player.
 name: agent
 
 on:

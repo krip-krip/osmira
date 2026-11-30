@@ -1,8 +1,8 @@
-"""Tally and UMD from the Core: ptzview inputs, ptzview.conf, light bar."""
+"""Tally and UMD from the Core: player inputs, osmiracam-player.conf, light bar."""
 
 import pytest
 from conftest import FakeSpawner, core_config, until
-from test_agent import TWO_CAMS, FakeCore, FakePtzview, make_agent, ptz_cam
+from test_agent import TWO_CAMS, FakeCore, FakePlayer, make_agent, ptz_cam
 from test_pilot import DS4, PAD, SwitchCore, agent_with_pilot, control_config
 
 from osmiracam_agent.control.inputs import base
@@ -12,42 +12,42 @@ pytestmark = pytest.mark.anyio
 
 
 def conf_lines(settings, source: int) -> list[str]:
-    """The [camN] section of ptzview.conf."""
-    lines = settings.ptzview.conf_path.read_text().splitlines()
+    """The [camN] section of osmiracam-player.conf."""
+    lines = settings.player.conf_path.read_text().splitlines()
     start = lines.index(f"[cam{source}]")
     end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
     return [line for line in lines[start + 1 : end] if line]
 
 
-async def started(settings, ptzview=None):
+async def started(settings, player=None):
     core = FakeCore(core_config(TWO_CAMS))
-    ptzview = ptzview or FakePtzview()
-    agent = make_agent(settings, core, FakeSpawner(), ptzview)
+    player = player or FakePlayer()
+    agent = make_agent(settings, core, FakeSpawner(), player)
     await agent.refresh()
-    return agent, ptzview
+    return agent, player
 
 
 async def test_tally_event_goes_to_the_source_input_and_the_conf(settings):
-    agent, ptzview = await started(settings)
+    agent, player = await started(settings)
 
     await agent.on_event(CoreEvent("tally", {"source_id": "cam2", "tally": "pgm"}))
 
-    assert ptzview.tallies == [(2, "pgm")]
+    assert player.tallies == [(2, "pgm")]
     assert "tally = pgm" in conf_lines(settings, 2)
     assert "tally = off" in conf_lines(settings, 1)
 
 
 async def test_umd_event_sets_the_label(settings):
-    agent, ptzview = await started(settings)
+    agent, player = await started(settings)
 
     await agent.on_event(CoreEvent("umd", {"source_id": "cam1", "text": "PLATEAU LARGE"}))
 
-    assert ptzview.labels[-1] == (1, "PLATEAU LARGE")
+    assert player.labels[-1] == (1, "PLATEAU LARGE")
     assert "label = PLATEAU LARGE" in conf_lines(settings, 1)
 
 
 async def test_state_event_sets_every_source_and_only_pushes_changes(settings):
-    agent, ptzview = await started(settings)
+    agent, player = await started(settings)
     sources = [
         {"source_id": "cam1", "tally": "off", "umd": "CAM1"},
         {"source_id": "cam2", "tally": "pvw", "umd": "WIDE"},
@@ -56,18 +56,18 @@ async def test_state_event_sets_every_source_and_only_pushes_changes(settings):
 
     await agent.on_event(CoreEvent("state", state))
 
-    assert ptzview.tallies == [(2, "pvw")]
-    assert ptzview.labels[-1] == (2, "WIDE")
+    assert player.tallies == [(2, "pvw")]
+    assert player.labels[-1] == (2, "WIDE")
     # After a reconnection, a state without the forced text: back to the label.
-    ptzview.tallies.clear()
+    player.tallies.clear()
     state["sources"] = [{"source_id": "cam2", "tally": "off", "umd": "CAM2"}]
     await agent.on_event(CoreEvent("state", state))
-    assert ptzview.tallies == [(2, "off")]
-    assert ptzview.labels[-1] == (2, "CAM2")
+    assert player.tallies == [(2, "off")]
+    assert player.labels[-1] == (2, "CAM2")
 
 
 async def test_state_from_an_older_core_leaves_tally_as_is(settings):
-    agent, ptzview = await started(settings)
+    agent, player = await started(settings)
     await agent.on_event(CoreEvent("tally", {"source_id": "cam1", "tally": "pgm"}))
 
     await agent.on_event(CoreEvent("state", {"config_version": "sha256:v1", "selections": []}))
@@ -76,54 +76,54 @@ async def test_state_from_an_older_core_leaves_tally_as_is(settings):
 
 
 async def test_bad_events_and_unknown_sources_are_ignored(settings):
-    agent, ptzview = await started(settings)
+    agent, player = await started(settings)
 
     await agent.on_event(CoreEvent("tally", {"source_id": "cam1", "tally": "red"}))
     await agent.on_event(CoreEvent("umd", {"source_id": "cam1", "text": None}))
     await agent.on_event(CoreEvent("tally", {"source_id": "cam9", "tally": "pgm"}))
 
-    assert ptzview.tallies == []
+    assert player.tallies == []
     assert agent.tally == {"cam9": "pgm"}  # kept: the source may come in a new config
 
 
-async def test_tally_lost_while_ptzview_restarts_is_put_right_by_the_status_check(settings):
-    agent, ptzview = await started(settings)
-    ptzview.down = True
+async def test_tally_lost_while_player_restarts_is_put_right_by_the_status_check(settings):
+    agent, player = await started(settings)
+    player.down = True
     await agent.on_event(CoreEvent("tally", {"source_id": "cam1", "tally": "pgm"}))
-    assert "tally = pgm" in conf_lines(settings, 1)  # a restarted ptzview reads it
+    assert "tally = pgm" in conf_lines(settings, 1)  # a restarted player reads it
 
-    ptzview.down = False  # back, but it shows off (PTZVIEW_STATUS)
+    player.down = False  # back, but it shows off (PLAYER_STATUS)
     await agent.status()
 
-    assert ptzview.tallies == [(1, "pgm")]
+    assert player.tallies == [(1, "pgm")]
 
 
 async def test_status_check_fixes_a_wrong_label_only_when_needed(settings):
-    ptzview = FakePtzview()
-    status = dict(ptzview.status)
+    player = FakePlayer()
+    status = dict(player.status)
     status["cameras"] = [ptz_cam(1, 50.0), {**ptz_cam(2, 50.0), "label": "OLD"}]
-    ptzview.status = status
-    agent, ptzview = await started(settings, ptzview)
-    ptzview.labels.clear()
+    player.status = status
+    agent, player = await started(settings, player)
+    player.labels.clear()
 
     await agent.status()
 
-    assert ptzview.labels == [(2, "CAM2")]
-    assert ptzview.tallies == []
+    assert player.labels == [(2, "CAM2")]
+    assert player.tallies == []
 
 
-async def test_long_umd_cut_by_ptzview_is_not_pushed_again(settings):
-    agent, ptzview = await started(settings)
-    text = "é" * 60  # 120 bytes: ptzview keeps the first 95 (47 characters)
+async def test_long_umd_cut_by_player_is_not_pushed_again(settings):
+    agent, player = await started(settings)
+    text = "é" * 60  # 120 bytes: player keeps the first 95 (47 characters)
     await agent.on_event(CoreEvent("umd", {"source_id": "cam1", "text": text}))
-    status = dict(ptzview.status)
+    status = dict(player.status)
     status["cameras"] = [{**ptz_cam(1, 50.0), "label": "é" * 47}, ptz_cam(2, 50.0)]
-    ptzview.status = status
-    ptzview.labels.clear()
+    player.status = status
+    player.labels.clear()
 
     await agent.status()
 
-    assert ptzview.labels == []
+    assert player.labels == []
 
 
 async def test_new_agent_without_the_core_starts_with_tally_off(settings):
@@ -155,7 +155,7 @@ async def test_new_config_keeps_the_tally_in_the_conf(settings):
 
 async def test_light_bar_follows_the_tally_of_the_driven_camera(settings):
     core = SwitchCore(control_config())
-    agent, pilot, made, pad, ptzview = agent_with_pilot(settings, core)
+    agent, pilot, made, pad, player = agent_with_pilot(settings, core)
     await agent.refresh()  # drives cam1
     pilot._feedback._devices.add(PAD)  # gamepad connected, as DeviceAdded does
 
@@ -178,7 +178,7 @@ async def test_light_bar_follows_the_tally_of_the_driven_camera(settings):
 
 async def test_warning_wins_over_the_tally(settings):
     core = SwitchCore(control_config())
-    agent, pilot, made, pad, ptzview = agent_with_pilot(settings, core)
+    agent, pilot, made, pad, player = agent_with_pilot(settings, core)
     await agent.refresh()
     await agent.on_event(CoreEvent("tally", {"source_id": "cam3", "tally": "pgm"}))
     pad.send(base.DeviceAdded(PAD, DS4))

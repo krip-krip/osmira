@@ -1,18 +1,18 @@
-"""Generate ptzview.conf from the station configuration.
+"""Generate osmiracam-player.conf from the station configuration.
 
-ptzview has a set number of inputs (slots in agent.toml, "cameras" in
-ptzview.conf). Each source keeps its input
+The player has a set number of inputs (slots in agent.toml, "cameras" in
+osmiracam-player.conf). Each source keeps its input
 while it stays in the configuration (assign_slots): adding, removing or
 changing a source only touches its own input. A free input has no URL, so
-ptzview does not try to connect it (disabled, NO SIGNAL if shown).
+the player does not try to connect it (disabled, NO SIGNAL if shown).
 """
 
 from collections.abc import Mapping
 
-from osmiracam_agent.settings import MAX_OUTPUTS, PtzviewSettings
+from osmiracam_agent.settings import MAX_OUTPUTS, PlayerSettings
 from osmiracam_agent.station_config import Source, StationConfig
 
-UNUSED_SLOT_URL = ""  # no URL: ptzview disables the input
+UNUSED_SLOT_URL = ""  # no URL: the player disables the input
 DEFAULT_LATENCY_MS = 20
 TALLY_VALUES = ("off", "pvw", "pgm")
 
@@ -40,7 +40,7 @@ def assign_slots(
 def slot_sources(
     config: StationConfig, slots: int, assignment: Assignment | None = None
 ) -> list[Source | None]:
-    """Source in each ptzview input (index 0 = cam1), None for a free input."""
+    """Source in each player input (index 0 = cam1), None for a free input."""
     assignment = assignment or assign_slots(config, slots)
     by_id = {c.id: c for c in config.sources}
     return [by_id.get(cid) if cid else None for cid in assignment]
@@ -49,7 +49,7 @@ def slot_sources(
 def display_slot(
     config: StationConfig, slots: int, source_id: str | None, assignment: Assignment | None = None
 ) -> int:
-    """ptzview input to show for the source chosen by the Core.
+    """The player input to show for the source chosen by the Core.
 
     Falls back to the first source the operator may view (ADR 0009: no choice
     from the Core, or a source that is not, or no longer, viewable here).
@@ -71,7 +71,7 @@ def slot_inputs(
     tag_station: bool = True,
     umd: Mapping[str, str] | None = None,
 ) -> list[tuple[str, str, int]]:
-    """(url, label, SRT latency in ms) of each input, as ptzview must have them.
+    """(url, label, SRT latency in ms) of each input, as the player must have them.
     Each input has its own latency: changing it only reconnects that input.
     umd: text from the Core per source id (missing: the source's label)."""
     inputs = []
@@ -96,14 +96,14 @@ def tally_of(source_id: str, tally: Mapping[str, str] | None = None) -> str:
 
 
 def output_count(config: StationConfig) -> int:
-    """Video outputs of the station (from the Core), within what ptzview supports."""
+    """Video outputs of the station (from the Core), within what the player supports."""
     return max(1, min(config.outputs, MAX_OUTPUTS))
 
 
 def general(
-    config: StationConfig, settings: PtzviewSettings, assignment: Assignment | None = None
+    config: StationConfig, settings: PlayerSettings, assignment: Assignment | None = None
 ) -> list[str]:
-    """[general] settings that need a restart of ptzview when they change
+    """[general] settings that need a restart of the player when they change
     (start_camera excepted: it only matters at start). The SRT latency is per
     input ([camN] latency_ms): the general value is only a fixed default."""
     lines = [
@@ -116,16 +116,16 @@ def general(
     return lines
 
 
-def output_settings(settings: PtzviewSettings, output: int) -> list[str]:
+def output_settings(settings: PlayerSettings, output: int) -> list[str]:
     """[outputN] keys from agent.toml (connector...), start_camera excepted."""
     keys = settings.outputs.get(output, {})
     return [f"{key} = {_one_line(value)}" for key, value in sorted(keys.items())]
 
 
 def restart_settings(
-    config: StationConfig, settings: PtzviewSettings, assignment: Assignment | None = None
+    config: StationConfig, settings: PlayerSettings, assignment: Assignment | None = None
 ) -> list[str]:
-    """Everything in ptzview.conf that only applies when ptzview starts again."""
+    """Everything in osmiracam-player.conf that only applies when the player starts again."""
     lines = general(config, settings, assignment)
     for output in range(2, output_count(config) + 1):
         lines += [f"[output{output}]", *output_settings(settings, output)]
@@ -161,18 +161,18 @@ def tag_streamid(url: str, station_id: str) -> str:
 
 def render(
     config: StationConfig,
-    settings: PtzviewSettings,
+    settings: PlayerSettings,
     selections: Selections | None = None,
     tag_station: bool = True,
     assignment: Assignment | None = None,
     umd: Mapping[str, str] | None = None,
     tally: Mapping[str, str] | None = None,
 ) -> str:
-    """ptzview.conf text; each output starts on its selected source if possible.
+    """osmiracam-player.conf text; each output starts on its selected source if possible.
 
     tag_station: sign the SRT connections with the station id (tag_streamid).
     umd, tally: per source id, from the Core (missing: label, off), so that a
-    restarted ptzview shows them at once.
+    restarted the player shows them at once.
     """
     lines = [
         "# Generated by osmiracam-agent from the OsmiraCore configuration.",
@@ -203,5 +203,5 @@ def render(
 
 
 def _one_line(value: str) -> str:
-    # ptzview.conf is line based: a newline in a label would break the file.
+    # osmiracam-player.conf is line based: a newline in a label would break the file.
     return " ".join(value.splitlines()).strip()

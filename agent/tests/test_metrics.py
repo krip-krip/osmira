@@ -39,9 +39,9 @@ def fake_root(tmp_path: Path, stat: str, net: str, ptz_ticks: int) -> None:
             "SwapFree: 916716 kB\nCmaTotal: 524288 kB\nCmaFree: 20616 kB\n",
             "/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq": "1800000\n",
             "/sys/class/thermal/thermal_zone0/temp": "61300\n",
-            "/proc/4242/comm": "ptzview\n",
-            "/proc/4242/stat": f"4242 (ptzview) S 1 1 1 0 -1 0 0 0 0 0 {ptz_ticks} 0 0 0\n",
-            "/proc/4242/status": "Name: ptzview\nVmRSS: 102400 kB\n",
+            "/proc/4242/comm": "osmiracam-playe\n",
+            "/proc/4242/stat": f"4242 (osmiracam-playe) S 1 1 1 0 -1 0 0 0 0 0 {ptz_ticks} 0 0 0\n",
+            "/proc/4242/status": "Name: osmiracam-playe\nVmRSS: 102400 kB\n",
         },
     )
 

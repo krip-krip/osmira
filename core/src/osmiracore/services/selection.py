@@ -44,7 +44,7 @@ def output_selections(session: Session, station: Station) -> list[OutputSelectio
     ]
 
 
-# ptzview input state with pictures arriving (see modules/osmiracam/player/src/config.c).
+# Player input state with pictures arriving (see modules/osmiracam/player/src/config.c).
 STREAMING = "streaming"
 
 

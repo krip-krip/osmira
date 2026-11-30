@@ -14,12 +14,16 @@ Rules on the real cameras: **never store or delete a preset** (no
       sources (cam1–cam4 via `mtx`, test1–test4 test patterns) and the rights of
       panelTest; remove the test entries (`enc1`, and cam2's test driver if
       not wanted).
-- [ ] Deploy the agent of `main` on panelTest. Since ADR 0019 step 2 the
+- [ ] Deploy the agent of `main` on panelTest. Since ADR 0019 steps 2–3 the
       folders moved (`osmiracam/agent` → `agent`, `osmiracam/player` →
       `modules/osmiracam/player`), so the first time:
       1. `git archive HEAD agent modules | ssh paneltest 'tar -x -C ~/osmira'`
       2. on the Pi: `mv ~/osmira/osmiracam/agent/agent.toml ~/osmira/osmiracam/agent/state ~/osmira/agent/`
-      3. in `~/osmira/agent/agent.toml`: `binary = "../modules/osmiracam/player/ptzview"`
+      3. in `~/osmira/agent/agent.toml`, ptzview is now `osmiracam-player`:
+         rename `[ptzview]` to `[player]` (and `[ptzview.general]`,
+         `[ptzview.outputN]`; the agent refuses the old name), then
+         `binary = "../modules/osmiracam/player/osmiracam-player"` and
+         `conf_path = "state/osmiracam-player.conf"`
       4. `cd ~/osmira/modules/osmiracam/player && make`, then
          `cd ~/osmira/agent && ~/.local/bin/uv sync`
       5. the udev rule is the same file (`modules/osmiracam/udev/`): nothing
@@ -49,7 +53,7 @@ Rules on the real cameras: **never store or delete a preset** (no
 - [ ] **Green** for every source the station decodes with pictures;
       **pale green** for an input without signal (unplug one camera or test
       pattern); **empty** for a source with the view right but not decoded
-      (more viewable sources than ptzview inputs); **X** without the view right.
+      (more viewable sources than player inputs); **X** without the view right.
 - [ ] Stop the agent: a cell clicked now stays **orange** (never
       acknowledged); start the agent again → it turns blue.
 - [ ] Browser: after an update, the page uses the new style sheet without
@@ -87,7 +91,7 @@ Then through the agent on panelTest:
 - [ ] **Number of streams**: 6 streams at 50 fps in endurance (CMA).
 - [ ] **Camera with no more commands**: what the UE150 does if the Pi dies
       while moving (pull the network cable of the Pi during a move).
-- [ ] **ptzview in SRT listener mode** (ADR 0011): a source that calls the
+- [ ] **osmiracam-player in SRT listener mode** (ADR 0011): a source that calls the
       station.
 - [ ] **On site**: glass-to-glass latency, UE150 pan/tilt ramp, high-speed
       video for the Pi part (protocol: `mesures/protocol-ptz-to-picture-latency.md`).

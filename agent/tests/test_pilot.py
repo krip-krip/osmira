@@ -1,5 +1,5 @@
 """Camera control in the agent: Pilot alone, then wired into the Agent
-(fake Core, fake ptzview, fake gamepad, fake camera)."""
+(fake Core, fake player, fake gamepad, fake camera)."""
 
 import asyncio
 import json
@@ -7,7 +7,7 @@ import json
 import httpx2
 import pytest
 from conftest import FakeSpawner, core_config, until
-from test_agent import FakeCore, FakePtzview
+from test_agent import FakeCore, FakePlayer
 
 from osmiracam_agent.agent import Agent
 from osmiracam_agent.control import drivers
@@ -18,7 +18,7 @@ from osmiracam_agent.control.inputs import base
 from osmiracam_agent.control.inputs.fake import FakeInput
 from osmiracam_agent.core_client import CoreClient, CoreEvent
 from osmiracam_agent.pilot import Pilot
-from osmiracam_agent.ptzview_client import PtzviewClient
+from osmiracam_agent.player_client import PlayerClient
 from osmiracam_agent.station_config import ConfigStore, SelectionStore, StationConfig
 from osmiracam_agent.supervisor import Supervisor
 
@@ -173,27 +173,27 @@ class SwitchCore(FakeCore):
         return super().handler(request)
 
 
-def agent_with_pilot(settings, core, ptzview=None):
+def agent_with_pilot(settings, core, player=None):
     made, pad = Made(), FakeInput()
     pilot = Pilot(input_module=pad, create_driver=made, stop_timeout_s=0.5)
     core_http = httpx2.AsyncClient(
         base_url="http://core.test", transport=httpx2.MockTransport(core.handler)
     )
-    ptzview = ptzview or FakePtzview()
+    player = player or FakePlayer()
     local_http = httpx2.AsyncClient(
-        base_url="http://127.0.0.1:8081", transport=httpx2.MockTransport(ptzview.handler)
+        base_url="http://127.0.0.1:8081", transport=httpx2.MockTransport(player.handler)
     )
     agent = Agent(
         settings,
         CoreClient(core_http, "panelTest"),
         ConfigStore(settings.state_dir),
         Supervisor(FakeSpawner(), restart_delay_s=0.01, stop_timeout_s=0.1),
-        PtzviewClient(local_http),
+        PlayerClient(local_http),
         SelectionStore(settings.state_dir),
         hardware={},
         pilot=pilot,
     )
-    return agent, pilot, made, pad, ptzview
+    return agent, pilot, made, pad, player
 
 
 async def test_agent_drives_the_shown_camera(settings):
@@ -222,8 +222,8 @@ async def test_followed_output_only(settings):
 
 async def test_gamepad_switch_shows_then_tells_the_core(settings):
     core = SwitchCore(control_config())
-    ptzview = FakePtzview()
-    agent, pilot, *_ = agent_with_pilot(settings, core, ptzview)
+    player = FakePlayer()
+    agent, pilot, *_ = agent_with_pilot(settings, core, player)
     await agent.refresh()
 
     await agent.gamepad_switch(SelectSource("next"))
@@ -238,7 +238,7 @@ async def test_gamepad_switch_shows_then_tells_the_core(settings):
     assert agent.selected[1] == "cam1"
     await agent.gamepad_switch(SelectSource(2))  # second viewable camera
     assert agent.selected[1] == "cam2"
-    await until(lambda: ptzview.selects[-1:] == [2])  # input of cam2
+    await until(lambda: player.selects[-1:] == [2])  # input of cam2
 
 
 async def test_switch_while_the_core_is_away_is_sent_when_it_is_back(settings):

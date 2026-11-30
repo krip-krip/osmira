@@ -1,4 +1,7 @@
-# ptzview — lecteur multi-caméras SRT/HEVC (Raspberry Pi 4 et autres)
+# osmiracam-player — lecteur multi-caméras SRT/HEVC (Raspberry Pi 4 et autres)
+
+Moteur vidéo (engine) du module OsmiraCam, anciennement `ptzview` (ADR 0019) :
+les ADR et les mesures plus anciens gardent ce nom.
 
 Reçoit et décode en permanence ses N caméras (réglage `cameras`, 4 par défaut ;
 HEVC matériel, `rpi-hevc-dec` sur Pi 4), affiche la caméra choisie sur la sortie
@@ -34,8 +37,8 @@ Rien d'autre ne doit utiliser l'écran ni les décodeurs :
 
 ```
 killall mpv ffmpeg 2>/dev/null
-cd ~/ptzview
-./ptzview ptzview.conf   # (copier ptzview.conf.example en ptzview.conf)
+cd ~/osmira/modules/osmiracam/player
+./osmiracam-player osmiracam-player.conf   # (copier osmiracam-player.conf.example en osmiracam-player.conf)
 ```
 
 Ctrl+C arrête proprement (un 2e Ctrl+C force la sortie). La console du Pi
@@ -57,7 +60,7 @@ Toutes les 10 s, une ligne d'état : i/s et débit par caméra, CMA libre, RAM, 
 de mpv), l'affichage sur plan matériel n'est pas possible tel quel : envoie le journal,
 il faudra passer au rendu GPU.
 
-Diagnostic sans écran : `./ptzview -n ptzview.conf` (décodage + API seulement).
+Diagnostic sans écran : `./osmiracam-player -n osmiracam-player.conf` (décodage + API seulement).
 
 ## 3. API HTTP (port 8080)
 
@@ -136,7 +139,7 @@ configuration (retour aux valeurs du fichier au prochain lancement).
 5. Endurance 30 min : laisser tourner et surveiller les lignes d'état (CMA libre,
    RAM, température) : elles ne doivent pas dériver.
 
-## 5. Configuration (`ptzview.conf`)
+## 5. Configuration (`osmiracam-player.conf`)
 
 - `cameras` : nombre d'entrées, de 1 à 16 (défaut 4), une section `[camN]` par
   entrée. Seules ces entrées sont reçues et décodées ; la limite réelle dépend du
@@ -147,8 +150,8 @@ configuration (retour aux valeurs du fichier au prochain lancement).
   autres dans `[output2]`… avec les mêmes clés. `connector = auto` prend le premier
   écran branché qui n'est pas déjà pris (les noms explicites passent d'abord). Une
   sortie sans écran au démarrage est signalée (« sortie 2 : pas d'écran ») et garde
-  sa caméra choisie ; ptzview ne s'arrête que si aucune sortie n'a d'écran. Un écran
-  branché ensuite n'est vu qu'au redémarrage de ptzview.
+  sa caméra choisie ; osmiracam-player ne s'arrête que si aucune sortie n'a d'écran. Un écran
+  branché ensuite n'est vu qu'au redémarrage de osmiracam-player.
 - `srt_latency_ms` : latence par défaut des entrées (`latency_ms` dans `[camN]` la remplace), en **millisecondes** (converti pour FFmpeg, qui attend des µs).
   Ne pas mettre `latency=` dans les URL. Côté MediaMTX : `srtMinLatency: 20ms`.
 - `hdmi_mode` : `1920x1080@50`, un numéro de mode, ou `auto`. 50 Hz conseillé
@@ -169,7 +172,7 @@ configuration (retour aux valeurs du fichier au prochain lancement).
 
 ## 7. Organisation du code (`src/`)
 
-Un module par sujet (ADR 0014). `ptzview.h` décrit l'état partagé (`g` :
+Un module par sujet (ADR 0014). `player.h` décrit l'état partagé (`g` :
 configuration, caméras, verrou `g.lock`) et les fonctions appelées d'un module
 à l'autre ; ce qui n'est utilisé que dans un fichier y reste `static`.
 
@@ -178,7 +181,7 @@ configuration, caméras, verrou `g.lock`) et les fonctions appelées d'un module
 | `main.c` | démarrage, ligne de stats périodique, arrêt |
 | `util.c` | horloge, journal, priorité temps réel, tampon de texte, chaînes JSON |
 | `sysinfo.c` | chiffres du matériel (RAM, CMA, température) : seul endroit propre à la machine |
-| `config.c` | valeurs par défaut, lecture de `ptzview.conf` |
+| `config.c` | valeurs par défaut, lecture de `osmiracam-player.conf` |
 | `srt_hooks.c` | contournements libsrt (ADR 0012) et stats SRT côté réception (ADR 0013) |
 | `input.c` | un thread par entrée : réception SRT, décodage matériel, dernière image |
 | `kms.h`, `kms.c` | sorties DRM/KMS : connecteurs, modes, plans (un plan = une sortie), framebuffers |
@@ -189,7 +192,7 @@ configuration, caméras, verrou `g.lock`) et les fonctions appelées d'un module
 Où intervenir :
 - **nouvelle route HTTP** : `http_cb()` dans `http.c` ;
 - **nouveau champ de `/status`** : `status_json()` dans `http.c` ;
-- **nouveau réglage `ptzview.conf`** : `struct config` (`ptzview.h`),
+- **nouveau réglage `osmiracam-player.conf`** : `struct config` (`player.h`),
   `config_defaults()` et `set_general()` (`config.c`) ;
 - **nouveau calque** : `struct osd_state` (`osd.h`), `osd_differs()` et
   `osd_render()` (`osd.c`), état rempli dans `display_thread()`.

@@ -1,4 +1,4 @@
-/* config.c — default values and ptzview.conf parsing. */
+/* config.c — default values and osmiracam-player.conf parsing. */
 #include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
@@ -6,7 +6,7 @@
 #include <string.h>
 #include <strings.h>
 
-#include "ptzview.h"
+#include "player.h"
 
 const char *const tally_name[] = { "off", "pvw", "pgm" };
 const char *const state_name[] = { "connecting", "connected", "streaming", "waiting", "disabled" };

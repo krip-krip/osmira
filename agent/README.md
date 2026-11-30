@@ -1,12 +1,12 @@
 # osmiracam-agent — agent du poste OsmiraCam
 
-Programme Python qui tourne sur le Raspberry Pi à côté de `ptzview` :
+Programme Python qui tourne sur le Raspberry Pi à côté de `osmiracam-player` :
 
 1. récupère la configuration du poste auprès d'OsmiraCore
    (`GET /api/stations/<id>/config`) et en garde une copie locale
    (`state/config.json`) ;
-2. écrit `ptzview.conf` à partir de cette configuration ;
-3. lance `ptzview`, le relance s'il s'arrête, et le relance quand la
+2. écrit `osmiracam-player.conf` à partir de cette configuration ;
+3. lance `osmiracam-player`, le relance s'il s'arrête, et le relance quand la
    configuration change ;
 4. suit le flux d'événements du Core (`GET /api/stations/<id>/events`, SSE) :
    - `select` : bascule la sortie concernée sur la caméra choisie dans la
@@ -45,7 +45,7 @@ voir), le poste affiche sa première caméra visible (ADR 0009).
 
 Il envoie aussi son **état** au Core toutes les 5 s (`POST /api/stations/<id>/status`,
 c'est son signal de vie) : versions de l'agent et de la config, caméra
-affichée, flux reçus par `ptzview` (i/s, débit, résolution, erreurs),
+affichée, flux reçus par `osmiracam-player` (i/s, débit, résolution, erreurs),
 matériel (modèle du Pi, RAM, OS), température, CMA libre. La page Stations du
 Core l'affiche (en ligne / hors ligne).
 
@@ -57,7 +57,7 @@ Chaque connexion SRT est signée avec l'identifiant du poste
 statistiques SRT lues dans MediaMTX au bon poste, même derrière un relais
 (ADR 0010). Désactivable avec `tag_srt_streamid = false`.
 
-Sorties 2 et suivantes : réglages dans `[ptzview.output2]`… de `agent.toml`
+Sorties 2 et suivantes : réglages dans `[player.output2]`… de `agent.toml`
 (mêmes clés que la sortie 1 : `connector`, `hdmi_mode`, `video_plane`) ; par
 défaut `connector = "auto"` (le prochain écran branché).
 
@@ -73,7 +73,7 @@ base commune à débit limité, fausse caméra `fake`), contrôleur avec la séc
 ### Installation : manette
 
 - La bibliothèque `evdev` se compile à l'installation (`uv sync`). Il faut
-  `gcc` (déjà là pour `ptzview`) et les en-têtes Python. Si `uv sync` échoue
+  `gcc` (déjà là pour `osmiracam-player`) et les en-têtes Python. Si `uv sync` échoue
   sur `evdev` : `sudo apt install python3-dev`.
 - Lire les manettes demande d'être dans le groupe `input` :
   `sudo usermod -aG input $USER`, puis se reconnecter. Sinon `osmiracam-ptz
@@ -166,17 +166,17 @@ preset de la caméra.
 
 ## Changements de configuration sans coupure
 
-Chaque caméra garde son entrée de `ptzview` (`state/slots.json`) : une caméra
+Chaque caméra garde son entrée de `osmiracam-player` (`state/slots.json`) : une caméra
 retirée libère la sienne (désactivée, aucune tentative de connexion), une
 nouvelle prend une entrée libre. À un changement de configuration, l'agent
 ne met à jour que les entrées modifiées (`/input/N`, `/label/N`) : l'image à
-l'écran n'est pas coupée. `ptzview` n'est relancé que si un réglage global
-change dans `agent.toml` (`[ptzview.general]`). La latence SRT est propre à
+l'écran n'est pas coupée. `osmiracam-player` n'est relancé que si un réglage global
+change dans `agent.toml` (`[player.general]`). La latence SRT est propre à
 chaque entrée : la changer dans le Core ne reconnecte que l'entrée concernée.
 
-## Limite actuelle de ptzview
+## Limite actuelle du player
 
-`ptzview` a 4 entrées fixes. Les caméras de la configuration les remplissent
+`osmiracam-player` a 4 entrées fixes. Les caméras de la configuration les remplissent
 dans l'ordre des `position` puis gardent leur entrée ; au-delà de 4, elles
 sont ignorées (message dans le journal) ; les entrées libres affichent NO SIGNAL.
 
@@ -184,7 +184,7 @@ sont ignorées (message dans le journal) ; les entrées libres affichent NO SIGN
 
 ```
 curl -LsSf https://astral.sh/uv/install.sh | sh     # installe uv dans ~/.local/bin
-cd ~/osmira/modules/osmiracam/player && make         # compile ptzview (voir son README)
+cd ~/osmira/modules/osmiracam/player && make         # compile le player (voir son README)
 cd ~/osmira/agent && uv sync                         # environnement Python de l'agent
 cp agent.toml.example agent.toml                     # puis régler core_url (station_id = hostname par défaut)
 ```
@@ -192,17 +192,17 @@ cp agent.toml.example agent.toml                     # puis régler core_url (st
 ## Lancement (à la main, depuis SSH)
 
 ```
-killall mpv ffmpeg ptzview 2>/dev/null   # rien d'autre ne doit tenir l'écran
+killall mpv ffmpeg osmiracam-player 2>/dev/null   # rien d'autre ne doit tenir l'écran
 cd ~/osmira/agent
 uv run osmiracam-agent -c agent.toml
 ```
 
-Ctrl+C arrête l'agent, qui arrête `ptzview` proprement. Le journal de
-`ptzview` s'affiche dans le même terminal que celui de l'agent.
+Ctrl+C arrête l'agent, qui arrête `osmiracam-player` proprement. Le journal de
+`osmiracam-player` s'affiche dans le même terminal que celui de l'agent.
 
 Côté Core, le poste doit exister et avoir des droits `decode` sur des
 caméras. Changer ces droits (ajout, retrait, ordre) est appliqué aussitôt
-(relance de `ptzview`, quelques secondes de coupure). Choisir une caméra dans
+(relance de `osmiracam-player`, quelques secondes de coupure). Choisir une caméra dans
 la matrice bascule sans relance :
 
 ```
@@ -213,7 +213,7 @@ curl -X PUT http://<core>:8000/api/stations/panelTest/outputs/1/selection \
 ## Développement
 
 ```
-uv run pytest            # tests (faux Core, faux ptzview : pas besoin de Pi)
+uv run pytest            # tests (faux Core, faux player : pas besoin de Pi)
 uv run ruff check        # style
 uv run ruff format       # mise en forme
 ```

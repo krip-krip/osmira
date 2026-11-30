@@ -83,7 +83,7 @@ Une ligne par couple poste × source. Pas de ligne = aucun droit.
 | Champ | Type | Notes |
 |---|---|---|
 | `station_id`, `source_id` | texte | clé du droit |
-| `position` | entier ≥ 1 | ordre des sources sur le poste (cam1…camN de `ptzview`) ; unique par poste |
+| `position` | entier ≥ 1 | ordre des sources sur le poste (cam1…camN de `osmiracam-player`) ; unique par poste |
 | `decode` | booléen | le poste reçoit et décode le flux en permanence ; **compte dans `max_decoders`** |
 | `view` | booléen | l'opérateur peut l'afficher ; implique `decode` (ADR 0002 : on n'affiche qu'un flux déjà décodé) |
 | `control` | booléen | l'opérateur peut la piloter ; implique `view` |
@@ -138,7 +138,7 @@ média, complète la vue de l'émetteur (MediaMTX).
 
 Une ligne par état reçu (5 s) : CPU, charge, fréquence, température,
 drapeaux d'alimentation/bridage du Pi, RAM, swap, CMA, disque, durée de
-fonctionnement, CPU et mémoire de `ptzview` et de l'agent, réseau par
+fonctionnement, CPU et mémoire de `osmiracam-player` et de l'agent, réseau par
 interface (JSON). Table à part (sans toucher aux tables existantes), purgée
 avec les autres relevés (7 jours).
 

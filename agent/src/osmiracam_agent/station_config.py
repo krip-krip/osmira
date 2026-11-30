@@ -141,7 +141,7 @@ class SelectionStore:
 
 
 class SlotsStore:
-    """Keeps which source is in which ptzview input, so that a restart of the
+    """Keeps which source is in which player input, so that a restart of the
     agent does not move the sources around."""
 
     def __init__(self, state_dir: Path) -> None:

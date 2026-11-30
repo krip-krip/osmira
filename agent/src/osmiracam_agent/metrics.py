@@ -7,6 +7,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+# Name of the player process as Linux shows it (/proc/<pid>/comm keeps 15 characters).
+PLAYER_PROCESS = "osmiracam-player"[:15]
 THROTTLED_SYSFS = Path("/sys/devices/platform/soc/soc:firmware/get_throttled")
 
 
@@ -69,7 +71,8 @@ class SystemMetrics:
             "uptime_s": self._uptime_s(),
             "net": self._net(dt),
             "processes": {
-                "ptzview": self._process(self._pid_of("ptzview"), dt),
+                # Key still "ptzview": the Core reads it until step 4 of ADR 0019.
+                "ptzview": self._process(self._pid_of(PLAYER_PROCESS), dt),
                 "agent": self._process(os.getpid(), dt),
             },
         }

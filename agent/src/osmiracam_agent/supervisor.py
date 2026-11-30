@@ -1,4 +1,4 @@
-"""Runs ptzview as a child process: restarts it if it dies, on demand
+"""Runs the player as a child process: restarts it if it dies, on demand
 (new configuration), and stops it cleanly when the agent exits."""
 
 import asyncio
@@ -23,9 +23,9 @@ class Process(Protocol):
 Spawner = Callable[[], Awaitable[Process]]
 
 
-def ptzview_spawner(binary: str, conf_path: str) -> Spawner:
+def player_spawner(binary: str, conf_path: str) -> Spawner:
     async def spawn() -> Process:
-        # stdin closed: ptzview must never wait for keyboard input.
+        # stdin closed: the player must never wait for keyboard input.
         return await asyncio.create_subprocess_exec(
             binary, conf_path, stdin=asyncio.subprocess.DEVNULL
         )
@@ -51,10 +51,10 @@ class Supervisor:
     def start(self) -> None:
         if not self.running:
             self._stopping = False
-            self._task = asyncio.create_task(self._run(), name="ptzview-supervisor")
+            self._task = asyncio.create_task(self._run(), name="player-supervisor")
 
     async def restart(self) -> None:
-        """Stop the current ptzview; the loop starts it again at once."""
+        """Stop the current player; the loop starts it again at once."""
         if not self.running:
             self.start()
             return
@@ -72,7 +72,7 @@ class Supervisor:
             try:
                 self._process = await self._spawn()
             except OSError as exc:
-                log.error("cannot start ptzview: %s", exc)
+                log.error("cannot start the player: %s", exc)
                 await asyncio.sleep(self._restart_delay_s)
                 continue
             self.starts += 1
@@ -81,10 +81,10 @@ class Supervisor:
                 break
             if self._restart_requested:
                 self._restart_requested = False
-                log.info("ptzview restarted for a new configuration")
+                log.info("the player restarted for a new configuration")
                 continue
             log.warning(
-                "ptzview exited (code %s), restarting in %.0f s", code, self._restart_delay_s
+                "the player exited (code %s), restarting in %.0f s", code, self._restart_delay_s
             )
             await asyncio.sleep(self._restart_delay_s)
 
@@ -92,11 +92,11 @@ class Supervisor:
         process = self._process
         if process is None or process.returncode is not None:
             return
-        # SIGINT = Ctrl+C: ptzview releases the screen and decoders cleanly.
+        # SIGINT = Ctrl+C: the player releases the screen and decoders cleanly.
         process.send_signal(signal.SIGINT)
         try:
             await asyncio.wait_for(process.wait(), self._stop_timeout_s)
         except TimeoutError:
-            log.warning("ptzview did not stop within %.0f s, killing it", self._stop_timeout_s)
+            log.warning("the player did not stop within %.0f s, killing it", self._stop_timeout_s)
             process.kill()
             await process.wait()

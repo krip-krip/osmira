@@ -25,20 +25,20 @@ enabled = true
 # camera's preset. Set to false on cameras whose presets must not change.
 allow_preset_store = true
 
-[ptzview]
-binary = "../modules/osmiracam/player/ptzview"
-conf_path = "state/ptzview.conf"
+[player]
+binary = "../modules/osmiracam/player/osmiracam-player"
+conf_path = "state/osmiracam-player.conf"
 # Port 8080 is taken on panelTest (see docs/environnement-de-test.md).
 http_port = 8081
-# Number of ptzview inputs, 1 to 16 ("cameras" in ptzview.conf). Each one is
+# Number of player inputs, 1 to 16 ("cameras" in osmiracam-player.conf). Each one is
 # decoded all the time: 4 HEVC 1080p50 streams at most on a Pi 4.
 slots = 4
 stop_timeout_s = 5
 restart_delay_s = 2
 
-# Copied as-is into [general] of ptzview.conf (see ptzview.conf.example).
+# Copied as-is into [general] of osmiracam-player.conf (see osmiracam-player.conf.example).
 # Do not set cameras, srt_latency_ms, http_port or start_camera here: the agent does.
-[ptzview.general]
+[player.general]
 connect_timeout_ms = 1500
 stall_timeout_ms = 1000
 reconnect_ms = 2000
@@ -57,6 +57,6 @@ loglevel = "error"
 
 # Outputs 2.. (the number of outputs comes from the Core: station "outputs").
 # Same keys as output 1 above; default connector = "auto" (next connected screen).
-# [ptzview.output2]
+# [player.output2]
 # connector = "HDMI-A-2"
 # hdmi_mode = "1920x1080@50"

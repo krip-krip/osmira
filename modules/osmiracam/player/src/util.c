@@ -7,7 +7,7 @@
 #include <unistd.h>
 #include <sched.h>
 
-#include "ptzview.h"
+#include "player.h"
 
 int64_t now_us(void)
 {
