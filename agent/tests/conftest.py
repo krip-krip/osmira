@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from osmiracam_agent.settings import PtzviewSettings, Settings
+from osmiracam_agent.settings import PlayerSettings, Settings
 
 
 @pytest.fixture
@@ -45,9 +45,9 @@ def settings(tmp_path: Path) -> Settings:
         poll_interval_s=0.01,
         events_retry_s=0.01,
         status_interval_s=0.01,
-        ptzview=PtzviewSettings(
-            binary=tmp_path / "ptzview",
-            conf_path=tmp_path / "state" / "ptzview.conf",
+        player=PlayerSettings(
+            binary=tmp_path / "osmiracam-player",
+            conf_path=tmp_path / "state" / "osmiracam-player.conf",
             restart_delay_s=0.01,
             stop_timeout_s=0.2,
             select_retry_s=1.0,
@@ -57,7 +57,7 @@ def settings(tmp_path: Path) -> Settings:
 
 
 class FakeProcess:
-    """Stands for a running ptzview. Ends on SIGINT unless told to ignore it."""
+    """Stands for a running player. Ends on SIGINT unless told to ignore it."""
 
     def __init__(self, ignore_sigint: bool = False) -> None:
         self.returncode: int | None = None
@@ -81,7 +81,7 @@ class FakeProcess:
         self.exit(-9)
 
     def exit(self, code: int) -> None:
-        """Simulate ptzview ending on its own (crash, or clean exit)."""
+        """Simulate player ending on its own (crash, or clean exit)."""
         if self.returncode is None:
             self.returncode = code
             self._done.set()

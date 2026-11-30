@@ -1,8 +1,8 @@
 /* osd.h — overlay state and drawing (osd.c). */
-#ifndef PTZVIEW_OSD_H
-#define PTZVIEW_OSD_H
+#ifndef PLAYER_OSD_H
+#define PLAYER_OSD_H
 
-#include "ptzview.h"
+#include "player.h"
 
 struct osd_state {
     int sel;

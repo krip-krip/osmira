@@ -3,8 +3,8 @@
  * One DRM device (kd) drives up to MAX_OUTPUTS outputs (ko[]). Each output has
  * its own connector, CRTC, planes and OSD buffers; a plane belongs to one
  * output at a time (plane_info.owner). */
-#ifndef PTZVIEW_KMS_H
-#define PTZVIEW_KMS_H
+#ifndef PLAYER_KMS_H
+#define PLAYER_KMS_H
 
 #include <drm_fourcc.h>
 #include <xf86drm.h>
@@ -12,7 +12,7 @@
 
 #include <cairo.h>
 
-#include "ptzview.h"
+#include "player.h"
 
 #define MAX_PLANES 32
 

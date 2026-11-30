@@ -163,4 +163,4 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - Comportement de chaque marque de caméra si elle ne reçoit plus de commandes.
 - Panasonic AW-UE150 : Digest vérifié sur le niveau Admin (2026-11-29) ; à
   confirmer pour le pilotage quand « User auth » est activé.
-- Nom définitif du moteur vidéo (`ptzview` aujourd'hui).
+- ~~Nom définitif du moteur vidéo~~ : `osmiracam-player` (ADR 0019).

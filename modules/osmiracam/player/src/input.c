@@ -3,7 +3,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "ptzview.h"
+#include "player.h"
 
 /* ------------------------------------------------------------------ */
 /* Entrées : réception SRT + décodage HEVC matériel                    */

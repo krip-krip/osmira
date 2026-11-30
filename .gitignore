@@ -1,6 +1,6 @@
 # Compilation C
-modules/osmiracam/player/ptzview
-modules/osmiracam/player/ptzview.conf
+modules/osmiracam/player/osmiracam-player
+modules/osmiracam/player/osmiracam-player.conf
 agent/agent.toml
 agent/state/
 *.o

@@ -5,26 +5,26 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# MAX_CAMS and MAX_OUTPUTS in player/src/ptzview.h.
+# MAX_CAMS and MAX_OUTPUTS in modules/osmiracam/player/src/player.h.
 MAX_SLOTS = 16
 MAX_OUTPUTS = 4
 
 
 @dataclass(frozen=True)
-class PtzviewSettings:
+class PlayerSettings:
     binary: Path
     conf_path: Path
     http_port: int = 8081
-    # Inputs of ptzview ("cameras" in ptzview.conf), 1 to MAX_SLOTS. The real
+    # Inputs of the player ("cameras" in osmiracam-player.conf), 1 to MAX_SLOTS. The real
     # limit is the hardware (4 HEVC 1080p50 streams on a Pi 4).
     slots: int = 4
     stop_timeout_s: float = 5.0
     restart_delay_s: float = 2.0
-    # How long to keep retrying a switch while ptzview is (re)starting.
+    # How long to keep retrying a switch while the player is (re)starting.
     select_retry_s: float = 10.0
-    # Extra keys copied as-is into the [general] section of ptzview.conf.
+    # Extra keys copied as-is into the [general] section of osmiracam-player.conf.
     general: dict[str, str] = field(default_factory=dict)
-    # Extra keys of outputs 2.. ([ptzview.output2]...), copied into [outputN].
+    # Extra keys of outputs 2.. ([player.output2]...), copied into [outputN].
     # Output 1 is set by `general` (connector, hdmi_mode...).
     outputs: dict[int, dict[str, str]] = field(default_factory=dict)
 
@@ -45,7 +45,7 @@ class Settings:
     station_id: str
     # Where the last configuration received from the Core is kept.
     state_dir: Path
-    ptzview: PtzviewSettings
+    player: PlayerSettings
     poll_interval_s: float = 10.0
     request_timeout_s: float = 5.0
     # Pause before reopening the event stream after it broke.
@@ -66,13 +66,15 @@ def load_settings(path: Path) -> Settings:
         p = Path(value).expanduser()
         return p if p.is_absolute() else (base / p).resolve()
 
-    pv = data.get("ptzview", {})
+    if "ptzview" in data:
+        raise ValueError(f"{path}: rename the [ptzview] section to [player] (ADR 0019)")
+    pv = data.get("player", {})
     slots = int(pv.get("slots", 4))
     if not 1 <= slots <= MAX_SLOTS:
-        raise ValueError(f"{path}: [ptzview] slots = {slots}, expected 1 to {MAX_SLOTS}")
-    ptzview = PtzviewSettings(
-        binary=resolve(pv.get("binary", "../modules/osmiracam/player/ptzview")),
-        conf_path=resolve(pv.get("conf_path", "state/ptzview.conf")),
+        raise ValueError(f"{path}: [player] slots = {slots}, expected 1 to {MAX_SLOTS}")
+    player = PlayerSettings(
+        binary=resolve(pv.get("binary", "../modules/osmiracam/player/osmiracam-player")),
+        conf_path=resolve(pv.get("conf_path", "state/osmiracam-player.conf")),
         http_port=int(pv.get("http_port", 8081)),
         slots=slots,
         stop_timeout_s=float(pv.get("stop_timeout_s", 5.0)),
@@ -90,7 +92,7 @@ def load_settings(path: Path) -> Settings:
         # Defaults to the hostname of the Pi (panelTest...).
         station_id=data.get("station_id") or socket.gethostname(),
         state_dir=resolve(data.get("state_dir", "state")),
-        ptzview=ptzview,
+        player=player,
         poll_interval_s=float(data.get("poll_interval_s", 10.0)),
         request_timeout_s=float(data.get("request_timeout_s", 5.0)),
         events_retry_s=float(data.get("events_retry_s", 2.0)),

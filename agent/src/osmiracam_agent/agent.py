@@ -1,22 +1,22 @@
-"""Main loop: keep ptzview running with the latest station configuration and
+"""Main loop: keep the player running with the latest station configuration and
 show on each output the source chosen in the Core's matrix (ADR 0009).
 
 - At start, use the local copies of the last configuration and selection, so
   the station shows pictures even when the Core is unreachable.
-- Listen to the Core's event stream (SSE): "select" switches ptzview at once,
+- Listen to the Core's event stream (SSE): "select" switches the player at once,
   "config_changed" fetches the new configuration. The stream is reopened
   after any break.
 - Also ask the Core for a newer configuration every poll_interval_s, as a
   fallback (If-None-Match: a 304 costs almost nothing).
-- A new configuration rewrites ptzview.conf and restarts ptzview, which then
+- A new configuration rewrites osmiracam-player.conf and restarts the player, which then
   starts each output on its selected source.
 - Camera control (pilot.py): the source shown on the output followed by the
   gamepad is the one it drives. A switch made on the gamepad shows the new
   source at once, then is sent to the Core; if the Core is unreachable it
   waits and is sent when the Core is back (the last command wins, ADR 0016).
-- Tally and UMD ("tally", "umd" events, and in "state"): pushed to ptzview on
-  the source's input and written in ptzview.conf (a restarted ptzview shows
-  them at once); checked against ptzview's /status at every status report.
+- Tally and UMD ("tally", "umd" events, and in "state"): pushed to the player on
+  the source's input and written in osmiracam-player.conf (a restarted player shows
+  them at once); checked against the player's /status at every status report.
   Kept in memory only: after a restart of the agent without the Core, tally
   off and the sources' labels, until the Core answers. While the Core is
   merely unreachable, the last tally stays.
@@ -29,14 +29,14 @@ import os
 from pathlib import Path
 from typing import Any
 
-from osmiracam_agent import __version__, ptzview_conf, station_info
+from osmiracam_agent import __version__, player_conf, station_info
 from osmiracam_agent.control.actions import SelectSource
 from osmiracam_agent.control.catalog import build_catalog
 from osmiracam_agent.core_client import CoreClient, CoreEvent, CoreRefused, CoreUnavailable
 from osmiracam_agent.metrics import SystemMetrics, throttled_flags
 from osmiracam_agent.pilot import Pilot
-from osmiracam_agent.ptzview_client import PtzviewClient, PtzviewUnavailable
-from osmiracam_agent.ptzview_conf import TALLY_VALUES, tally_of, umd_text
+from osmiracam_agent.player_client import PlayerClient, PlayerUnavailable
+from osmiracam_agent.player_conf import TALLY_VALUES, tally_of, umd_text
 from osmiracam_agent.settings import MAX_OUTPUTS, Settings
 from osmiracam_agent.station_config import (
     ConfigStore,
@@ -50,7 +50,7 @@ from osmiracam_agent.supervisor import Supervisor
 log = logging.getLogger(__name__)
 
 SELECT_RETRY_INTERVAL_S = 0.5
-LABEL_MAX_BYTES = 95  # ptzview cuts longer UMD texts
+LABEL_MAX_BYTES = 95  # the player cuts longer UMD texts
 
 
 class Agent:
@@ -60,7 +60,7 @@ class Agent:
         core: CoreClient,
         store: ConfigStore,
         supervisor: Supervisor,
-        ptzview: PtzviewClient,
+        player: PlayerClient,
         selection_store: SelectionStore,
         hardware: dict[str, object] | None = None,
         pilot: Pilot | None = None,
@@ -69,14 +69,14 @@ class Agent:
         self._core = core
         self._store = store
         self._supervisor = supervisor
-        self._ptzview = ptzview
+        self._player = player
         self._selection_store = selection_store
         self._hardware = hardware if hardware is not None else station_info.hardware()
         self._catalog = build_catalog()  # fixed for the life of the process
         self._status_error: str | None = None
         self._metrics = SystemMetrics()
         self._refresh_lock = asyncio.Lock()
-        # Switch still waiting for ptzview, per output (the latest choice wins).
+        # Switch still waiting for the player, per output (the latest choice wins).
         self._select_tasks: dict[int, asyncio.Task[None]] = {}
         # Set after a switch: the status goes at once, so that the Core's
         # matrix sees the switch acknowledged (orange -> blue) without waiting.
@@ -86,9 +86,9 @@ class Agent:
         self.config: StationConfig | None = None
         # Source chosen by the Core for each output (missing or None: no choice).
         self.selected: dict[int, str | None] = {}
-        # Last ptzview input successfully switched to, per output (logs, tests).
+        # Last player input successfully switched to, per output (logs, tests).
         self.shown_slots: dict[int, int] = {}
-        # Source id in each ptzview input (stable across configuration changes).
+        # Source id in each player input (stable across configuration changes).
         self.assignment: list[str | None] | None = None
         self._slots_store = SlotsStore(settings.state_dir)
         # From the Core, per source id (missing: tally off, the source's label).
@@ -139,21 +139,20 @@ class Agent:
 
     async def _apply(self, data: dict[str, Any]) -> None:
         config = StationConfig.from_json(data)
-        ptz = self._settings.ptzview
+        ptz = self._settings.player
         if len(config.sources) > ptz.slots:
             log.warning(
-                "%d sources in the configuration, ptzview has %d inputs: only the first %d shown",
+                "%d sources in the configuration, the player has %d inputs: only the first %d"
+                " shown",
                 len(config.sources),
                 ptz.slots,
                 ptz.slots,
             )
         tag = self._settings.tag_srt_streamid
         old_config, old_assignment = self.config, self.assignment
-        assignment = ptzview_conf.assign_slots(config, ptz.slots, old_assignment)
-        text = ptzview_conf.render(
-            config, ptz, self.selected, tag, assignment, self.umd, self.tally
-        )
-        _write_atomic(ptz.conf_path, text)  # for the next start of ptzview
+        assignment = player_conf.assign_slots(config, ptz.slots, old_assignment)
+        text = player_conf.render(config, ptz, self.selected, tag, assignment, self.umd, self.tally)
+        _write_atomic(ptz.conf_path, text)  # for the next start of the player
         self.config, self.assignment = config, assignment
         self._slots_store.save(assignment)
         if self._pilot is not None:
@@ -163,28 +162,28 @@ class Agent:
         if not self._supervisor.running:
             self._supervisor.start()
             return
-        if old_config is None or ptzview_conf.restart_settings(
+        if old_config is None or player_conf.restart_settings(
             old_config, ptz, old_assignment
-        ) != ptzview_conf.restart_settings(config, ptz, assignment):
-            log.info("ptzview settings changed: restarting it")
+        ) != player_conf.restart_settings(config, ptz, assignment):
+            log.info("player settings changed: restarting it")
             await self._supervisor.restart()
             return
         # Only the inputs that changed, without disturbing the picture on screen.
-        before = ptzview_conf.slot_inputs(old_config, ptz.slots, old_assignment, tag, self.umd)
-        after = ptzview_conf.slot_inputs(config, ptz.slots, assignment, tag, self.umd)
+        before = player_conf.slot_inputs(old_config, ptz.slots, old_assignment, tag, self.umd)
+        after = player_conf.slot_inputs(config, ptz.slots, assignment, tag, self.umd)
         try:
             for slot, (old, new) in enumerate(zip(before, after, strict=True), start=1):
                 if (new[0], new[2]) != (old[0], old[2]):
-                    await self._ptzview.set_input(slot, new[0], new[2])
+                    await self._player.set_input(slot, new[0], new[2])
                     log.info("input %d: %s (%d ms)", slot, new[0] or "disabled", new[2])
                 if new[1] != old[1]:
-                    await self._ptzview.set_label(slot, new[1])
-        except PtzviewUnavailable as exc:
-            log.warning("cannot update ptzview inputs live (%s): restarting it", exc)
+                    await self._player.set_label(slot, new[1])
+        except PlayerUnavailable as exc:
+            log.warning("cannot update the player inputs live (%s): restarting it", exc)
             await self._supervisor.restart()
             return
         # A shown source may have left: show the sources chosen by the Core again.
-        for output in range(1, ptzview_conf.output_count(config) + 1):
+        for output in range(1, player_conf.output_count(config) + 1):
             await self.select(self.selected.get(output), output)
 
     # --- selection --------------------------------------------------------------
@@ -196,33 +195,33 @@ class Agent:
             self._selection_store.save(self.selected)
         if self.config is None:
             return  # applied as start_camera once a configuration arrives
-        slots = self._settings.ptzview.slots
-        slot = ptzview_conf.display_slot(self.config, slots, source_id, self.assignment)
+        slots = self._settings.player.slots
+        slot = player_conf.display_slot(self.config, slots, source_id, self.assignment)
         if source_id is not None and source_id not in (self.assignment or []):
             log.warning(
-                "source '%s' is not among the ptzview inputs: showing input %d", source_id, slot
+                "source '%s' is not among the player inputs: showing input %d", source_id, slot
             )
         if self._pilot is not None and output == self._pilot.output:
             await self._pilot.follow(self._slot_source_id(slot))
-        # Latest choice wins: drop a switch of this output still waiting for ptzview.
+        # Latest choice wins: drop a switch of this output still waiting for the player.
         previous = self._select_tasks.get(output)
         if previous is not None:
             previous.cancel()
         self._select_tasks[output] = asyncio.create_task(
-            self._push_select(slot, output), name=f"ptzview-select-{output}"
+            self._push_select(slot, output), name=f"player-select-{output}"
         )
 
     async def _push_select(self, slot: int, output: int) -> None:
-        """Switch ptzview, retrying while it is (re)starting."""
+        """Switch the player, retrying while it is (re)starting."""
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + self._settings.ptzview.select_retry_s
+        deadline = loop.time() + self._settings.player.select_retry_s
         while True:
             try:
-                await self._ptzview.select(slot, output)
-            except PtzviewUnavailable as exc:
+                await self._player.select(slot, output)
+            except PlayerUnavailable as exc:
                 if loop.time() >= deadline:
                     log.warning(
-                        "could not switch ptzview output %d to input %d: %s", output, slot, exc
+                        "could not switch the player output %d to input %d: %s", output, slot, exc
                     )
                     return
                 await asyncio.sleep(SELECT_RETRY_INTERVAL_S)
@@ -241,8 +240,8 @@ class Agent:
         """Source shown on an output: the Core's choice, or the first viewable one."""
         if self.config is None:
             return None
-        slots = self._settings.ptzview.slots
-        slot = ptzview_conf.display_slot(
+        slots = self._settings.player.slots
+        slot = player_conf.display_slot(
             self.config, slots, self.selected.get(output), self.assignment
         )
         return self._slot_source_id(slot)
@@ -250,8 +249,8 @@ class Agent:
     def _slot_source_id(self, slot: int) -> str | None:
         if self.config is None:
             return None
-        sources = ptzview_conf.slot_sources(
-            self.config, self._settings.ptzview.slots, self.assignment
+        sources = player_conf.slot_sources(
+            self.config, self._settings.player.slots, self.assignment
         )
         return _slot_source(sources, slot)
 
@@ -302,10 +301,10 @@ class Agent:
             self._pending_error = None
 
     def _known_output(self, output: object) -> bool:
-        """An output of this station that ptzview has (others are ignored)."""
+        """An output of this station that the player has (others are ignored)."""
         if not isinstance(output, int):
             return False
-        count = ptzview_conf.output_count(self.config) if self.config else MAX_OUTPUTS
+        count = player_conf.output_count(self.config) if self.config else MAX_OUTPUTS
         return 1 <= output <= count
 
     # --- events from the Core ---------------------------------------------------
@@ -313,7 +312,7 @@ class Agent:
     async def on_event(self, event: CoreEvent) -> None:
         current = self.config.version if self.config else None
         if event.name == "state":
-            # Taken before the refresh: a new ptzview.conf then has them already.
+            # Taken before the refresh: a new osmiracam-player.conf then has them already.
             changed = self._take_states(event.data.get("sources"))
             if event.data.get("config_version") != current:
                 await self.refresh()
@@ -380,15 +379,15 @@ class Agent:
         return changed
 
     async def _show_states(self, source_ids: set[str]) -> None:
-        """Write ptzview.conf, then push tally and UMD of these sources to
-        ptzview. If ptzview does not answer (restarting), the conf file or the
+        """Write osmiracam-player.conf, then push tally and UMD of these sources to
+        the player. If the player does not answer (restarting), the conf file or the
         next check (status report) puts it right."""
         if not source_ids or self.config is None:
             return
         if self._pilot is not None:
             self._pilot.refresh_feedback()  # light bar at once
-        ptz = self._settings.ptzview
-        text = ptzview_conf.render(
+        ptz = self._settings.player
+        text = player_conf.render(
             self.config,
             ptz,
             self.selected,
@@ -402,9 +401,9 @@ class Agent:
             if source is None or source.id not in source_ids:
                 continue
             try:
-                await self._ptzview.set_tally(slot, tally_of(source.id, self.tally))
-                await self._ptzview.set_label(slot, umd_text(source, self.umd))
-            except PtzviewUnavailable as exc:
+                await self._player.set_tally(slot, tally_of(source.id, self.tally))
+                await self._player.set_label(slot, umd_text(source, self.umd))
+            except PlayerUnavailable as exc:
                 log.debug("tally/UMD of %s not pushed yet: %s", source.id, exc)
                 return
             log.info(
@@ -415,7 +414,7 @@ class Agent:
             )
 
     async def _check_states(self, ptz_status: dict[str, Any]) -> None:
-        """Put right what ptzview shows when it differs (it restarted, or a
+        """Put right what the player shows when it differs (it restarted, or a
         push was lost)."""
         sources = self._slot_sources()
         for entry in ptz_status.get("cameras", []):
@@ -427,16 +426,16 @@ class Agent:
             wanted_label = umd_text(source, self.umd)
             try:
                 if entry.get("tally") != wanted_tally:
-                    await self._ptzview.set_tally(index + 1, wanted_tally)
+                    await self._player.set_tally(index + 1, wanted_tally)
                 if not _label_matches(str(entry.get("label", "")), wanted_label):
-                    await self._ptzview.set_label(index + 1, wanted_label)
-            except PtzviewUnavailable:
+                    await self._player.set_label(index + 1, wanted_label)
+            except PlayerUnavailable:
                 return
 
     def _slot_sources(self) -> list[Source | None]:
         if self.config is None:
             return []
-        return ptzview_conf.slot_sources(self.config, self._settings.ptzview.slots, self.assignment)
+        return player_conf.slot_sources(self.config, self._settings.player.slots, self.assignment)
 
     async def listen(self, stop: asyncio.Event) -> None:
         """Follow the event stream, reopening it after any break."""
@@ -466,12 +465,12 @@ class Agent:
         }
         ptz_status = None
         if self._supervisor.running:
-            with contextlib.suppress(PtzviewUnavailable):
-                ptz_status = await self._ptzview.status()
+            with contextlib.suppress(PlayerUnavailable):
+                ptz_status = await self._player.status()
         if ptz_status is not None and self.config is not None:
             await self._check_states(ptz_status)
-            slots = ptzview_conf.slot_sources(
-                self.config, self._settings.ptzview.slots, self.assignment
+            slots = player_conf.slot_sources(
+                self.config, self._settings.player.slots, self.assignment
             )
             for entry in ptz_status.get("cameras", []):
                 index = int(entry.get("cam", 0)) - 1
@@ -508,7 +507,7 @@ class Agent:
                     "cma_total_mb": ptz_system.get("cma_total_kb", 0) // 1024,
                 }
             )
-            # Each output: screen found or not, source shown (older ptzview: no list).
+            # Each output: screen found or not, source shown (older player: no list).
             player["outputs"] = [
                 {
                     "output": item.get("output"),
@@ -599,7 +598,7 @@ async def _wait_either(stop: asyncio.Event, wake: asyncio.Event, seconds: float)
 
 
 def _write_atomic(path: Path, text: str) -> None:
-    """Write then rename: ptzview never reads a half-written file."""
+    """Write then rename: the player never reads a half-written file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(text)
@@ -607,7 +606,7 @@ def _write_atomic(path: Path, text: str) -> None:
 
 
 def _slot_source(slots: list[Source | None], cam: object) -> str | None:
-    """Source id in ptzview input `cam` (1 = cam1), None for a free input."""
+    """Source id in the player input `cam` (1 = cam1), None for a free input."""
     if not isinstance(cam, int) or not 1 <= cam <= len(slots):
         return None
     source = slots[cam - 1]
@@ -615,7 +614,7 @@ def _slot_source(slots: list[Source | None], cam: object) -> str | None:
 
 
 def _label_matches(shown: str, wanted: str) -> bool:
-    """ptzview cuts texts longer than LABEL_MAX_BYTES (on a UTF-8 boundary)."""
+    """The player cuts texts longer than LABEL_MAX_BYTES (on a UTF-8 boundary)."""
     if shown == wanted:
         return True
     return len(wanted.encode()) > LABEL_MAX_BYTES and wanted.startswith(shown)

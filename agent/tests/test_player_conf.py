@@ -3,7 +3,7 @@ import dataclasses
 import pytest
 from conftest import core_config
 
-from osmiracam_agent.ptzview_conf import (
+from osmiracam_agent.player_conf import (
     UNUSED_SLOT_URL,
     display_slot,
     render,
@@ -14,7 +14,7 @@ from osmiracam_agent.station_config import StationConfig
 
 
 def parse(text: str) -> dict[str, dict[str, str]]:
-    """Read a ptzview.conf back the way ptzview does (section -> key -> value)."""
+    """Read a osmiracam-player.conf back the way player does (section -> key -> value)."""
     sections: dict[str, dict[str, str]] = {}
     current = ""
     for line in text.splitlines():
@@ -33,7 +33,7 @@ def parse(text: str) -> dict[str, dict[str, str]]:
 def test_sources_fill_slots_in_position_order(settings):
     config = StationConfig.from_json(core_config([("cam3", 5, True), ("cam1", 2, True)]))
 
-    conf = parse(render(config, settings.ptzview))
+    conf = parse(render(config, settings.player))
 
     assert conf["cam1"]["url"].endswith("read:cam1:::station=panelTest")
     assert conf["cam1"]["label"] == "CAM1"
@@ -48,18 +48,18 @@ def test_general_section(settings):
     data["sources"][1]["media"]["latency_ms"] = 40
     config = StationConfig.from_json(data)
 
-    general = parse(render(config, settings.ptzview))["general"]
+    general = parse(render(config, settings.player))["general"]
 
     assert general["cameras"] == "4"
     assert general["srt_latency_ms"] == "20"  # fixed default: latency is per input
-    conf = parse(render(config, settings.ptzview))
+    conf = parse(render(config, settings.player))
     assert (conf["cam1"]["latency_ms"], conf["cam2"]["latency_ms"]) == ("20", "40")
     assert general["http_port"] == "8081"
     assert general["hdmi_mode"] == "1920x1080@50"
 
 
 def test_number_of_inputs_follows_slots(settings):
-    ptz = dataclasses.replace(settings.ptzview, slots=6)
+    ptz = dataclasses.replace(settings.player, slots=6)
     names = [f"cam{n}" for n in range(1, 6)]
     config = StationConfig.from_json(core_config([(c, i, True) for i, c in enumerate(names, 1)]))
 
@@ -74,7 +74,7 @@ def test_number_of_inputs_follows_slots(settings):
 def test_start_on_first_viewable_source(settings):
     config = StationConfig.from_json(core_config([("cam1", 1, False), ("cam2", 2, True)]))
 
-    general = parse(render(config, settings.ptzview))["general"]
+    general = parse(render(config, settings.player))["general"]
 
     assert general["start_camera"] == "2"
 
@@ -82,7 +82,7 @@ def test_start_on_first_viewable_source(settings):
 def test_empty_config_gives_four_free_slots(settings):
     config = StationConfig.from_json(core_config([]))
 
-    conf = parse(render(config, settings.ptzview))
+    conf = parse(render(config, settings.player))
 
     assert [conf[f"cam{n}"]["url"] for n in range(1, 5)] == [UNUSED_SLOT_URL] * 4
     assert conf["general"]["start_camera"] == "1"
@@ -96,7 +96,7 @@ def test_extra_sources_are_left_out(settings):
     slots = slot_sources(config, 4)
 
     assert [c.id for c in slots if c] == ["cam1", "cam2", "cam3", "cam4"]
-    assert "cam5" not in render(config, settings.ptzview)
+    assert "cam5" not in render(config, settings.player)
 
 
 def test_newline_in_label_cannot_break_the_file(settings):
@@ -104,7 +104,7 @@ def test_newline_in_label_cannot_break_the_file(settings):
     data["sources"][0]["label"] = "PLATEAU\n[general]\nhttp_port = 1"
     config = StationConfig.from_json(data)
 
-    conf = parse(render(config, settings.ptzview))
+    conf = parse(render(config, settings.player))
 
     assert conf["general"]["http_port"] == "8081"
     assert conf["cam1"]["label"].startswith("PLATEAU")
@@ -125,7 +125,7 @@ def test_display_slot(settings):
 def test_start_on_the_selected_source(settings):
     config = StationConfig.from_json(core_config([("cam1", 1, True), ("cam2", 2, True)]))
 
-    general = parse(render(config, settings.ptzview, {1: "cam2"}))["general"]
+    general = parse(render(config, settings.player, {1: "cam2"}))["general"]
 
     assert general["start_camera"] == "2"
 
@@ -160,7 +160,7 @@ def test_tag_streamid(url, expected):
 def test_tagging_can_be_disabled(settings):
     config = StationConfig.from_json(core_config([("cam1", 1, True)]))
 
-    conf = parse(render(config, settings.ptzview, tag_station=False))
+    conf = parse(render(config, settings.player, tag_station=False))
 
     assert conf["cam1"]["url"].endswith("streamid=read:cam1")
 
@@ -169,7 +169,7 @@ def test_outputs_from_the_core(settings):
     data = core_config([("cam1", 1, True), ("cam2", 2, True)])
     data["station"]["outputs"] = 2
     config = StationConfig.from_json(data)
-    ptz = dataclasses.replace(settings.ptzview, outputs={2: {"connector": "HDMI-A-2"}})
+    ptz = dataclasses.replace(settings.player, outputs={2: {"connector": "HDMI-A-2"}})
 
     conf = parse(render(config, ptz, {1: "cam2", 2: "cam1"}))
 
@@ -178,12 +178,12 @@ def test_outputs_from_the_core(settings):
     assert conf["output2"] == {"connector": "HDMI-A-2", "start_camera": "1"}
 
 
-def test_outputs_are_capped_to_what_ptzview_has(settings):
+def test_outputs_are_capped_to_what_player_has(settings):
     data = core_config([("cam1", 1, True)])
     data["station"]["outputs"] = 9
     config = StationConfig.from_json(data)
 
-    conf = parse(render(config, settings.ptzview))
+    conf = parse(render(config, settings.player))
 
     assert conf["general"]["outputs"] == "4"
     assert [s for s in conf if s.startswith("output")] == ["output2", "output3", "output4"]

@@ -21,7 +21,7 @@ Glossaire (à respecter partout : code, docs, interface, commits) :
   « Poste cadreur » n'est qu'un libellé d'interface pour une instance OsmiraCam.
 - Le Core n'est pas un module.
 - Refonte en cours (ADR 0019, une PR par étape) : le code garde ses anciens
-  noms (`station`, `ptzview`, `osmiracam_agent`, `MediaServer`) jusqu'à
+  noms (`station`, `osmiracam_agent`, `MediaServer`) jusqu'à
   l'étape qui les change (tableau « Legacy names » du glossaire). Ne pas les
   renommer à la volée.
 
@@ -65,7 +65,7 @@ Glossaire (à respecter partout : code, docs, interface, commits) :
 - Les marques de caméras et les types de manettes sont des modules
   interchangeables (pilotes, profils) : ajouter une marque ne doit pas toucher
   au reste du code.
-- Le moteur vidéo (`ptzview`, en C) est une boîte noire pilotée en HTTP local.
+- Le moteur vidéo (`osmiracam-player`, ex-`ptzview`, en C) est une boîte noire pilotée en HTTP local.
   On le modifie rarement et seulement si nécessaire.
 - Avant de reproposer une piste, vérifier qu'elle n'a pas été écartée dans
   `docs/decisions/`.
@@ -76,8 +76,8 @@ Glossaire (à respecter partout : code, docs, interface, commits) :
 core/                      OsmiraCore : serveur central (Python, FastAPI) + interface web
 agent/                     agent du node (Python, paquet osmiracam_agent) : lien Core ;
                            contient encore le code OsmiraCam (manette, pilotes caméras,
-                           ptzview), extrait vers modules/osmiracam/ à l'étape 3 (ADR 0019)
-modules/osmiracam/player/  moteur vidéo ptzview (C : FFmpeg +rpt, DRM/KMS, cairo, libmicrohttpd)
+                           player), extrait vers modules/osmiracam/ à l'étape 3 (ADR 0019)
+modules/osmiracam/player/  osmiracam-player (C : FFmpeg +rpt, DRM/KMS, cairo, libmicrohttpd)
 modules/osmiracam/udev/    règle udev des LED de la manette
 docs/                      vision, architecture, decisions/ (ADR), mesures/, roadmap
 ```
@@ -89,7 +89,7 @@ docs/                      vision, architecture, decisions/ (ADR), mesures/, roa
 - Compilation stricte, identique à la CI :
   `cd modules/osmiracam/player && CFLAGS="-O2 -g -Wall -Wextra -Werror" make`
   (CFLAGS par l'environnement, pas en argument de `make`).
-- CI GitHub (`.github/workflows/build-player.yml`) : compile `ptzview` sur
+- CI GitHub (`.github/workflows/build-player.yml`) : compile `osmiracam-player` sur
   ubuntu-latest à chaque PR et sur `main`. FFmpeg y est standard (sans `+rpt`) :
   la CI vérifie la compilation, pas le fonctionnement sur le Pi.
 - OsmiraCore (`cd core`, outil `uv`) :

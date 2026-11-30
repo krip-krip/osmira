@@ -1,11 +1,11 @@
 /*
- * ptzview — shared types, global state and functions of the modules.
+ * osmiracam-player — shared types, global state and functions of the modules.
  *
  * Modules (see README, "Organisation du code"):
  *   main.c       start-up, periodic stats line, shutdown
  *   util.c       time, log, threads, text buffer, JSON strings
  *   sysinfo.c    hardware figures (memory, CMA, temperature)
- *   config.c     defaults and ptzview.conf parsing
+ *   config.c     defaults and osmiracam-player.conf parsing
  *   srt_hooks.c  libsrt workarounds and receiver SRT stats (ADR 0012, 0013)
  *   input.c      one thread per input: SRT reception + hardware decoding
  *   kms.c        DRM/KMS output: planes, framebuffers, atomic commits
@@ -13,8 +13,8 @@
  *   display.c    display thread: shows the selected camera
  *   http.c       local HTTP API
  */
-#ifndef PTZVIEW_H
-#define PTZVIEW_H
+#ifndef PLAYER_H
+#define PLAYER_H
 
 #include <pthread.h>
 #include <signal.h>
