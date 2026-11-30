@@ -1,4 +1,4 @@
-"""Tally and UMD of the sources (docs/modele-donnees.md, SourceState).
+"""Tally and UMD of the sources (docs/data-model.md, SourceState).
 
 Set from the web page or by a module (mixer) through POST /api/tally and
 POST /api/umd, pushed to the instances over SSE (services.events). Several

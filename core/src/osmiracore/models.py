@@ -1,4 +1,4 @@
-"""Database tables. See docs/modele-donnees.md."""
+"""Database tables. See docs/data-model.md."""
 
 from typing import Any
 

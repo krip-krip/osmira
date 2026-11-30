@@ -12,7 +12,7 @@
 - [x] CI minimale (compilation de `ptzview`).
 
 ## Étape 2 — Conception d'OsmiraCore (sans code)
-- [x] Modèle de données détaillé (`docs/modele-donnees.md`) : site, caméra
+- [x] Modèle de données détaillé (`docs/data-model.md`) : site, caméra
   (média + contrôle), poste, profil de manette, droits, tally/UMD.
 - [x] Spécification de l'API REST + SSE (`docs/api.md`) : incrément 1
   détaillé, SSE et signal de vie esquissés.

@@ -19,6 +19,8 @@ Documentation : [`docs/`](docs/)
 
 - [Vision et contraintes](docs/vision.md)
 - [Architecture](docs/architecture.md)
+- [Data model](docs/data-model.md)
+- [API](docs/api.md)
 - [Glossary](docs/glossary.md)
 - [Décisions (ADR)](docs/decisions/README.md)
 - [Environnement de test](docs/environnement-de-test.md)
