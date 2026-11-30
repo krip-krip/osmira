@@ -1,0 +1,336 @@
+"""Main loop of the agent (ADR 0019): keeps each instance of this node running
+with its latest configuration, routes the Core's events, reports the status.
+
+- At start, use the local copy of the last configuration, so that the
+  instances run even when the Core is unreachable.
+- Listen to the Core's event stream (SSE): "config_changed" (and a "state"
+  with another version) fetches the new configuration; "select" goes to the
+  instance it names (all of them while the Core speaks of stations); "tally",
+  "umd" and "state" concern sources, so every instance gets them. The stream
+  is reopened after any break.
+- Also ask the Core for a newer configuration every poll_interval_s, as a
+  fallback (If-None-Match: a 304 costs almost nothing).
+- Send the status every status_interval_s (the Core's heartbeat): node
+  figures plus what each instance reports.
+- Switches made locally (the gamepad) are sent to the Core; while it is
+  unreachable they wait and are sent when it is back (the last command
+  wins, ADR 0016). Meanwhile the Core's choice for that output is ignored.
+
+The agent knows no module: instances are run through their adapter
+(adapter.py, discovery.py) and supervised one by one (instances.py).
+"""
+
+import asyncio
+import contextlib
+import logging
+from collections.abc import Mapping
+from typing import Any
+
+from osmira_agent import __version__, node_info
+from osmira_agent.adapter import AdapterClass, Event, InstanceContext
+from osmira_agent.core_client import CoreClient, CoreRefused, CoreUnavailable
+from osmira_agent.instances import Instance
+from osmira_agent.metrics import SystemMetrics, throttled_flags
+from osmira_agent.settings import Settings
+from osmira_agent.store import NodeConfigStore, check_node_config
+
+log = logging.getLogger(__name__)
+
+
+class Agent:
+    def __init__(
+        self,
+        settings: Settings,
+        core: CoreClient,
+        store: NodeConfigStore,
+        adapters: Mapping[str, AdapterClass],
+        hardware: dict[str, object] | None = None,
+    ) -> None:
+        self._settings = settings
+        self._core = core
+        self._store = store
+        self._adapters = dict(adapters)
+        self._hardware = hardware if hardware is not None else node_info.hardware()
+        self._catalog = self._build_catalog()  # fixed for the life of the process
+        self._metrics = SystemMetrics()
+        self._refresh_lock = asyncio.Lock()
+        self._report_now = asyncio.Event()
+        self._status_error: str | None = None
+        self._core_reachable: bool | None = None
+        self._events_connected: bool | None = None
+        self.config: dict[str, Any] | None = None  # node configuration
+        self.instances: dict[str, Instance] = {}
+        # Local switches not yet accepted by the Core: {(instance, output): source}.
+        self._pending: dict[tuple[str, int], str] = {}
+        self._pending_error: str | None = None
+
+    @property
+    def version(self) -> str | None:
+        return self.config["version"] if self.config else None
+
+    # --- start and configuration ----------------------------------------------
+
+    async def start(self) -> None:
+        stored = self._store.load()
+        if stored is None:
+            log.info("no local configuration yet: waiting for the Core")
+        elif stored.get("node", {}).get("id") != self._settings.node_id:
+            log.warning("local configuration belongs to another node: ignored")
+        else:
+            log.info("starting from the local configuration %s", stored["version"])
+            await self._apply(stored)
+
+    async def refresh(self) -> bool:
+        """Ask the Core for a newer configuration. True if one was applied."""
+        async with self._refresh_lock:  # polling and SSE may ask at the same time
+            known = self.version
+            try:
+                data = await self._core.fetch_config(known)
+            except CoreUnavailable as exc:
+                if self._core_reachable is not False:  # log once per outage
+                    log.warning("%s; keeping the current configuration", exc)
+                self._core_reachable = False
+                return False
+            if self._core_reachable is False:
+                log.info("Core reachable again")
+            self._core_reachable = True
+            if data is None or data["version"] == known:
+                return False
+            try:
+                check_node_config(data)
+            except ValueError as exc:
+                log.error("configuration from the Core refused: %s", exc)
+                return False
+            log.info("new configuration %s from the Core", data["version"])
+            self._store.save(data)
+            await self._apply(data)
+            return True
+
+    async def _apply(self, data: dict[str, Any]) -> None:
+        self.config = data
+        wanted = {item["id"]: item for item in data["instances"]}
+        for instance_id in list(self.instances):
+            instance = self.instances[instance_id]
+            item = wanted.get(instance_id)
+            if item is None or item["module"] != instance.module:
+                log.info("instance %s removed from this node", instance_id)
+                await instance.stop()
+                del self.instances[instance_id]
+        for instance_id, item in wanted.items():
+            instance = self.instances.get(instance_id)
+            if instance is None:
+                instance = self._new_instance(instance_id, item["module"])
+                self.instances[instance_id] = instance
+            if item["version"] != instance.version:
+                await instance.apply(item["config"], item["version"])
+
+    def _new_instance(self, instance_id: str, module: str) -> Instance:
+        adapter_class = self._adapters.get(module)
+        if adapter_class is None:
+            log.warning(
+                "instance %s: module %s has no adapter on this node, not started",
+                instance_id,
+                module,
+            )
+        context = InstanceContext(
+            instance_id=instance_id,
+            state_dir=self._settings.state_dir / instance_id,
+            settings_dir=self._settings.settings_dir,
+            report_now=self._report_now.set,
+            send_selection=lambda output, source_id: self._send_selection(
+                instance_id, output, source_id
+            ),
+        )
+        return Instance(
+            instance_id,
+            module,
+            adapter_class,
+            context,
+            self._settings.modules.get(module, {}),
+            self._settings.restart_delay_s,
+        )
+
+    # --- events from the Core ---------------------------------------------------
+
+    async def on_event(self, event: Event) -> None:
+        if event.name == "config_changed":
+            if event.data.get("version") != self.version:
+                await self.refresh()
+            return
+        if event.name == "state" and event.data.get("config_version") != self.version:
+            await self.refresh()
+        for instance in self._targets(event):
+            forwarded = self._without_pending(instance.id, event)
+            if forwarded is not None:
+                await instance.handle_event(forwarded)
+        if event.name == "state":
+            await self.send_pending()
+
+    def _targets(self, event: Event) -> list[Instance]:
+        named = event.data.get("instance")
+        if isinstance(named, str):
+            return [self.instances[named]] if named in self.instances else []
+        return list(self.instances.values())
+
+    def _without_pending(self, instance_id: str, event: Event) -> Event | None:
+        """Hide the Core's choice for outputs switched locally and not yet
+        sent: the local switch is on its way to the Core."""
+        pending = {output for (iid, output) in self._pending if iid == instance_id}
+        if not pending:
+            return event
+        if event.name == "select" and event.data.get("output") in pending:
+            return None
+        if event.name == "state" and isinstance(event.data.get("selections"), list):
+            selections = [
+                item
+                for item in event.data["selections"]
+                if not (isinstance(item, dict) and item.get("output") in pending)
+            ]
+            return Event("state", {**event.data, "selections": selections})
+        return event
+
+    async def listen(self, stop: asyncio.Event) -> None:
+        """Follow the event stream, reopening it after any break."""
+        while not stop.is_set():
+            try:
+                async for event in self._core.events():
+                    if not self._events_connected:
+                        log.info("event stream connected")
+                        self._events_connected = True
+                    await self.on_event(event)
+                raise CoreUnavailable("event stream closed by the Core")
+            except CoreUnavailable as exc:
+                if self._events_connected is not False:  # log once per outage
+                    log.warning("%s; retrying every %.0f s", exc, self._settings.events_retry_s)
+                self._events_connected = False
+            await _wait(stop, self._settings.events_retry_s)
+
+    # --- switches made locally ----------------------------------------------------
+
+    async def _send_selection(self, instance_id: str, output: int, source_id: str) -> None:
+        self._pending[(instance_id, output)] = source_id
+        await self.send_pending()
+
+    async def send_pending(self) -> None:
+        """Tell the Core the switches made locally (kept while unreachable)."""
+        for key, source_id in list(self._pending.items()):
+            instance_id, output = key
+            try:
+                await self._core.put_selection(instance_id, output, source_id)
+            except CoreUnavailable as exc:
+                if str(exc) != self._pending_error:  # log each new problem once
+                    log.warning("switch to %s not sent to the Core yet: %s", source_id, exc)
+                self._pending_error = str(exc)
+                return
+            except CoreRefused as exc:
+                log.warning("%s", exc)  # the Core will send its own choice
+            if self._pending.get(key) == source_id:  # no newer switch meanwhile
+                del self._pending[key]
+            self._pending_error = None
+
+    # --- status report (heartbeat) ----------------------------------------------
+
+    def _build_catalog(self) -> dict[str, Any]:
+        """What this node can run: its adapters and what each one offers."""
+        catalog: dict[str, Any] = {}
+        for module, adapter_class in sorted(self._adapters.items()):
+            try:
+                catalog.update(adapter_class.catalog())
+            except Exception:
+                log.exception("catalog of module %s unavailable", module)
+        catalog["adapters"] = {
+            module: getattr(adapter_class, "version", "")
+            for module, adapter_class in sorted(self._adapters.items())
+        }
+        return catalog
+
+    def _watched_processes(self) -> dict[str, str]:
+        watched: dict[str, str] = {}
+        for instance in self.instances.values():
+            adapter_class = self._adapters.get(instance.module)
+            if adapter_class is not None:
+                watched.update(getattr(adapter_class, "processes", {}))
+        return watched
+
+    async def status(self) -> dict[str, Any]:
+        """What the Core shows about this node and its instances (docs/api.md)."""
+        watched = self._watched_processes()
+        metrics = await asyncio.to_thread(lambda: self._metrics.sample(throttled_flags(), watched))
+        result: dict[str, Any] = {
+            "metrics": metrics,
+            "agent_version": __version__,
+            "hostname": node_info.hostname(),
+            "addresses": node_info.addresses(),
+            "config_version": self.version,
+            "hardware": self._hardware,
+            "system": {"uptime_s": node_info.uptime_s(), "temp_c": node_info.temperature_c()},
+            # Drivers, input types, gamepad models...: the Core keeps the last one.
+            "catalog": self._catalog,
+            "instances": [instance.summary() for instance in self.instances.values()],
+        }
+        for instance in self.instances.values():
+            part = await instance.status()
+            if not part:
+                continue
+            # The Core still knows stations: the instance's figures go at the top.
+            system = part.pop("system", None)
+            if isinstance(system, dict):
+                result["system"].update(system)
+            result.update(part)
+        return result
+
+    async def report(self, stop: asyncio.Event) -> None:
+        """Send the status every status_interval_s (the Core's heartbeat), and
+        right after an instance asks for it (a switch)."""
+        while not stop.is_set():
+            self._report_now.clear()
+            try:
+                await self._core.post_status(await self.status())
+            except CoreUnavailable as exc:
+                if str(exc) != self._status_error:  # log each new problem once
+                    log.warning("status not delivered: %s", exc)
+                self._status_error = str(exc)
+            else:
+                self._status_error = None
+            await self.send_pending()  # local switches made while the Core was away
+            await _wait_either(stop, self._report_now, self._settings.status_interval_s)
+
+    # --- main loop ----------------------------------------------------------------
+
+    async def poll(self, stop: asyncio.Event) -> None:
+        while not stop.is_set():
+            await self.refresh()
+            await _wait(stop, self._settings.poll_interval_s)
+
+    async def run(self, stop: asyncio.Event) -> None:
+        await self.start()
+        tasks = [
+            asyncio.create_task(self.poll(stop), name="poll"),
+            asyncio.create_task(self.listen(stop), name="events"),
+            asyncio.create_task(self.report(stop), name="status"),
+        ]
+        await stop.wait()
+        log.info("stopping")
+        for task in tasks:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        # Each instance leaves a safe state (OsmiraCam stops its cameras first).
+        for instance in self.instances.values():
+            await instance.stop()
+
+
+async def _wait(stop: asyncio.Event, seconds: float) -> None:
+    """Sleep, but wake up at once when the agent stops."""
+    with contextlib.suppress(TimeoutError):
+        await asyncio.wait_for(stop.wait(), seconds)
+
+
+async def _wait_either(stop: asyncio.Event, wake: asyncio.Event, seconds: float) -> None:
+    """Sleep `seconds`, but wake up at once when the agent stops or `wake` is set."""
+    waiters = [asyncio.ensure_future(stop.wait()), asyncio.ensure_future(wake.wait())]
+    try:
+        await asyncio.wait(waiters, timeout=seconds, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for waiter in waiters:
+            waiter.cancel()

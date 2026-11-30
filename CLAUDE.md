@@ -21,7 +21,7 @@ Glossaire (à respecter partout : code, docs, interface, commits) :
   « Poste cadreur » n'est qu'un libellé d'interface pour une instance OsmiraCam.
 - Le Core n'est pas un module.
 - Refonte en cours (ADR 0019, une PR par étape) : le code garde ses anciens
-  noms (`station`, `osmiracam_agent`, `MediaServer`) jusqu'à
+  noms (`station`, `MediaServer`) jusqu'à
   l'étape qui les change (tableau « Legacy names » du glossaire). Ne pas les
   renommer à la volée.
 
@@ -74,9 +74,10 @@ Glossaire (à respecter partout : code, docs, interface, commits) :
 
 ```
 core/                      OsmiraCore : serveur central (Python, FastAPI) + interface web
-agent/                     agent du node (Python, paquet osmiracam_agent) : lien Core ;
-                           contient encore le code OsmiraCam (manette, pilotes caméras,
-                           player), extrait vers modules/osmiracam/ à l'étape 3 (ADR 0019)
+agent/                     agent générique du node (Python, osmira_agent) : lien Core,
+                           config locale, supervision des instances, ModuleAdapter
+modules/osmiracam/         module OsmiraCam (Python, osmiracam) : adapter, instance,
+                           pilotage (manette, pilotes caméras), outil osmiracam-ptz
 modules/osmiracam/player/  osmiracam-player (C : FFmpeg +rpt, DRM/KMS, cairo, libmicrohttpd)
 modules/osmiracam/udev/    règle udev des LED de la manette
 docs/                      vision, architecture, decisions/ (ADR), mesures/, roadmap
@@ -101,10 +102,14 @@ docs/                      vision, architecture, decisions/ (ADR), mesures/, roa
     http://localhost:8000 (interface web sur `/`, doc interactive de l'API sur
     `/docs`). Ajouter `--host 0.0.0.0` pour qu'un Pi puisse le joindre.
   - CI : `.github/workflows/core.yml` (job `test`), à chaque PR et sur `main`.
-- Agent (`cd agent`, outil `uv`) : mêmes commandes que le
-  Core (`uv sync`, `uv run pytest`, `uv run ruff check`, `uv run ruff format`) ;
-  lancement : `uv run osmiracam-agent -c agent.toml` (voir son README).
-  CI : `.github/workflows/agent.yml` (job `agent`).
+- Agent et modules : un **workspace uv** (`pyproject.toml` et `uv.lock` à la
+  racine), un seul environnement. Mêmes commandes que le Core
+  (`uv sync`, `uv run pytest`, `uv run ruff check`, `uv run ruff format`),
+  dans `agent/` (agent seul, faux adapters) ou `modules/osmiracam/` (module
+  avec l'agent). Lancement depuis `modules/osmiracam` :
+  `uv run osmira-agent -c ../../agent/agent.toml` (voir les READMEs).
+  CI : `.github/workflows/agent.yml` (jobs `agent` et `agent-windows`),
+  `.github/workflows/osmiracam.yml` (job `osmiracam`).
 
 ## Conventions
 

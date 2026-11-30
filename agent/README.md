@@ -1,219 +1,73 @@
-# osmiracam-agent — agent du poste OsmiraCam
+# osmira-agent — the agent of a node
 
-Programme Python qui tourne sur le Raspberry Pi à côté de `osmiracam-player` :
+The only program of a node (a machine of the system) that talks to
+OsmiraCore. One per node, generic: it knows no module. Vocabulary:
+[glossary](../docs/glossary.md); decision: [ADR 0019](../docs/decisions/0019-nodes-agents-modules-instances.md).
 
-1. récupère la configuration du poste auprès d'OsmiraCore
-   (`GET /api/stations/<id>/config`) et en garde une copie locale
-   (`state/config.json`) ;
-2. écrit `osmiracam-player.conf` à partir de cette configuration ;
-3. lance `osmiracam-player`, le relance s'il s'arrête, et le relance quand la
-   configuration change ;
-4. suit le flux d'événements du Core (`GET /api/stations/<id>/events`, SSE) :
-   - `select` : bascule la sortie concernée sur la caméra choisie dans la
-     matrice (`/select/N` pour la sortie 1, `/output/M/select/N` pour les
-     autres, sans relance) ; le nombre de sorties vient du Core (`outputs` de
-     la station, 4 au plus) ;
-   - `config_changed` : récupère tout de suite la nouvelle configuration ;
-   - `state` (à chaque connexion) : se remet à jour ;
-   - coupure : reconnexion toutes les `events_retry_s` secondes ;
-5. garde aussi une copie de la dernière caméra choisie pour chaque sortie
-   (`state/selection.json`) : après un redémarrage, chaque sortie repart sur
-   elle, même sans Core ;
-6. vérifie aussi la configuration toutes les `poll_interval_s` secondes, en
-   secours du flux d'événements ;
-7. si le Core est injoignable, continue avec la dernière configuration et la
-   dernière caméra choisie ;
-8. **pilote la caméra affichée** sur la sortie suivie par la manette
-   (`pilot.py`) : profil et sortie suivie viennent du Core (page Stations ;
-   sinon profil intégré, sortie 1), seulement pour les caméras où le poste a
-   le droit `control`. La croix (ou L1/R1) change de caméra : l'image bascule
-   tout de suite, puis le choix part au Core (`PUT
-   /api/stations/<id>/outputs/<n>/selection`) ; Core injoignable : le choix
-   attend et part à son retour, sans être écrasé par l'ancien choix du Core.
-   Un stop part au démarrage, à chaque changement de caméra pilotée, quand
-   une caméra devient pilotable, quand la manette est débranchée et à
-   l'arrêt de l'agent.
+What it does:
 
-Réglages `[control]` de `agent.toml` : `enabled` (vrai) et
-`allow_preset_store` (vrai : l'appui long **écrase** le preset de la
-caméra ; `false` pendant les essais sur des caméras dont les presets doivent
-rester). La manette demande le groupe `input` et, pour sa barre lumineuse,
-la règle udev (plus bas).
+1. fetches the configuration of its node from the Core and keeps a local
+   copy (`state/node-config.json`): with the Core unreachable, the node
+   starts again on it;
+2. runs each **instance** listed in that configuration through the
+   **adapter** of its module, each one with its own folder
+   (`state/<instance>/`) and supervised on its own: an instance that fails
+   is stopped (left safe) and started again after `restart_delay_s`,
+   without touching the others;
+3. follows the Core's event stream (SSE) and routes the events: a new
+   configuration is fetched by the agent; `select` goes to the instance it
+   names; `tally`, `umd`, `state` concern sources and go to every instance;
+4. sends the node status every `status_interval_s` (heartbeat): node figures
+   (CPU, memory, temperature, disk, network...), the state of each instance
+   and what each one reports, and the **catalog** of the node (its adapters
+   and what they offer);
+5. sends the Core the switches made locally (the gamepad), keeping them
+   while the Core is unreachable.
 
-Si le Core n'a choisi aucune caméra (ou une caméra que le poste ne peut pas
-voir), le poste affiche sa première caméra visible (ADR 0009).
+The Core always receives the connection from the agent (ADR 0005). Until the
+Core has nodes (ADR 0019 step 4), the agent uses the station routes and sees
+a station as a node running one OsmiraCam instance (`legacy.py`).
 
-Il envoie aussi son **état** au Core toutes les 5 s (`POST /api/stations/<id>/status`,
-c'est son signal de vie) : versions de l'agent et de la config, caméra
-affichée, flux reçus par `osmiracam-player` (i/s, débit, résolution, erreurs),
-matériel (modèle du Pi, RAM, OS), température, CMA libre. La page Stations du
-Core l'affiche (en ligne / hors ligne).
+## Modules and adapters
 
-Identifiant du poste : `station_id` dans `agent.toml`, ou à défaut le
-**hostname** du Pi.
+A module plugs in with an adapter class implementing `ModuleAdapter`
+(`src/osmira_agent/adapter.py`), declared in the module's `pyproject.toml`:
 
-Chaque connexion SRT est signée avec l'identifiant du poste
-(`streamid=read:cam1:::station=panelTest`) : le Core attribue ainsi les
-statistiques SRT lues dans MediaMTX au bon poste, même derrière un relais
-(ADR 0010). Désactivable avec `tag_srt_streamid = false`.
-
-Sorties 2 et suivantes : réglages dans `[player.output2]`… de `agent.toml`
-(mêmes clés que la sortie 1 : `connector`, `hdmi_mode`, `video_plane`) ; par
-défaut `connector = "auto"` (le prochain écran branché).
-
-Pas encore : tally/UMD, manette, pilotage PTZ.
-
-Le socle du pilotage existe déjà dans `src/osmiracam_agent/control/`, mais il
-n'est pas encore branché : actions génériques, pilotes de caméras (registre,
-base commune à débit limité, fausse caméra `fake`), contrôleur avec la sécurité
-« homme mort ». Conception : `docs/pilotage.md`. Pilotes : `fake`,
-`panasonic_aw` (AW-UE150, AW-HE145…). Entrée : manette DualShock 4 en USB
-(module `evdev`).
-
-### Installation : manette
-
-- La bibliothèque `evdev` se compile à l'installation (`uv sync`). Il faut
-  `gcc` (déjà là pour `osmiracam-player`) et les en-têtes Python. Si `uv sync` échoue
-  sur `evdev` : `sudo apt install python3-dev`.
-- Lire les manettes demande d'être dans le groupe `input` :
-  `sudo usermod -aG input $USER`, puis se reconnecter. Sinon `osmiracam-ptz
-  inputs` le signale.
-- Changer la couleur de la barre lumineuse demande une règle udev (les LED
-  appartiennent à root sinon), à installer une fois :
-  ```
-  sudo cp ../modules/osmiracam/udev/70-osmiracam-gamepad-leds.rules /etc/udev/rules.d/
-  sudo udevadm control --reload
-  ```
-  puis rebrancher la manette. Sans elle, le pilotage marche ; le journal dit
-  « light bar not writable ». La vibration ne demande rien de plus.
-
-## Essayer une caméra : `osmiracam-ptz`
-
-Petit outil pour piloter une caméra avec un pilote, depuis n'importe quel
-ordinateur qui la joint (PC, Pi), sans Core :
-
-```
-uv run osmiracam-ptz --host 192.168.105.51 move 0.3 0 --duration 1   # pan à droite 1 s
-uv run osmiracam-ptz --host 192.168.105.51 move 0 -0.5               # tilt vers le bas 0,5 s
-uv run osmiracam-ptz --host 192.168.105.51 zoom 1 --duration 2       # zoom télé
-uv run osmiracam-ptz --host 192.168.105.51 preset recall 1
-uv run osmiracam-ptz --host 192.168.105.51 preset store 3   # ÉCRASE le preset 3 de la caméra
-uv run osmiracam-ptz --host 192.168.105.51 autofocus on
-uv run osmiracam-ptz --host 192.168.105.51 stop
-uv run osmiracam-ptz catalog         # pilotes, types d'entrée, modèles de manettes
-uv run osmiracam-ptz inputs          # manettes vues, périphériques ignorés et pourquoi
-uv run osmiracam-ptz monitor         # événements de la manette en direct (Ctrl+C)
+```toml
+[project.entry-points."osmira.adapters"]
+osmiracam = "osmiracam.adapter:OsmiraCamAdapter"
 ```
 
-- Vitesses de -1 à 1 : pan négatif = gauche, tilt négatif = bas, zoom négatif
-  = grand angle, focus négatif = près.
-- Un mouvement dure `--duration` secondes (0,5 par défaut), puis **un stop
-  part toujours**, même sur Ctrl+C ou en cas d'erreur.
-- `-v` affiche chaque commande avec sa durée (latence de commande).
-- `--driver` (par défaut `panasonic_aw`), `--port`, `--user`, `--password`,
-  `--option clé=valeur` (options du pilote, voir `catalog`).
-- `--driver fake` : démonstration sans caméra.
-- Code de sortie 1 si la caméra a refusé ou manqué une commande, ou si le stop
-  n'a pas été confirmé.
+Installing the module next to the agent is enough. The agent never imports a
+module (a test checks it). The table of `agent.toml` named after the module
+(`[osmiracam]`...) is handed to its adapter as is.
 
-### Piloter à la manette : `drive`
+Modules today: [OsmiraCam](../modules/osmiracam/README.md).
 
-```
-uv run osmiracam-ptz --host 192.168.105.51 drive                      # profil DS4 intégré
-uv run osmiracam-ptz profile > p.json                                 # profil intégré, à modifier
-uv run osmiracam-ptz --host 192.168.105.51 -v drive --profile p.json  # autre profil
-```
+## Install and run
 
-Manette (evdev) → profil → contrôleur → caméra, jusqu'à Ctrl+C. Un stop part
-au démarrage, quand la manette est débranchée et à la sortie. Chaque action
-est affichée (`pan +0.42`, `PresetRecall number=2`…).
-
-Profil DS4 intégré (`control/profiles.py`, format dans `docs/pilotage.md`) :
-
-| Contrôle | Fonction |
-|---|---|
-| Stick gauche | pan / tilt (zone morte 0,15, courbe 2) |
-| Stick droit ↑ ↓ | zoom (zone morte 0,15, linéaire) |
-| L2 / R2 | focus près / loin (vitesse max 0,4) |
-| ✕ ○ □ △ | presets 1 à 4 : appui court = rappel |
-| L1 / R1, croix ← → | caméra précédente / suivante (ignoré par l'outil : une seule caméra) |
-| R3 / L3 | autofocus on / off |
-
-**Retour sur la manette** (`--no-feedback` pour le couper) :
-
-| Barre lumineuse | Signification |
-|---|---|
-| bleue | prête : la caméra répond |
-| orange clignotant | caméra injoignable ou en erreur (ou aucune caméra à piloter) |
-| rouge / verte | caméra au PGM / au PVW (avec le tally, plus tard) |
-
-Vibration, **désactivée par défaut**, choisie évènement par évènement dans
-le profil (`"rumble": {"camera_error", "preset_store", "preset_recall"}`,
-réglé dans le Core) ; `drive --rumble` les active toutes. Une impulsion courte =
-preset rappelé, deux = preset mémorisé, une longue et forte = la caméra a
-refusé ou manqué une commande (une fois par problème). À la sortie, la barre
-revient au bleu.
-
-**Sensibilité** : dans le profil, par axe : `max_speed` (vitesse maximale,
-0 à 1) et `curve` (1 = linéaire ; 2 = plus fin près du centre). Par exemple
-`"max_speed": 0.5` sur `ABS_X` et `ABS_Y` pour un pan/tilt deux fois plus
-lent. Pas de bouton stop par défaut : l'action `stop` reste possible dans un
-profil.
-
-**Mémorisation des presets désactivée par défaut** : un appui long (1,5 s)
-ne fait rien. `--allow-store` l'active : l'appui long **écrase** alors le
-preset de la caméra.
-
-## Changements de configuration sans coupure
-
-Chaque caméra garde son entrée de `osmiracam-player` (`state/slots.json`) : une caméra
-retirée libère la sienne (désactivée, aucune tentative de connexion), une
-nouvelle prend une entrée libre. À un changement de configuration, l'agent
-ne met à jour que les entrées modifiées (`/input/N`, `/label/N`) : l'image à
-l'écran n'est pas coupée. `osmiracam-player` n'est relancé que si un réglage global
-change dans `agent.toml` (`[player.general]`). La latence SRT est propre à
-chaque entrée : la changer dans le Core ne reconnecte que l'entrée concernée.
-
-## Limite actuelle du player
-
-`osmiracam-player` a 4 entrées fixes. Les caméras de la configuration les remplissent
-dans l'ordre des `position` puis gardent leur entrée ; au-delà de 4, elles
-sont ignorées (message dans le journal) ; les entrées libres affichent NO SIGNAL.
-
-## Installation sur le Pi (une fois)
+The agent and the modules share one Python environment: a uv workspace
+(`pyproject.toml` and `uv.lock` at the root of the repository). Run the agent
+from the folder of a module installed on the node, so that the module is in
+the environment; on an OsmiraCam node (the Pi):
 
 ```
-curl -LsSf https://astral.sh/uv/install.sh | sh     # installe uv dans ~/.local/bin
-cd ~/osmira/modules/osmiracam/player && make         # compile le player (voir son README)
-cd ~/osmira/agent && uv sync                         # environnement Python de l'agent
-cp agent.toml.example agent.toml                     # puis régler core_url (station_id = hostname par défaut)
+cd ~/osmira/modules/osmiracam && uv sync
+cd ~/osmira/agent && cp agent.toml.example agent.toml   # then set core_url
+cd ~/osmira/modules/osmiracam && uv run osmira-agent -c ../../agent/agent.toml
 ```
 
-## Lancement (à la main, depuis SSH)
+Ctrl+C (or SIGTERM) stops the agent: every instance is stopped and left
+safe first. Also works on Windows (no module for it yet).
+
+## Development
 
 ```
-killall mpv ffmpeg osmiracam-player 2>/dev/null   # rien d'autre ne doit tenir l'écran
-cd ~/osmira/agent
-uv run osmiracam-agent -c agent.toml
-```
-
-Ctrl+C arrête l'agent, qui arrête `osmiracam-player` proprement. Le journal de
-`osmiracam-player` s'affiche dans le même terminal que celui de l'agent.
-
-Côté Core, le poste doit exister et avoir des droits `decode` sur des
-caméras. Changer ces droits (ajout, retrait, ordre) est appliqué aussitôt
-(relance de `osmiracam-player`, quelques secondes de coupure). Choisir une caméra dans
-la matrice bascule sans relance :
-
-```
-curl -X PUT http://<core>:8000/api/stations/panelTest/outputs/1/selection \
-  -H 'Content-Type: application/json' -d '{"camera_id": "cam2"}'
-```
-
-## Développement
-
-```
-uv run pytest            # tests (faux Core, faux player : pas besoin de Pi)
+cd agent
+uv run pytest            # tests of the agent alone, with fake adapters
 uv run ruff check        # style
-uv run ruff format       # mise en forme
+uv run ruff format       # formatting
 ```
+
+`uv run` in `agent/` installs the agent only (the module tests run in their
+own folder). CI: `.github/workflows/agent.yml`, on Linux and Windows.

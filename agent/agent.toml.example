@@ -1,23 +1,34 @@
-# OsmiraCam agent settings. Copy to agent.toml (ignored by git) and adjust.
-# Relative paths are relative to this file's folder.
+# Osmira agent settings (one agent per node, ADR 0019). Copy to agent.toml
+# (ignored by git) and adjust. Relative paths are relative to this file's folder.
 
 # Address of OsmiraCore (through NetBird if remote).
 core_url = "http://192.168.104.10:8000"
-# Identifier of this station, as declared in the Core.
-# Default: the hostname of the Pi.
-# station_id = "panelTest"
-# Local copy of the last configuration (used when the Core is unreachable).
+# Identifier of this node (machine), as declared in the Core.
+# Default: the hostname. While the Core knows stations, it is the station id.
+# node_id = "panelTest"
+# Local copy of the last configuration (used when the Core is unreachable);
+# each instance keeps its own files in state/<instance id>/.
 state_dir = "state"
 # Seconds between two configuration checks.
 poll_interval_s = 10
 request_timeout_s = 5
 # Seconds between two status reports (heartbeat) to the Core.
 status_interval_s = 5
+# Seconds before starting again an instance that failed.
+restart_delay_s = 5
+
+# ---------------------------------------------------------------------------
+# Modules: one table per module installed on this node, given as-is to its
+# adapter. A module whose table is missing runs with its defaults.
+# ---------------------------------------------------------------------------
+
+# OsmiraCam (camera operator position).
+[osmiracam]
 # Add station=<id> to the MediaMTX streamid of each SRT connection, so that
 # OsmiraCore can attribute SRT statistics to this station (ADR 0010).
 tag_srt_streamid = true
 
-[control]
+[osmiracam.control]
 # Drive the camera shown on the output chosen in the Core with a gamepad
 # (profile and followed output: Stations page of the Core).
 enabled = true
@@ -25,9 +36,10 @@ enabled = true
 # camera's preset. Set to false on cameras whose presets must not change.
 allow_preset_store = true
 
-[player]
+[osmiracam.player]
 binary = "../modules/osmiracam/player/osmiracam-player"
-conf_path = "state/osmiracam-player.conf"
+# Default: state/<instance id>/osmiracam-player.conf
+# conf_path = "state/osmiracam-player.conf"
 # Port 8080 is taken on panelTest (see docs/environnement-de-test.md).
 http_port = 8081
 # Number of player inputs, 1 to 16 ("cameras" in osmiracam-player.conf). Each one is
@@ -38,7 +50,7 @@ restart_delay_s = 2
 
 # Copied as-is into [general] of osmiracam-player.conf (see osmiracam-player.conf.example).
 # Do not set cameras, srt_latency_ms, http_port or start_camera here: the agent does.
-[player.general]
+[osmiracam.player.general]
 connect_timeout_ms = 1500
 stall_timeout_ms = 1000
 reconnect_ms = 2000
@@ -57,6 +69,6 @@ loglevel = "error"
 
 # Outputs 2.. (the number of outputs comes from the Core: station "outputs").
 # Same keys as output 1 above; default connector = "auto" (next connected screen).
-# [player.output2]
+# [osmiracam.player.output2]
 # connector = "HDMI-A-2"
 # hdmi_mode = "1920x1080@50"

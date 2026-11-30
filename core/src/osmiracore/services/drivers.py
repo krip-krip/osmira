@@ -1,8 +1,8 @@
 """Declarative camera drivers written in the Core (ADR 0018).
 
-A definition is checked with driver_format, an exact copy of the agent's
-osmiracam_agent/control/drivers/definition.py (a test keeps them equal), so
-the Core refuses what a station would refuse. It is sent to the stations in
+A definition is checked with driver_format, an exact copy of OsmiraCam's
+modules/osmiracam/src/osmiracam/control/drivers/definition.py (a test keeps
+them equal), so the Core refuses what a station would refuse. It is sent to the stations in
 the control block of the sources that use it.
 """
 

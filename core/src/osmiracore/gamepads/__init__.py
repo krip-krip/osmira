@@ -2,7 +2,7 @@
 
 Used by the profile editor (ADR 0016): the drawing (SVG, one element per
 control, data-code="ABS_X") and the list of controls with their evdev codes.
-The codes are the ones of the agent (osmiracam_agent/control/controllers/),
+The codes are the ones of the agent (modules/osmiracam/src/osmiracam/control/controllers/),
 confirmed on the bench (docs/mesures/2026-11-28-ds4-pi.md). The agents
 also report their gamepad models in their catalog (services.catalog); the
 editor could take the controls from there later, the drawing stays here.

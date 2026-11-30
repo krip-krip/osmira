@@ -10,7 +10,7 @@ Try a file on a real camera before saving it, from any computer with the
 agent installed (no Core needed):
 
 ```
-cd agent
+cd modules/osmiracam
 uv run osmiracam-ptz --definition my_driver.json --host 192.168.105.51 -v move 0.3 0 --duration 1
 uv run osmiracam-ptz --definition my_driver.json --host 192.168.105.51 -v zoom -0.5
 uv run osmiracam-ptz --definition my_driver.json --host 192.168.105.51 drive   # with the gamepad
@@ -90,6 +90,6 @@ changes, retries and error reporting are the same for every driver: a
 definition cannot change them (`docs/pilotage.md`).
 
 ## For developers
-The format is checked by `osmiracam_agent/control/drivers/definition.py`
+The format is checked by `modules/osmiracam/src/osmiracam/control/drivers/definition.py`
 (agent) and its exact copy `core/src/osmiracore/driver_format.py`
 (Core). Change both together: a Core test fails if they differ.

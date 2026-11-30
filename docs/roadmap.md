@@ -120,7 +120,7 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [x] 1. Vocabulaire (`glossary.md`) et ADR 0019, sans code.
 - [x] 2. Réorganisation du dépôt (`core/`, `agent/`, `modules/osmiracam/`…),
   déplacements seuls, CI comprise.
-- [ ] 3. Agent générique (`osmira_agent`, `ModuleAdapter`, supervision par
+- [x] 3. Agent générique (`osmira_agent`, `ModuleAdapter`, supervision par
   instance) + adapter OsmiraCam ; `ptzview` renommé `osmiracam-player` ;
   Core inchangé.
 - [ ] 4. Core en nodes + instances (base recréée), pages Nodes et Instances,

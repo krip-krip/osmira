@@ -22,7 +22,7 @@ Copie du code depuis ton PC (dossiers `agent/` et `modules/` du dépôt), puis c
 sur le Pi :
 
 ```
-git archive HEAD agent modules | ssh paneltest 'tar -x -C ~/osmira'
+git archive HEAD pyproject.toml uv.lock agent modules | ssh paneltest 'tar -x -C ~/osmira'
 ssh paneltest
 cd ~/osmira/modules/osmiracam/player && make
 ```

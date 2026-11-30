@@ -182,7 +182,7 @@ class RightOut(RightIn):
     source_id: str
 
 
-# --- input profiles (ADR 0016; format of osmiracam_agent/control/mapping.py) ------
+# --- input profiles (ADR 0016; format of osmiracam/control/mapping.py) ------
 
 AxisAction = Literal["pan", "tilt", "zoom", "focus"]
 UsbId = Annotated[str, Field(pattern=r"^[0-9a-f]{4}:[0-9a-f]{4}$")]
@@ -489,7 +489,7 @@ class DriverOption(LenientModel):
 
 
 class DriverInfo(LenientModel):
-    """A camera driver an agent knows (osmiracam_agent.control.drivers)."""
+    """A camera driver an agent knows (osmiracam.control.drivers)."""
 
     name: str
     label: str = ""
