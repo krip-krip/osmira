@@ -26,7 +26,7 @@ enabled = true
 allow_preset_store = true
 
 [ptzview]
-binary = "../player/ptzview"
+binary = "../modules/osmiracam/player/ptzview"
 conf_path = "state/ptzview.conf"
 # Port 8080 is taken on panelTest (see docs/environnement-de-test.md).
 http_port = 8081

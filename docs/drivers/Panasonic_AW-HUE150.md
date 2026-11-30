@@ -1,6 +1,6 @@
 # Panasonic AW-HUE150 / AW-UE150 — protocol sheet
 
-Driver: `osmiracam/agent/src/osmiracam_agent/control/drivers/panasonic_aw.py`
+Driver: `agent/src/osmiracam_agent/control/drivers/panasonic_aw.py`
 (`control.driver = "panasonic_aw"`). AW-HUE150 is the North-American model
 name of the AW-UE150; both share the same firmware and protocol. The AW-HE145
 uses the same interface.

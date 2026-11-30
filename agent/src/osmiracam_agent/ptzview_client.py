@@ -1,4 +1,4 @@
-"""Local HTTP API of ptzview (see osmiracam/player/README.md)."""
+"""Local HTTP API of ptzview (see modules/osmiracam/player/README.md)."""
 
 from typing import Any
 

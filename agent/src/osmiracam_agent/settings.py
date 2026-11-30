@@ -71,7 +71,7 @@ def load_settings(path: Path) -> Settings:
     if not 1 <= slots <= MAX_SLOTS:
         raise ValueError(f"{path}: [ptzview] slots = {slots}, expected 1 to {MAX_SLOTS}")
     ptzview = PtzviewSettings(
-        binary=resolve(pv.get("binary", "../player/ptzview")),
+        binary=resolve(pv.get("binary", "../modules/osmiracam/player/ptzview")),
         conf_path=resolve(pv.get("conf_path", "state/ptzview.conf")),
         http_port=int(pv.get("http_port", 8081)),
         slots=slots,

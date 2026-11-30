@@ -81,7 +81,7 @@ base commune à débit limité, fausse caméra `fake`), contrôleur avec la séc
 - Changer la couleur de la barre lumineuse demande une règle udev (les LED
   appartiennent à root sinon), à installer une fois :
   ```
-  sudo cp udev/70-osmiracam-gamepad-leds.rules /etc/udev/rules.d/
+  sudo cp ../modules/osmiracam/udev/70-osmiracam-gamepad-leds.rules /etc/udev/rules.d/
   sudo udevadm control --reload
   ```
   puis rebrancher la manette. Sans elle, le pilotage marche ; le journal dit
@@ -184,8 +184,8 @@ sont ignorées (message dans le journal) ; les entrées libres affichent NO SIGN
 
 ```
 curl -LsSf https://astral.sh/uv/install.sh | sh     # installe uv dans ~/.local/bin
-cd ~/osmira/osmiracam/player && make                 # compile ptzview (voir son README)
-cd ~/osmira/osmiracam/agent && uv sync               # environnement Python de l'agent
+cd ~/osmira/modules/osmiracam/player && make         # compile ptzview (voir son README)
+cd ~/osmira/agent && uv sync                         # environnement Python de l'agent
 cp agent.toml.example agent.toml                     # puis régler core_url (station_id = hostname par défaut)
 ```
 
@@ -193,7 +193,7 @@ cp agent.toml.example agent.toml                     # puis régler core_url (st
 
 ```
 killall mpv ffmpeg ptzview 2>/dev/null   # rien d'autre ne doit tenir l'écran
-cd ~/osmira/osmiracam/agent
+cd ~/osmira/agent
 uv run osmiracam-agent -c agent.toml
 ```
 

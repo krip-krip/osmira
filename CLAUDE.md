@@ -73,23 +73,26 @@ Glossaire (à respecter partout : code, docs, interface, commits) :
 ## Organisation du dépôt
 
 ```
-osmiracam/player/   moteur vidéo ptzview (C : FFmpeg +rpt, DRM/KMS, cairo, libmicrohttpd)
-osmiracam/agent/    agent du Pi (Python) : manette, pilotes caméras, lien OsmiraCore
-osmiracore/         serveur central (Python, FastAPI) + interface web
-docs/               vision, architecture, decisions/ (ADR), mesures/, roadmap
+core/                      OsmiraCore : serveur central (Python, FastAPI) + interface web
+agent/                     agent du node (Python, paquet osmiracam_agent) : lien Core ;
+                           contient encore le code OsmiraCam (manette, pilotes caméras,
+                           ptzview), extrait vers modules/osmiracam/ à l'étape 3 (ADR 0019)
+modules/osmiracam/player/  moteur vidéo ptzview (C : FFmpeg +rpt, DRM/KMS, cairo, libmicrohttpd)
+modules/osmiracam/udev/    règle udev des LED de la manette
+docs/                      vision, architecture, decisions/ (ADR), mesures/, roadmap
 ```
 
 ## Commandes
 
-- Moteur vidéo : `cd osmiracam/player && make` (sur le Pi : paquets listés dans
+- Moteur vidéo : `cd modules/osmiracam/player && make` (sur le Pi : paquets listés dans
   son README ; doit compiler sans avertissement).
 - Compilation stricte, identique à la CI :
-  `cd osmiracam/player && CFLAGS="-O2 -g -Wall -Wextra -Werror" make`
+  `cd modules/osmiracam/player && CFLAGS="-O2 -g -Wall -Wextra -Werror" make`
   (CFLAGS par l'environnement, pas en argument de `make`).
 - CI GitHub (`.github/workflows/build-player.yml`) : compile `ptzview` sur
   ubuntu-latest à chaque PR et sur `main`. FFmpeg y est standard (sans `+rpt`) :
   la CI vérifie la compilation, pas le fonctionnement sur le Pi.
-- OsmiraCore (`cd osmiracore`, outil `uv`) :
+- OsmiraCore (`cd core`, outil `uv`) :
   - `uv sync` : installe l'environnement et les dépendances figées (`uv.lock`) ;
   - `uv run pytest` : tests ;
   - `uv run ruff check` et `uv run ruff format --check` : style (la CI échoue
@@ -98,7 +101,7 @@ docs/               vision, architecture, decisions/ (ADR), mesures/, roadmap
     http://localhost:8000 (interface web sur `/`, doc interactive de l'API sur
     `/docs`). Ajouter `--host 0.0.0.0` pour qu'un Pi puisse le joindre.
   - CI : `.github/workflows/core.yml` (job `test`), à chaque PR et sur `main`.
-- Agent OsmiraCam (`cd osmiracam/agent`, outil `uv`) : mêmes commandes que le
+- Agent (`cd agent`, outil `uv`) : mêmes commandes que le
   Core (`uv sync`, `uv run pytest`, `uv run ruff check`, `uv run ruff format`) ;
   lancement : `uv run osmiracam-agent -c agent.toml` (voir son README).
   CI : `.github/workflows/agent.yml` (job `agent`).

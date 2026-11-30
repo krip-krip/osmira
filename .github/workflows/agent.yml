@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: osmiracam/agent
+        working-directory: agent
     steps:
       - uses: actions/checkout@v4
 

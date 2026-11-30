@@ -15,13 +15,13 @@ sudo apt install build-essential pkg-config \
 apt policy libavcodec-dev        # la version installée doit contenir "+rpt"
 ```
 
-Copie du code depuis ton poste (dossier `osmiracam/` du dépôt), puis compilation
+Copie du code depuis ton PC (dossiers `agent/` et `modules/` du dépôt), puis compilation
 sur le Pi :
 
 ```
-git archive HEAD osmiracam | ssh paneltest 'tar -x -C ~/osmira'
+git archive HEAD agent modules | ssh paneltest 'tar -x -C ~/osmira'
 ssh paneltest
-cd ~/osmira/osmiracam/player && make
+cd ~/osmira/modules/osmiracam/player && make
 ```
 
 Compilation stricte (identique à la CI) :
