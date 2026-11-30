@@ -96,12 +96,21 @@ def test_click_sends_the_event_to_the_instance(setup):
 
 
 def test_grid_fragment_is_polled(setup):
-    select(setup, "cam1")
-
     grid = setup.get("/matrix/grid").text
 
     assert 'hx-trigger="every 1s"' in grid
-    assert grid.count('<button class="cell pending"') == 1
+    assert '<button class="cell pending"' not in grid
+
+
+def test_grid_is_polled_faster_while_a_switch_waits(setup):
+    """Orange cell: reloaded every 300 ms, so the acknowledgement (about 0.2 s)
+    shows without waiting for the next second."""
+    response = select(setup, "cam1")
+    grid = setup.get("/matrix/grid").text
+
+    for fragment in (response.text, grid):
+        assert 'hx-trigger="every 300ms"' in fragment
+        assert fragment.count('<button class="cell pending"') == 1
 
 
 def test_sources_are_rows_and_instance_outputs_are_columns(setup):

@@ -7,9 +7,15 @@
   "forbidden": "no view right",
 } -%}
 {#- Reloaded every second: switches made elsewhere (API, gamepad) and the
-    instances' acknowledgements show up quickly.
+    instances' acknowledgements show up quickly. While a switch waits for
+    its acknowledgement (orange cell), every 300 ms: the instance answers in
+    about 0.2 s, the page should not add a second to it.
     Sources are rows, destinations (instance outputs) are columns. -#}
-<div id="grid" hx-get="/matrix/grid" hx-trigger="every 1s" hx-swap="outerHTML">
+{%- set ns = namespace(pending=false) -%}
+{%- for dest in matrix.destinations if "pending" in dest.cells.values() -%}
+  {%- set ns.pending = true -%}
+{%- endfor -%}
+<div id="grid" hx-get="/matrix/grid" hx-trigger="every {{ '300ms' if ns.pending else '1s' }}" hx-swap="outerHTML">
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   {% if not matrix.sources or not matrix.destinations %}
     <p class="empty">
