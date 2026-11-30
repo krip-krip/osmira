@@ -1,7 +1,8 @@
 <div id="rights">
   <p class="capacity">
-    Decoding <strong>{{ decoding }}</strong> of {{ station.max_decoders }}
-    {% if decoding >= station.max_decoders %}<span class="muted">(full)</span>{% endif %}
+    Decoding <strong>{{ decoding }}</strong> here; node <a href="/nodes/{{ node.id }}">{{ node.id }}</a>
+    decodes <strong>{{ node_decoding }}</strong> of {{ node.max_decoders }}
+    {% if node_decoding >= node.max_decoders %}<span class="muted">(full)</span>{% endif %}
   </p>
   {% include "_errors.html" %}
   {% if not rows %}
@@ -21,12 +22,12 @@
           <td><input type="checkbox" name="view" {% if f.view %}checked{% endif %} aria-label="view {{ c.id }}"></td>
           <td><input type="checkbox" name="control" {% if f.control %}checked{% endif %} aria-label="control {{ c.id }}"></td>
           <td class="actions">
-            <button hx-post="/stations/{{ station.id }}/rights/{{ c.id }}" hx-include="closest tr"
+            <button hx-post="/instances/{{ instance.id }}/rights/{{ c.id }}" hx-include="closest tr"
                     hx-target="#rights" hx-swap="outerHTML">{{ "Save" if row.exists else "Add" }}</button>
             {% if row.exists %}
-            <button class="danger" hx-post="/stations/{{ station.id }}/rights/{{ c.id }}/delete"
+            <button class="danger" hx-post="/instances/{{ instance.id }}/rights/{{ c.id }}/delete"
                     hx-target="#rights" hx-swap="outerHTML"
-                    hx-confirm="Remove {{ c.id }} from {{ station.label }}?">Remove</button>
+                    hx-confirm="Remove {{ c.id }} from {{ instance.label }}?">Remove</button>
             {% endif %}
           </td>
         </tr>

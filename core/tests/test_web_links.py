@@ -3,20 +3,21 @@
 import time
 
 import pytest
+from conftest import add_node_instance, flat_status
 
 from osmiracore.models import SrtSample
-from osmiracore.schemas import PlayerSource, PlayerStatus, StationStatusIn
+from osmiracore.schemas import PlayerSource, PlayerStatus
 from osmiracore.services import status as heartbeat
 
 
-def srt(ts, link, conn, packets, lost, dropped=0, station=None) -> SrtSample:
+def srt(ts, link, conn, packets, lost, dropped=0, instance=None) -> SrtSample:
     return SrtSample(
         ts=ts,
         server_id="mtx",
         link=link,
         path="cam1",
         source_id="cam1",
-        station_id=station,
+        instance_id=instance,
         connection_id=conn,
         remote_addr="1.2.3.4:5",
         rtt_ms=5.0,
@@ -36,7 +37,7 @@ def setup(client):
         "/api/media-servers",
         json={"id": "mtx", "label": "MediaMTX régie", "api_url": "http://m:9997"},
     )
-    client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
+    add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
     client.post(
         "/api/sources",
         json={
@@ -60,8 +61,8 @@ def setup(client):
             [
                 srt(now - 10, "source", "A", 1000, 0),
                 srt(now - 5, "source", "A", 2000, 0),
-                srt(now - 10, "station", "r1", 1000, 0, station="panelTest"),
-                srt(now - 5, "station", "r1", 2000, 50, dropped=3, station="panelTest"),
+                srt(now - 10, "instance", "r1", 1000, 0, instance="panelTest"),
+                srt(now - 5, "instance", "r1", 2000, 50, dropped=3, instance="panelTest"),
             ]
         )
         session.commit()
@@ -69,7 +70,7 @@ def setup(client):
             heartbeat.record_status(
                 session,
                 "panelTest",
-                StationStatusIn(
+                flat_status(
                     agent_version="0.1.0",
                     player=PlayerStatus(
                         running=True,
@@ -126,17 +127,17 @@ def test_bad_custom_dates_fall_back_to_the_default(setup):
 
 def test_detail_page(setup):
     page = setup.get(
-        "/links/detail", params={"id": "server_station|mtx|cam1|panelTest", "period": "1h"}
+        "/links/detail", params={"id": "server_instance|mtx|cam1|panelTest", "period": "1h"}
     ).text
 
     assert "MediaMTX régie → panelTest" in page
-    assert "/api/links/series?id=server_station%7Cmtx%7Ccam1%7CpanelTest" in page
+    assert "/api/links/series?id=server_instance%7Cmtx%7Ccam1%7CpanelTest" in page
     assert 'data-chart="rtt"' in page and 'data-chart="fps"' in page
     assert "/static/uPlot.iife.min.js" in page
 
 
 def test_direct_detail_has_no_srt_charts(setup):
-    page = setup.get("/links/detail", params={"id": "source_station|cam5|panelTest"}).text
+    page = setup.get("/links/detail", params={"id": "source_instance|cam5|panelTest"}).text
 
     assert 'data-chart="fps"' in page
     assert 'data-chart="rtt"' not in page
@@ -144,7 +145,7 @@ def test_direct_detail_has_no_srt_charts(setup):
 
 
 def test_unknown_link_is_404(setup):
-    assert setup.get("/links/detail", params={"id": "source_station|nope|x"}).status_code == 404
+    assert setup.get("/links/detail", params={"id": "source_instance|nope|x"}).status_code == 404
 
 
 def test_chart_files_are_served(client):

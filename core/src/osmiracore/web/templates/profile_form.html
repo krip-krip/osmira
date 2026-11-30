@@ -5,7 +5,7 @@
 <p class="crumbs"><a href="/profiles">Profiles</a> /</p>
 <h1>{{ "New " ~ model.label ~ " profile" if is_new else "Profile " ~ values.id }}</h1>
 {% include "_errors.html" %}
-{% if users %}<p class="hint">Used by: {% for s in users %}<span class="station-id">{{ s }}</span>{% if not loop.last %}, {% endif %}{% endfor %}. Saving sends it to them at once.</p>{% endif %}
+{% if users %}<p class="hint">Used by: {% for s in users %}<span class="instance-id">{{ s }}</span>{% if not loop.last %}, {% endif %}{% endfor %}. Saving sends it to them at once.</p>{% endif %}
 <form method="post" class="form profile-editor">
   <input type="hidden" name="gamepad" value="{{ model.id }}">
   <fieldset>
@@ -103,7 +103,7 @@
 
 {% if not is_new %}
 <form method="post" action="/profiles/{{ values.id }}/delete" class="danger-zone"
-      onsubmit="return confirm('Delete profile {{ values.id }}? Stations using it go back to the built-in profile.')">
+      onsubmit="return confirm('Delete profile {{ values.id }}? Instances using it go back to the built-in profile.')">
   <button type="submit" class="danger">Delete this profile</button>
 </form>
 {% endif %}

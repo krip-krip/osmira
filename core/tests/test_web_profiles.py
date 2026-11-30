@@ -1,12 +1,14 @@
-"""Profile pages: list, editor on the gamepad drawing, station gamepad settings."""
+"""Profile pages: list, editor on the gamepad drawing, instance gamepad settings."""
 
 import copy
+
+from conftest import add_node_instance
 
 from osmiracore.gamepads.ds4 import DS4
 from osmiracore.schemas import ProfileData
 from osmiracore.web.profiles import to_data, to_values
 
-STATION = {"id": "panelTest", "label": "Cadreur 1", "max_decoders": 4, "outputs": 2}
+INSTANCE = {"id": "panelTest", "label": "Cadreur 1", "max_decoders": 4, "outputs": 2}
 
 
 def form_of(profile_id: str, label: str, data: dict) -> dict[str, str]:
@@ -101,18 +103,21 @@ def test_edit_duplicate_and_delete(client):
     assert client.get("/api/input-profiles/p1").status_code == 404
 
 
-def test_station_form_sets_the_gamepad(client):
-    client.post("/api/stations", json=STATION)
+def test_instance_form_sets_the_gamepad(client):
+    add_node_instance(client, INSTANCE)
     client.post(
         "/profiles/new", data={**form_of("p1", "P1", DS4.default_profile), "gamepad": "ds4"}
     )
 
-    page = client.get("/stations/panelTest")
+    page = client.get("/instances/panelTest")
     assert "Built-in profile of the agent" in page.text
     assert '<option value="p1"' in page.text
 
-    form = {"label": "Cadreur 1", "max_decoders": "4", "outputs": "2", "profile_id": "p1",
-            "gamepad_output": "2"}  # fmt: skip
-    assert client.post("/stations/panelTest", data=form, follow_redirects=False).status_code == 303
-    assert client.get("/api/stations/panelTest/control").json() == {"profile_id": "p1", "output": 2}
-    assert 'value="p1" selected' in client.get("/stations/panelTest").text
+    form = {"label": "Cadreur 1", "node_id": "panelTest", "outputs": "2", "enabled": "true",
+            "profile_id": "p1", "gamepad_output": "2"}  # fmt: skip
+    assert client.post("/instances/panelTest", data=form, follow_redirects=False).status_code == 303
+    assert client.get("/api/instances/panelTest/control").json() == {
+        "profile_id": "p1",
+        "output": 2,
+    }
+    assert 'value="p1" selected' in client.get("/instances/panelTest").text

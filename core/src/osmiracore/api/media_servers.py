@@ -41,7 +41,7 @@ def update_server(
     collector: CollectorDep,
     bus: BusDep,
 ) -> MediaServerOut:
-    """A new SRT address changes the URL of its sources (and the station configs)."""
+    """A new SRT address changes the URL of its sources (and the instance configs)."""
     server = media_servers.update_server(session, server_id, data)
     bus.sync(session)
     return _out(server, collector)

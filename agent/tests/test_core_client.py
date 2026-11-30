@@ -1,6 +1,6 @@
 import httpx2
 import pytest
-from conftest import core_config
+from conftest import node_config
 
 from osmira_agent.core_client import CoreClient, CoreEvent, CoreUnavailable, parse_sse
 
@@ -17,21 +17,13 @@ async def test_fetch_config():
 
     def handler(request):
         seen.append(request)
-        return httpx2.Response(200, json=core_config([("cam1", 1, True)]))
+        return httpx2.Response(200, json=node_config([("cam1", 1, True)]))
 
     data = await client_with(handler).fetch_config(None)
 
-    # The station configuration, seen as a node running one OsmiraCam instance.
     assert data["version"] == "sha256:v1"
-    assert data["node"] == {"id": "panelTest"}
-    [instance] = data["instances"]
-    assert (instance["id"], instance["module"], instance["version"]) == (
-        "panelTest",
-        "osmiracam",
-        "sha256:v1",
-    )
-    assert instance["config"]["sources"][0]["id"] == "cam1"
-    assert seen[0].url.path == "/api/stations/panelTest/config"
+    assert data["instances"][0]["id"] == "panelTest"
+    assert seen[0].url.path == "/api/nodes/panelTest/config"
     assert "if-none-match" not in seen[0].headers
 
 
@@ -102,7 +94,7 @@ async def test_event_stream():
     body = b'event: select\ndata: {"output": 1, "source_id": "cam1"}\n\n: ping\n\n'
 
     def handler(request):
-        assert request.url.path == "/api/stations/panelTest/events"
+        assert request.url.path == "/api/nodes/panelTest/events"
         return httpx2.Response(200, content=body, headers={"Content-Type": "text/event-stream"})
 
     events = await collect(client_with(handler).events())

@@ -1,4 +1,4 @@
-// Curves of a station's system figures (uPlot), from /api/stations/{id}/metrics,
+// Curves of a node's system figures (uPlot), from /api/nodes/{id}/metrics,
 // refreshed every 10 s when the period runs up to now.
 (function () {
   "use strict";
@@ -21,7 +21,7 @@
     cpu: (d) => ({
       series: [line("CPU %", 0), line("player %", 1), line("load", 2, "l")],
       axes: [axis("%"), axis("load", "l", 1)],
-      data: [d.series.cpu_pct, d.series.ptzview_cpu_pct, d.series.load1],
+      data: [d.series.cpu_pct, d.series.player_cpu_pct, d.series.load1],
     }),
     temp: (d) => ({
       series: [line("°C", 4), line("MHz", 0, "f")],

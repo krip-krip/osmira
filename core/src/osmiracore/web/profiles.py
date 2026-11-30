@@ -208,7 +208,7 @@ def profile_edit(request: Request, session: SessionDep, profile_id: str) -> HTML
     profile = input_profiles.get_profile(session, profile_id)
     out = input_profiles.to_out(session, profile)
     values = to_values(profile.id, profile.label, profile.data)
-    return _editor(request, _model(profile.gamepad), values, is_new=False, users=out.stations)
+    return _editor(request, _model(profile.gamepad), values, is_new=False, users=out.instances)
 
 
 @router.post("/profiles/{profile_id}")
@@ -228,7 +228,7 @@ async def profile_update(
     except (FormError, NotFoundError) as exc:
         session.rollback()
         return _editor(request, model, values, is_new=False, errors=_messages(exc))
-    bus.sync(session)  # stations using it reload their configuration
+    bus.sync(session)  # instances using it reload their configuration
     return _done("/profiles")
 
 

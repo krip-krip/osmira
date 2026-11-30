@@ -6,7 +6,7 @@ import httpx2
 import pytest
 
 from osmiracore.models import SrtSample
-from osmiracore.services.srt import SrtCollector, station_from_query, stream_path
+from osmiracore.services.srt import SrtCollector, instance_from_query, stream_path
 
 API = "http://192.168.104.253:9997"
 
@@ -97,7 +97,7 @@ class FakeMediaMTX:
                             "id": "r1",
                             "state": "read",
                             "path": "cam1",
-                            "query": "station=panelTest",
+                            "query": "instance=panelTest",
                             "remoteAddr": "192.168.104.252:33662",
                             **self.reader,
                         },
@@ -166,7 +166,7 @@ def samples(client) -> list[SrtSample]:
     ("url", "expected"),
     [
         ("srt://192.168.104.253:8890?mode=caller&streamid=read:cam1", ("192.168.104.253", "cam1")),
-        ("srt://h:8890?streamid=read:cam1:::station=panelTest", ("h", "cam1")),
+        ("srt://h:8890?streamid=read:cam1:::instance=panelTest", ("h", "cam1")),
         ("srt://h:8890?streamid=publish:live/a", ("h", "live/a")),
         ("srt://h:8890?mode=caller", None),
         ("srt://192.168.105.51:2020", None),
@@ -176,11 +176,11 @@ def test_stream_path(url, expected):
     assert stream_path(url) == expected
 
 
-def test_station_from_query():
-    assert station_from_query("station=panelTest") == "panelTest"
-    assert station_from_query("a=1&station=s2") == "s2"
-    assert station_from_query("") is None
-    assert station_from_query(None) is None
+def test_instance_from_query():
+    assert instance_from_query("instance=panelTest") == "panelTest"
+    assert instance_from_query("a=1&instance=s2") == "s2"
+    assert instance_from_query("") is None
+    assert instance_from_query(None) is None
 
 
 # --- collection ------------------------------------------------------------------
@@ -193,13 +193,13 @@ def test_one_collection_stores_every_link(setup):
 
     rows = {(r.link, r.path, r.connection_id): r for r in samples(client)}
     source = rows[("source", "cam1", "source:2026-11-27T17:37:26+01:00")]
-    assert (source.source_id, source.station_id) == ("cam1", None)
+    assert (source.source_id, source.instance_id) == ("cam1", None)
     assert source.mbps == 15.4 and source.packets == 1000 and source.buffer_ms == 20
-    tagged = rows[("station", "cam1", "r1")]
-    assert (tagged.source_id, tagged.station_id) == ("cam1", "panelTest")
+    tagged = rows[("instance", "cam1", "r1")]
+    assert (tagged.source_id, tagged.instance_id) == ("cam1", "panelTest")
     assert tagged.remote_addr == "192.168.104.252:33662"  # behind the relay: matched by tag
     assert tagged.mbps == 16.9 and tagged.packets == 2000 and tagged.rtt_ms == 6.5
-    assert rows[("station", "cam1", "r2")].station_id is None  # untagged reader
+    assert rows[("instance", "cam1", "r2")].instance_id is None  # untagged reader
     assert rows[("source", "cam2", "p1")].source_id == "cam2"  # source publishing
 
 
@@ -227,11 +227,11 @@ def test_source_link_dropped_is_belated_not_duplicates(setup, mediamtx):
     assert last.packets_dropped == 2
 
 
-def test_station_link_dropped_stays_the_sender_drop(setup, mediamtx):
+def test_instance_link_dropped_stays_the_sender_drop(setup, mediamtx):
     client, collector = setup
     mediamtx.reader = {**mediamtx.reader, "packetsSendDrop": 3, "packetsReceivedBelated": 9}
     collect(client, collector, now=1000.0)
-    tagged = next(r for r in samples(client) if r.link == "station" and r.connection_id == "r1")
+    tagged = next(r for r in samples(client) if r.link == "instance" and r.connection_id == "r1")
     assert tagged.packets_dropped == 3
 
 
@@ -346,7 +346,7 @@ def test_links_give_rates_over_the_last_interval(setup, mediamtx):
     collect(client, collector, now=now)
 
     links = client.get("/api/srt/links").json()
-    tagged = next(x for x in links if x["link"] == "station" and x["station_id"] == "panelTest")
+    tagged = next(x for x in links if x["link"] == "instance" and x["instance_id"] == "panelTest")
 
     assert len(links) == 4
     assert tagged["interval_s"] == 5.0
@@ -362,7 +362,7 @@ def test_counter_reset_gives_no_rate(setup, mediamtx):
     mediamtx.reader = {**mediamtx.reader, "packetsSent": 10}  # same id, counters restarted
     collect(client, collector, now=now)
 
-    tagged = next(x for x in client.get("/api/srt/links").json() if x["station_id"] == "panelTest")
+    tagged = next(x for x in client.get("/api/srt/links").json() if x["instance_id"] == "panelTest")
 
     assert tagged["loss_percent"] is None
 
@@ -373,11 +373,11 @@ def test_samples_endpoint_filters(setup):
 
     url = "/api/srt/samples?since=2020-01-01T00:00:00Z"
     everything = client.get(url).json()
-    station = client.get(url + "&station_id=panelTest").json()
+    instance = client.get(url + "&instance_id=panelTest").json()
     sources = client.get(url + "&link=source").json()
 
     assert len(everything) == 4
-    assert [s["connection_id"] for s in station] == ["r1"]
+    assert [s["connection_id"] for s in instance] == ["r1"]
     assert {s["path"] for s in sources} == {"cam1", "cam2"}
 
 

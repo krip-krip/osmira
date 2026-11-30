@@ -1,7 +1,7 @@
 """Tally and UMD of the sources (docs/modele-donnees.md, SourceState).
 
 Set from the web page or by a module (mixer) through POST /api/tally and
-POST /api/umd, pushed to the stations over SSE (services.events). Several
+POST /api/umd, pushed to the instances over SSE (services.events). Several
 sources may be on PGM at once: the mixer knows, the Core does not judge.
 """
 
@@ -17,7 +17,7 @@ from osmiracore.services import sources
 
 @dataclass(frozen=True)
 class Shown:
-    """What a station shows for one source."""
+    """What an instance shows for one source."""
 
     tally: str
     umd_text: str  # forced text, or the source's label
@@ -70,13 +70,13 @@ def set_umd(session: Session, source_id: str, text: str | None) -> SourceStateOu
     return get_state(session, source_id)
 
 
-def station_sources(session: Session, station_id: str) -> dict[str, Shown]:
-    """Tally and UMD text of the sources a station decodes, in position order."""
+def instance_sources(session: Session, instance_id: str) -> dict[str, Shown]:
+    """Tally and UMD text of the sources an instance decodes, in position order."""
     rows = session.execute(
         select(Source, SourceState)
         .join(Right, Right.source_id == Source.id)
         .outerjoin(SourceState, SourceState.source_id == Source.id)
-        .where(Right.station_id == station_id, Right.decode)
+        .where(Right.instance_id == instance_id, Right.decode)
         .order_by(Right.position)
     ).all()
     return {
@@ -89,9 +89,21 @@ def station_sources(session: Session, station_id: str) -> dict[str, Shown]:
     }
 
 
-def stations_decoding(session: Session) -> dict[str, list[str]]:
-    """source id -> ids of the stations that decode it (web page)."""
+def node_sources(session: Session, node_id: str) -> dict[str, Shown]:
+    """Tally and UMD text of the sources decoded on a node (its enabled
+    instances together)."""
+    from osmiracore.services import nodes  # here: nodes imports nothing of tally
+
+    found: dict[str, Shown] = {}
+    for instance in nodes.node_instances(session, node_id, enabled_only=True):
+        for source_id, shown in instance_sources(session, instance.id).items():
+            found.setdefault(source_id, shown)
+    return found
+
+
+def instances_decoding(session: Session) -> dict[str, list[str]]:
+    """source id -> ids of the instances that decode it (web page)."""
     result: dict[str, list[str]] = {}
-    for right in session.scalars(select(Right).where(Right.decode).order_by(Right.station_id)):
-        result.setdefault(right.source_id, []).append(right.station_id)
+    for right in session.scalars(select(Right).where(Right.decode).order_by(Right.instance_id)):
+        result.setdefault(right.source_id, []).append(right.instance_id)
     return result

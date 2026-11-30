@@ -14,7 +14,7 @@ class Source(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     label: Mapped[str]
 
-    # Media block: how a station receives the stream.
+    # Media block: how an instance receives the stream.
     # Type of stream; only "srt" for now (ADR 0017).
     media_type: Mapped[str] = mapped_column(default="srt")
     # Via: "media_server" (path of a MediaMTX) or "direct" (from the source).
@@ -23,15 +23,15 @@ class Source(Base):
         ForeignKey("media_servers.id", ondelete="RESTRICT")
     )
     media_path: Mapped[str | None]
-    # Direct: "caller" (the station calls the source) or "listener" (the source
-    # calls the station).
+    # Direct: "caller" (the instance calls the source) or "listener" (the source
+    # calls the instance).
     direct_mode: Mapped[str | None]
     direct_host: Mapped[str | None]
     direct_port: Mapped[int | None]
     media_server: Mapped["MediaServer | None"] = relationship(lazy="joined")
     # URL imposed by the user instead of the computed one (None: computed).
     srt_url_override: Mapped[str | None]
-    # Effective URL sent to the stations: the override, or the computed URL.
+    # Effective URL sent to the instances: the override, or the computed URL.
     media_srt_url: Mapped[str]
     media_latency_ms: Mapped[int]
     # Expected format; None = auto (not declared, the real stream is shown).
@@ -40,7 +40,7 @@ class Source(Base):
     media_height: Mapped[int | None]
     media_fps: Mapped[int | None]
 
-    # Control block: how a station drives the source (directly, never via the Core).
+    # Control block: how an instance drives the source (directly, never via the Core).
     control_driver: Mapped[str]
     control_host: Mapped[str | None]
     control_port: Mapped[int | None]
@@ -51,7 +51,7 @@ class Source(Base):
 
 class Driver(Base):
     """Declarative camera driver written in the Core (ADR 0018): a JSON
-    definition sent to the stations with the control block."""
+    definition sent to the instances with the control block."""
 
     __tablename__ = "drivers"
 
@@ -60,32 +60,50 @@ class Driver(Base):
     definition: Mapped[dict[str, Any]] = mapped_column(JSON)
 
 
-class Station(Base):
-    """An OsmiraCam station (one Raspberry Pi), called "poste" in the docs."""
+class Node(Base):
+    """A machine of the system (ADR 0019): a Raspberry Pi, a PC, a server.
+    Its agent is the only program that talks to the Core."""
 
-    __tablename__ = "stations"
+    __tablename__ = "nodes"
 
-    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)  # default: hostname
     label: Mapped[str]
-    # Streams the station can decode permanently (ADR 0002).
+    # Streams the node can decode permanently, all instances together (ADR 0002).
     max_decoders: Mapped[int]
-    # Video outputs (HDMI) of the station: the destinations of the matrix.
+    # Physical video outputs (HDMI), shared by its instances.
     outputs: Mapped[int] = mapped_column(default=1)
 
 
+class Instance(Base):
+    """A running copy of a module on a node (ADR 0019), e.g. the OsmiraCam
+    instance "cam-op1" ("poste cadreur" in the interface). Its id is unique
+    in the whole system."""
+
+    __tablename__ = "instances"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    label: Mapped[str]
+    module: Mapped[str] = mapped_column(default="osmiracam")
+    node_id: Mapped[str] = mapped_column(ForeignKey("nodes.id", ondelete="RESTRICT"))
+    # Video outputs it uses (destinations of the matrix), within the node's.
+    outputs: Mapped[int] = mapped_column(default=1)
+    # A disabled instance is not sent to its node.
+    enabled: Mapped[bool] = mapped_column(default=True)
+
+
 class Right(Base):
-    """What a station may do with a source. No row means no right."""
+    """What an instance may do with a source. No row means no right."""
 
     __tablename__ = "rights"
-    __table_args__ = (UniqueConstraint("station_id", "position"),)
+    __table_args__ = (UniqueConstraint("instance_id", "position"),)
 
-    station_id: Mapped[str] = mapped_column(
-        ForeignKey("stations.id", ondelete="CASCADE"), primary_key=True
+    instance_id: Mapped[str] = mapped_column(
+        ForeignKey("instances.id", ondelete="CASCADE"), primary_key=True
     )
     source_id: Mapped[str] = mapped_column(
         ForeignKey("sources.id", ondelete="CASCADE"), primary_key=True
     )
-    # Source order on the station (cam1..camN in the player).
+    # Source order on the instance (cam1..camN in the player).
     position: Mapped[int]
     decode: Mapped[bool]
     view: Mapped[bool]
@@ -93,7 +111,7 @@ class Right(Base):
 
 
 class Selection(Base):
-    """Source shown on a station output, as chosen from the Core (ADR 0009).
+    """Source shown on an instance output, as chosen from the Core (ADR 0009).
 
     Runtime state, not part of the versioned configuration. No row means
     the Core has not chosen a source for this output.
@@ -101,8 +119,8 @@ class Selection(Base):
 
     __tablename__ = "selections"
 
-    station_id: Mapped[str] = mapped_column(
-        ForeignKey("stations.id", ondelete="CASCADE"), primary_key=True
+    instance_id: Mapped[str] = mapped_column(
+        ForeignKey("instances.id", ondelete="CASCADE"), primary_key=True
     )
     output: Mapped[int] = mapped_column(primary_key=True)
     source_id: Mapped[str] = mapped_column(ForeignKey("sources.id", ondelete="CASCADE"))
@@ -110,7 +128,7 @@ class Selection(Base):
 
 class SourceState(Base):
     """Tally and UMD of a source, set from the web page or by a module (mixer)
-    and pushed to the stations over SSE.
+    and pushed to the instances over SSE.
 
     Runtime state, not part of the versioned configuration. No row means
     tally off and the source's label on the UMD.
@@ -126,33 +144,35 @@ class SourceState(Base):
     umd: Mapped[str | None]
 
 
-class StationStatus(Base):
-    """Last status reported by a station (POST /api/stations/{id}/status).
+class NodeStatus(Base):
+    """Last status reported by a node's agent (POST /api/nodes/{id}/status),
+    with what each of its instances reports.
 
     Kept in the database so that "last seen" survives a Core restart.
     """
 
-    __tablename__ = "station_status"
+    __tablename__ = "node_status"
 
-    station_id: Mapped[str] = mapped_column(
-        ForeignKey("stations.id", ondelete="CASCADE"), primary_key=True
+    node_id: Mapped[str] = mapped_column(
+        ForeignKey("nodes.id", ondelete="CASCADE"), primary_key=True
     )
     # Core clock, seconds since the epoch (UTC).
     received_at: Mapped[float]
     payload: Mapped[dict[str, Any]] = mapped_column(JSON)
 
 
-class StationCatalog(Base):
-    """Last catalog a station reported in its status (drivers, inputs, gamepads).
+class NodeCatalog(Base):
+    """Last catalog a node reported in its status: its adapters and what they
+    offer (drivers, inputs, gamepads...).
 
-    Kept apart from station_status: a status without catalog (older agent)
-    does not erase it, and it stays known while the station is off.
+    Kept apart from node_status: a status without catalog does not erase it,
+    and it stays known while the node is off.
     """
 
-    __tablename__ = "station_catalog"
+    __tablename__ = "node_catalog"
 
-    station_id: Mapped[str] = mapped_column(
-        ForeignKey("stations.id", ondelete="CASCADE"), primary_key=True
+    node_id: Mapped[str] = mapped_column(
+        ForeignKey("nodes.id", ondelete="CASCADE"), primary_key=True
     )
     received_at: Mapped[float]  # Core clock, seconds since the epoch (UTC)
     agent_version: Mapped[str | None]
@@ -168,7 +188,7 @@ class MediaServer(Base):
     label: Mapped[str]
     # MediaMTX API, e.g. http://192.168.104.253:9997
     api_url: Mapped[str]
-    # Where stations read SRT streams, host:port, e.g. 192.168.104.253:8890.
+    # Where instances read SRT streams, host:port, e.g. 192.168.104.253:8890.
     srt_address: Mapped[str]
     api_username: Mapped[str | None]
     api_password: Mapped[str | None]
@@ -179,7 +199,7 @@ class SrtSample(Base):
     """One reading of one SRT link, every few seconds (ADR 0010).
 
     link = "source": source -> media server (the server receives);
-    link = "station": media server -> station (the server sends).
+    link = "instance": media server -> instance (the server sends).
     Counters are cumulative since the connection started, as MediaMTX gives
     them; rates over an interval come from two consecutive samples.
     """
@@ -188,7 +208,7 @@ class SrtSample(Base):
     __table_args__ = (
         Index("ix_srt_samples_ts", "ts"),
         Index("ix_srt_samples_source", "source_id", "ts"),
-        Index("ix_srt_samples_station", "station_id", "ts"),
+        Index("ix_srt_samples_instance", "instance_id", "ts"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
@@ -196,44 +216,44 @@ class SrtSample(Base):
     server_id: Mapped[str]
     link: Mapped[str]
     path: Mapped[str]
-    # Not foreign keys: samples outlive the sources and stations they describe.
+    # Not foreign keys: samples outlive the sources and instances they describe.
     source_id: Mapped[str | None]
-    station_id: Mapped[str | None]
+    instance_id: Mapped[str | None]
     connection_id: Mapped[str | None]
     remote_addr: Mapped[str | None]
     rtt_ms: Mapped[float | None]
-    mbps: Mapped[float | None]  # receive rate (source link) or send rate (station link)
+    mbps: Mapped[float | None]  # receive rate (source link) or send rate (instance link)
     link_capacity_mbps: Mapped[float | None]
-    packets: Mapped[int | None]  # received (source link) or sent (station link)
+    packets: Mapped[int | None]  # received (source link) or sent (instance link)
     packets_lost: Mapped[int | None]
     packets_retrans: Mapped[int | None]
     # Too late to be played: picture damage. Source link: packets received
-    # after their play time (belated, a minimum); station link: dropped by the
+    # after their play time (belated, a minimum); instance link: dropped by the
     # sender. Rows stored before this fix (2026-11-28) hold MediaMTX's packetsReceivedDrop
     # (mostly duplicates) on the source link.
     packets_dropped: Mapped[int | None]
     buffer_ms: Mapped[float | None]
 
 
-class StationSample(Base):
-    """What a station reports about each stream it receives, every few seconds
-    (from its status). Gives the receiver side of every link, and the only
-    statistics of direct source -> station links.
+class InstanceSample(Base):
+    """What an instance reports about each stream it receives, every few
+    seconds (from its node's status). Gives the receiver side of every link,
+    and the only statistics of direct source -> instance links.
 
-    source_id None: station-wide figures (temperature, free CMA).
+    source_id None: figures of the instance's node (temperature, free CMA).
     """
 
-    __tablename__ = "station_samples"
+    __tablename__ = "instance_samples"
     __table_args__ = (
-        Index("ix_station_samples_ts", "ts"),
-        Index("ix_station_samples_station", "station_id", "ts"),
+        Index("ix_instance_samples_ts", "ts"),
+        Index("ix_instance_samples_instance", "instance_id", "ts"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     ts: Mapped[float]  # Core clock when the status was received
-    station_id: Mapped[str]
+    instance_id: Mapped[str]
     source_id: Mapped[str | None]
-    # How the source reached the station at that time (None, None: direct).
+    # How the source reached the instance at that time (None, None: direct).
     via_server_id: Mapped[str | None]
     via_path: Mapped[str | None]
     state: Mapped[str | None]
@@ -243,7 +263,7 @@ class StationSample(Base):
     height: Mapped[int | None]
     connects: Mapped[int | None]  # cumulative since the player started
     decode_errors: Mapped[int | None]  # cumulative since the player started
-    # SRT seen by the station (receiver side, ADR 0013); counters cumulative
+    # SRT seen by the instance (receiver side, ADR 0013); counters cumulative
     # since the connection started (a new connection: connects changes).
     srt_rtt_ms: Mapped[float | None]
     srt_mbps: Mapped[float | None]
@@ -259,15 +279,15 @@ class StationSample(Base):
     cma_free_mb: Mapped[float | None]
 
 
-class StationMetric(Base):
-    """System figures of a station, one row per status (every few seconds)."""
+class NodeMetric(Base):
+    """System figures of a node, one row per status (every few seconds)."""
 
-    __tablename__ = "station_metrics"
-    __table_args__ = (Index("ix_station_metrics_station", "station_id", "ts"),)
+    __tablename__ = "node_metrics"
+    __table_args__ = (Index("ix_node_metrics_node", "node_id", "ts"),)
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     ts: Mapped[float]
-    station_id: Mapped[str]
+    node_id: Mapped[str]
     cpu_pct: Mapped[float | None]
     load1: Mapped[float | None]
     cpu_mhz: Mapped[int | None]
@@ -282,10 +302,11 @@ class StationMetric(Base):
     cma_free_mb: Mapped[int | None]
     disk_used_pct: Mapped[float | None]
     uptime_s: Mapped[int | None]
-    ptzview_cpu_pct: Mapped[float | None]
-    ptzview_rss_mb: Mapped[float | None]
     agent_cpu_pct: Mapped[float | None]
     agent_rss_mb: Mapped[float | None]
+    # Programs the modules asked to follow: {name: {cpu_pct, rss_mb}}
+    # (e.g. "osmiracam-player").
+    processes: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     # Per interface: rx_mbps, tx_mbps, rx_dropped, errors (since the last row).
     net: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
@@ -302,17 +323,17 @@ class InputProfile(Base):
     data: Mapped[dict[str, Any]] = mapped_column(JSON)
 
 
-class StationControl(Base):
-    """Gamepad settings of a station. No row: built-in profile, output 1.
+class InstanceControl(Base):
+    """Gamepad settings of an instance. No row: built-in profile, output 1.
 
-    A table of its own rather than columns of "stations": no migrations yet
+    A table of its own rather than columns of "instances": no migrations yet
     (ADR 0008), existing databases keep working.
     """
 
-    __tablename__ = "station_control"
+    __tablename__ = "instance_control"
 
-    station_id: Mapped[str] = mapped_column(
-        ForeignKey("stations.id", ondelete="CASCADE"), primary_key=True
+    instance_id: Mapped[str] = mapped_column(
+        ForeignKey("instances.id", ondelete="CASCADE"), primary_key=True
     )
     # None: the agent's built-in profile.
     profile_id: Mapped[str | None] = mapped_column(

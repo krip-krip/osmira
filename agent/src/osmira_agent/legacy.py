@@ -1,11 +1,7 @@
-"""Bridge to the Core API of stations, until the Core has nodes and
-instances (ADR 0019, step 4). Everything here goes away then.
-
-- The Core serves one configuration per station: the agent sees it as a node
-  running one OsmiraCam instance whose id is the station id.
-- agent.toml and the state folder of agents older than ADR 0019 step 3 are
-  recognised: old settings are refused with a clear message, the old saved
-  configuration is taken over once.
+"""What is left of agents older than ADR 0019 step 3 (the Pi has not run a
+newer agent yet): their agent.toml is refused with a clear message, their
+saved state is taken over once. Remove after the bench test of ADR 0019
+step 6.
 
 This is the only place of the agent that names a module.
 """
@@ -20,23 +16,6 @@ log = logging.getLogger(__name__)
 
 LEGACY_MODULE = "osmiracam"
 OLD_MODULE_KEYS = ("ptzview", "player", "control", "tag_srt_streamid")
-
-
-def station_to_node(data: dict[str, Any], node_id: str) -> dict[str, Any]:
-    """A station configuration seen as the configuration of a node."""
-    station_id = data.get("station", {}).get("id", node_id)
-    return {
-        "node": {"id": node_id},
-        "version": data["version"],
-        "instances": [
-            {
-                "id": station_id,
-                "module": LEGACY_MODULE,
-                "version": data["version"],
-                "config": data,
-            }
-        ],
-    }
 
 
 def check_settings(data: dict[str, Any], path: Path) -> None:
@@ -62,7 +41,18 @@ def migrate_state(state_dir: Path) -> None:
     try:
         data = json.loads(old.read_text())
         station_id = data["station"]["id"]
-        node = station_to_node(data, station_id)
+        node = {
+            "node": {"id": station_id},
+            "version": data["version"],
+            "instances": [
+                {
+                    "id": station_id,
+                    "module": LEGACY_MODULE,
+                    "version": data["version"],
+                    "config": data,
+                }
+            ],
+        }
     except (OSError, ValueError, KeyError, TypeError) as exc:
         log.warning("old saved configuration %s unreadable, not taken over: %s", old, exc)
         return

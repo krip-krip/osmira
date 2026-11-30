@@ -1,5 +1,5 @@
 """Links over a period, rebuilt from the SRT samples (media servers) and the
-station samples (what each station reports). A link is a pair of ends; its
+instance samples (what each instance reports). A link is a pair of ends; its
 successive SRT connections and player restarts are added together."""
 
 import time
@@ -10,11 +10,11 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import SrtSample, StationSample
+from osmiracore.models import InstanceSample, SrtSample
 from osmiracore.schemas import LinkSeries, LinkSummary
 
 SEP = "|"
-# A gap longer than this between two station samples (station offline) is
+# A gap longer than this between two instance samples (instance offline) is
 # not counted as time without picture.
 MAX_GAP_S = 20.0
 DEFAULT_POINTS = 600
@@ -27,23 +27,23 @@ def link_id(kind: str, *parts: str | None) -> str:
 def _srt_link_id(row: SrtSample) -> str:
     if row.link == "source":
         return link_id("source_server", row.server_id, row.path)
-    station = row.station_id or f"?{(row.remote_addr or '').rsplit(':', 1)[0]}"
-    return link_id("server_station", row.server_id, row.path, station)
+    instance = row.instance_id or f"?{(row.remote_addr or '').rsplit(':', 1)[0]}"
+    return link_id("server_instance", row.server_id, row.path, instance)
 
 
-def _station_link_id(row: StationSample) -> str:
+def _instance_link_id(row: InstanceSample) -> str:
     if row.via_server_id:
-        return link_id("server_station", row.via_server_id, row.via_path, row.station_id)
-    return link_id("source_station", row.source_id, row.station_id)
+        return link_id("server_instance", row.via_server_id, row.via_path, row.instance_id)
+    return link_id("source_instance", row.source_id, row.instance_id)
 
 
 def _ends(lid: str) -> dict[str, str | None]:
     kind, *parts = lid.split(SEP)
     if kind == "source_server":
         return {"kind": kind, "server_id": parts[0], "path": parts[1]}
-    if kind == "server_station":
-        return {"kind": kind, "server_id": parts[0], "path": parts[1], "station_id": parts[2]}
-    return {"kind": kind, "source_id": parts[0], "station_id": parts[1]}
+    if kind == "server_instance":
+        return {"kind": kind, "server_id": parts[0], "path": parts[1], "instance_id": parts[2]}
+    return {"kind": kind, "source_id": parts[0], "instance_id": parts[1]}
 
 
 def counter_delta(new: int | None, old: int | None) -> int:
@@ -56,8 +56,8 @@ def counter_delta(new: int | None, old: int | None) -> int:
 
 
 @dataclass
-class StationSrtDelta:
-    """Increase of the station's SRT counters between two station samples."""
+class InstanceSrtDelta:
+    """Increase of the instance's SRT counters between two instance samples."""
 
     packets: int = 0
     lost: int = 0
@@ -65,17 +65,17 @@ class StationSrtDelta:
     dropped: int = 0
 
 
-def station_srt_delta(row: StationSample, prev: StationSample) -> StationSrtDelta | None:
-    """None when the station reported no SRT figures. The counters start
+def instance_srt_delta(row: InstanceSample, prev: InstanceSample) -> InstanceSrtDelta | None:
+    """None when the instance reported no SRT figures. The counters start
     again with each connection: after a reconnection (connects changed), the
     whole new value counts."""
     if row.srt_packets is None:
         return None
     if row.connects != prev.connects or prev.srt_packets is None:
-        return StationSrtDelta(
+        return InstanceSrtDelta(
             row.srt_packets, row.srt_lost or 0, row.srt_retrans or 0, row.srt_dropped or 0
         )
-    return StationSrtDelta(
+    return InstanceSrtDelta(
         counter_delta(row.srt_packets, prev.srt_packets),
         counter_delta(row.srt_lost, prev.srt_lost),
         counter_delta(row.srt_retrans, prev.srt_retrans),
@@ -98,15 +98,15 @@ class _Acc:
     dropped: int = 0
     rtt: list[float] = field(default_factory=list)
     mbps: list[float] = field(default_factory=list)
-    # Station side
-    st_prev: StationSample | None = None
+    # Instance side
+    st_prev: InstanceSample | None = None
     st_samples: int = 0
     fps: list[float] = field(default_factory=list)
     no_picture_s: float = 0.0
     decode_errors: int = 0
     reconnects: int = 0
-    # SRT seen by the station
-    st_srt: StationSrtDelta | None = None
+    # SRT seen by the instance
+    st_srt: InstanceSrtDelta | None = None
     st_rtt: list[float] = field(default_factory=list)
     st_latency: int | None = None
 
@@ -132,7 +132,7 @@ class _Acc:
         if row.mbps is not None:
             self.mbps.append(row.mbps)
 
-    def add_station(self, row: StationSample) -> None:
+    def add_instance(self, row: InstanceSample) -> None:
         self.seen(row.ts, row.source_id)
         self.st_samples += 1
         prev = self.st_prev
@@ -148,9 +148,9 @@ class _Acc:
                 self.no_picture_s += gap
             self.decode_errors += counter_delta(row.decode_errors, prev.decode_errors)
             self.reconnects += counter_delta(row.connects, prev.connects)
-            d = station_srt_delta(row, prev)
+            d = instance_srt_delta(row, prev)
             if d is not None:
-                t = self.st_srt = self.st_srt or StationSrtDelta()
+                t = self.st_srt = self.st_srt or InstanceSrtDelta()
                 t.packets += d.packets
                 t.lost += d.lost
                 t.retrans += d.retrans
@@ -160,20 +160,20 @@ class _Acc:
 
 def _rows(
     session: Session, since: float, until: float
-) -> tuple[list[SrtSample], list[StationSample]]:
+) -> tuple[list[SrtSample], list[InstanceSample]]:
     srt = session.scalars(
         select(SrtSample)
         .where(SrtSample.ts >= since, SrtSample.ts <= until)
         .order_by(SrtSample.ts, SrtSample.id)
     ).all()
     st = session.scalars(
-        select(StationSample)
+        select(InstanceSample)
         .where(
-            StationSample.ts >= since,
-            StationSample.ts <= until,
-            StationSample.source_id.is_not(None),
+            InstanceSample.ts >= since,
+            InstanceSample.ts <= until,
+            InstanceSample.source_id.is_not(None),
         )
-        .order_by(StationSample.ts, StationSample.id)
+        .order_by(InstanceSample.ts, InstanceSample.id)
     ).all()
     return list(srt), list(st)
 
@@ -192,19 +192,19 @@ def list_links(
     for row in srt:
         accs.setdefault(_srt_link_id(row), _Acc()).add_srt(row)
     for row in st:
-        accs.setdefault(_station_link_id(row), _Acc()).add_station(row)
+        accs.setdefault(_instance_link_id(row), _Acc()).add_instance(row)
     links = [_summary(lid, acc, now, active_s) for lid, acc in accs.items()]
-    order = {"source_server": 0, "server_station": 1, "source_station": 2}
+    order = {"source_server": 0, "server_instance": 1, "source_instance": 2}
     return sorted(
         links,
-        key=lambda x: (x.source_id or x.path or "", order[x.kind], x.station_id or ""),
+        key=lambda x: (x.source_id or x.path or "", order[x.kind], x.instance_id or ""),
     )
 
 
 def _summary(lid: str, acc: _Acc, now: float, active_s: float) -> LinkSummary:
     ends = _ends(lid)
     has_srt = acc.srt_samples > 0
-    has_station = acc.st_samples > 0
+    has_instance = acc.st_samples > 0
     st = acc.st_srt
     return LinkSummary(
         id=lid,
@@ -212,7 +212,7 @@ def _summary(lid: str, acc: _Acc, now: float, active_s: float) -> LinkSummary:
         source_id=ends.get("source_id") or acc.source_id,
         server_id=ends.get("server_id"),
         path=ends.get("path"),
-        station_id=ends.get("station_id"),
+        instance_id=ends.get("instance_id"),
         active=now - acc.last <= active_s,
         first_seen=_iso(acc.first),
         last_seen=_iso(acc.last),
@@ -226,18 +226,18 @@ def _summary(lid: str, acc: _Acc, now: float, active_s: float) -> LinkSummary:
         rtt_avg_ms=_avg(acc.rtt),
         rtt_max_ms=round(max(acc.rtt), 2) if acc.rtt else None,
         mbps_avg=_avg(acc.mbps),
-        station_packets=st.packets if st else None,
-        station_lost=st.lost if st else None,
-        station_retrans=st.retrans if st else None,
-        station_dropped=st.dropped if st else None,
-        station_loss_percent=round(100 * st.lost / st.packets, 3) if st and st.packets else None,
-        station_rtt_avg_ms=_avg(acc.st_rtt),
-        station_latency_ms=acc.st_latency,
-        fps_avg=_avg(acc.fps) if has_station else None,
-        fps_min=round(min(acc.fps), 1) if has_station else None,
-        no_picture_s=round(acc.no_picture_s, 1) if has_station else None,
-        decode_errors=acc.decode_errors if has_station else None,
-        reconnects=acc.reconnects if has_station else None,
+        instance_packets=st.packets if st else None,
+        instance_lost=st.lost if st else None,
+        instance_retrans=st.retrans if st else None,
+        instance_dropped=st.dropped if st else None,
+        instance_loss_percent=round(100 * st.lost / st.packets, 3) if st and st.packets else None,
+        instance_rtt_avg_ms=_avg(acc.st_rtt),
+        instance_latency_ms=acc.st_latency,
+        fps_avg=_avg(acc.fps) if has_instance else None,
+        fps_min=round(min(acc.fps), 1) if has_instance else None,
+        no_picture_s=round(acc.no_picture_s, 1) if has_instance else None,
+        decode_errors=acc.decode_errors if has_instance else None,
+        reconnects=acc.reconnects if has_instance else None,
     )
 
 
@@ -275,9 +275,9 @@ def series(
             b.srt_seconds[i] += row.ts - prev.ts
             b.has_srt[i] = True
         prev_srt[conn] = row
-    prev_st: StationSample | None = None
+    prev_st: InstanceSample | None = None
     for row in st:
-        if _station_link_id(row) != lid:
+        if _instance_link_id(row) != lid:
             continue
         i = int((row.ts - since) // bucket)
         b.fps[i].append(row.fps or 0.0)
@@ -288,7 +288,7 @@ def series(
         if prev_st is not None:
             b.decode[i] += counter_delta(row.decode_errors, prev_st.decode_errors)
             b.has_st[i] = True  # a count needs two samples, like the SRT losses
-            d = station_srt_delta(row, prev_st)
+            d = instance_srt_delta(row, prev_st)
             if d is not None:
                 b.st_packets[i] += d.packets
                 b.st_lost[i] += d.lost
@@ -307,12 +307,12 @@ def series(
         retrans_per_s=_per_s(b.retrans, b.srt_seconds, b.has_srt),
         dropped=[d if ok else None for d, ok in zip(b.dropped, b.has_srt, strict=True)],
         fps=[_avg(x) for x in b.fps],
-        station_mbps=[_avg(x) for x in b.st_mbps],
+        instance_mbps=[_avg(x) for x in b.st_mbps],
         decode_errors=[d if ok else None for d, ok in zip(b.decode, b.has_st, strict=True)],
-        station_rtt_ms=[_avg(x) for x in b.st_rtt],
-        station_loss_percent=_loss(b.st_lost, b.st_packets, b.has_st_srt),
-        station_retrans_per_s=_per_s(b.st_retrans, b.st_srt_seconds, b.has_st_srt),
-        station_dropped=[
+        instance_rtt_ms=[_avg(x) for x in b.st_rtt],
+        instance_loss_percent=_loss(b.st_lost, b.st_packets, b.has_st_srt),
+        instance_retrans_per_s=_per_s(b.st_retrans, b.st_srt_seconds, b.has_st_srt),
+        instance_dropped=[
             d if ok else None for d, ok in zip(b.st_dropped, b.has_st_srt, strict=True)
         ],
     )
@@ -346,7 +346,7 @@ class _Buckets:
         self.srt_seconds = [0.0] * n
         self.has_srt = [False] * n
         self.has_st = [False] * n
-        # SRT seen by the station
+        # SRT seen by the instance
         self.st_rtt: list[list[float]] = [[] for _ in range(n)]
         self.st_packets = [0] * n
         self.st_lost = [0] * n

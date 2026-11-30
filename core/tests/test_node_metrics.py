@@ -1,10 +1,11 @@
-"""Station system figures: recorded with each status, curves and summary."""
+"""Instance system figures: recorded with each status, curves and summary."""
 
 import pytest
+from conftest import add_node_instance, flat_status
 
-from osmiracore.models import StationMetric
-from osmiracore.schemas import PlayerSource, PlayerStatus, StationStatusIn
-from osmiracore.services import station_metrics
+from osmiracore.models import NodeMetric
+from osmiracore.schemas import NodeStatusIn, PlayerSource, PlayerStatus
+from osmiracore.services import node_metrics
 from osmiracore.services import status as heartbeat
 
 T0 = 1_000_000.0
@@ -26,14 +27,14 @@ def metrics(cpu, temp, cma, uptime, throttled=0, rx=16.0, ptz_cpu=40.0) -> dict:
         "uptime_s": uptime,
         "net": {"eth0": {"rx_mbps": rx, "tx_mbps": 0.5, "rx_dropped": 1, "errors": 0}},
         "processes": {
-            "ptzview": {"cpu_pct": ptz_cpu, "rss_mb": 120.0},
+            "osmiracam-player": {"cpu_pct": ptz_cpu, "rss_mb": 120.0},
             "agent": {"cpu_pct": 2.0, "rss_mb": 45.0},
         },
     }
 
 
-def status(m: dict, fps: float = 50.0, decode_errors: int = 0) -> StationStatusIn:
-    return StationStatusIn(
+def status(m: dict, fps: float = 50.0, decode_errors: int = 0) -> NodeStatusIn:
+    return flat_status(
         agent_version="0.1.0",
         player=PlayerStatus(
             running=True,
@@ -47,7 +48,7 @@ def status(m: dict, fps: float = 50.0, decode_errors: int = 0) -> StationStatusI
 
 @pytest.fixture
 def setup(client):
-    client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
+    add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
     with client.app.state.session_factory() as session:
         for ts, st in (
             (T0, status(metrics(30, 55.0, 40, 1000))),
@@ -60,17 +61,15 @@ def setup(client):
 
 def series(client, **kw):
     with client.app.state.session_factory() as session:
-        return station_metrics.series(
-            session, "panelTest", since=T0, until=T0 + 10, now=T0 + 12, **kw
-        )
+        return node_metrics.series(session, "panelTest", since=T0, until=T0 + 10, now=T0 + 12, **kw)
 
 
 def test_one_row_per_status(setup):
     with setup.app.state.session_factory() as session:
-        rows = session.query(StationMetric).order_by(StationMetric.ts).all()
+        rows = session.query(NodeMetric).order_by(NodeMetric.ts).all()
 
     assert [r.cpu_pct for r in rows] == [30, 90, 50]
-    assert rows[1].throttled == 0x50005 and rows[1].ptzview_rss_mb == 120.0
+    assert rows[1].throttled == 0x50005 and rows[1].processes["osmiracam-player"]["rss_mb"] == 120.0
     assert rows[0].net["eth0"]["rx_mbps"] == 16.0
 
 
@@ -117,20 +116,20 @@ def test_latest(setup):
     assert latest["under_voltage_now"] is False and latest["since_boot"] is False
 
 
-def test_station_without_figures(client):
-    client.post("/api/stations", json={"id": "quiet", "label": "Quiet"})
+def test_instance_without_figures(client):
+    add_node_instance(client, {"id": "quiet", "label": "Quiet"})
 
-    body = client.get("/api/stations/quiet/metrics").json()
+    body = client.get("/api/nodes/quiet/metrics").json()
 
     assert body["latest"] is None and body["summary"]["samples"] == 0
 
 
 def test_api(setup):
     ok = setup.get(
-        "/api/stations/panelTest/metrics",
+        "/api/nodes/panelTest/metrics",
         params={"since": "1970-01-12T13:46:40Z", "until": "1970-01-12T13:46:50Z", "points": 10},
     )
 
     assert ok.status_code == 200
     assert ok.json()["series"]["cpu_pct"][:3] == [30.0, 90.0, 50.0]
-    assert setup.get("/api/stations/nope/metrics").status_code == 404
+    assert setup.get("/api/nodes/nope/metrics").status_code == 404

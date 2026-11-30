@@ -1,4 +1,4 @@
-<label class="wide" id="srt-address">SRT address for the stations
+<label class="wide" id="srt-address">SRT address for the instances
   <span class="override">
     <input name="srt_address" value="{{ form.srt_address }}" class="mono" autocomplete="off"
            placeholder="empty: API host, port 8890" pattern="[A-Za-z0-9.\-\[\]]+:\d{1,5}">
@@ -6,5 +6,5 @@
             hx-target="#srt-address" hx-swap="outerHTML">Detect</button>
   </span>
   {% if message %}<small class="{{ 'ok' if ok else 'warn' }}">{{ message }}</small>
-  {% else %}<small>host:port the stations call to read streams (<code>srtAddress</code> of MediaMTX). Detect reads it from MediaMTX.</small>{% endif %}
+  {% else %}<small>host:port the instances call to read streams (<code>srtAddress</code> of MediaMTX). Detect reads it from MediaMTX.</small>{% endif %}
 </label>

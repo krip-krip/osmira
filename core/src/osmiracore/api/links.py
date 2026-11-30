@@ -26,7 +26,7 @@ def list_links(
     until: datetime | None = None,
 ) -> list[LinkSummary]:
     """Links seen in the period (default: since the Core started), one per pair
-    of ends: source_server, server_station, source_station (direct). Times: ISO
+    of ends: source_server, server_instance, source_instance (direct). Times: ISO
     8601, e.g. since=2026-11-27T18:00:00Z."""
     return links.list_links(
         session,

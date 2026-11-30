@@ -18,7 +18,7 @@ def get_bus(request: Request) -> EventBus:
 
 
 # Every route that changes the database calls bus.sync(session) afterwards,
-# so that connected stations hear about it.
+# so that connected instances hear about it.
 BusDep = Annotated[EventBus, Depends(get_bus)]
 
 

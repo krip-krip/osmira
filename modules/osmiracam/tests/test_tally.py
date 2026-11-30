@@ -1,7 +1,14 @@
 """Tally and UMD from the Core: player inputs, osmiracam-player.conf, light bar."""
 
 import pytest
-from conftest import FakeSpawner, cam, conf_path, core_config, until
+from conftest import (
+    FakeSpawner,
+    cam,
+    conf_path,
+    core_config,
+    node_state,
+    until,
+)
 from osmira_agent.core_client import CoreEvent
 from test_instance import TWO_CAMS, FakeCore, FakePlayer, make_agent, ptz_cam
 from test_pilot import DS4, PAD, SwitchCore, agent_with_pilot, control_config
@@ -54,14 +61,14 @@ async def test_state_event_sets_every_source_and_only_pushes_changes(settings):
     ]
     state = {"config_version": "sha256:v1", "selections": [], "sources": sources}
 
-    await agent.on_event(CoreEvent("state", state))
+    await agent.on_event(CoreEvent("state", node_state(state)))
 
     assert player.tallies == [(2, "pvw")]
     assert player.labels[-1] == (2, "WIDE")
     # After a reconnection, a state without the forced text: back to the label.
     player.tallies.clear()
     state["sources"] = [{"source_id": "cam2", "tally": "off", "umd": "CAM2"}]
-    await agent.on_event(CoreEvent("state", state))
+    await agent.on_event(CoreEvent("state", node_state(state)))
     assert player.tallies == [(2, "off")]
     assert player.labels[-1] == (2, "CAM2")
 
@@ -70,7 +77,9 @@ async def test_state_from_an_older_core_leaves_tally_as_is(settings):
     agent, player = await started(settings)
     await agent.on_event(CoreEvent("tally", {"source_id": "cam1", "tally": "pgm"}))
 
-    await agent.on_event(CoreEvent("state", {"config_version": "sha256:v1", "selections": []}))
+    await agent.on_event(
+        CoreEvent("state", node_state({"config_version": "sha256:v1", "selections": []}))
+    )
 
     assert cam(agent).tally == {"cam1": "pgm"}
 

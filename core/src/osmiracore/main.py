@@ -22,12 +22,13 @@ from osmiracore.api import (
     catalog,
     drivers,
     input_profiles,
+    instances,
     links,
     matrix,
     media_servers,
+    nodes,
     sources,
     srt,
-    stations,
     tally,
 )
 from osmiracore.db import init_db, make_engine
@@ -77,7 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.bus = EventBus(asyncio.get_running_loop())
         close_on_signals(app.state.bus.close)  # end the SSE streams first at shutdown
         with app.state.session_factory() as session:
-            app.state.bus.sync(session)  # remember the starting state of every station
+            app.state.bus.sync(session)  # remember the starting state of every instance
         # SRT statistics from the media servers (ADR 0010). Local servers: no proxy.
         async with httpx2.AsyncClient(timeout=3.0, trust_env=False) as http:
             app.state.http = http  # also used for live MediaMTX queries
@@ -123,7 +124,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(sources.router)
     app.include_router(drivers.router)
     app.include_router(catalog.router)
-    app.include_router(stations.router)
+    app.include_router(nodes.router)
+    app.include_router(instances.router)
     app.include_router(input_profiles.router)
     app.include_router(matrix.router)
     app.include_router(media_servers.router)

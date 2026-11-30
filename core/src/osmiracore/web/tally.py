@@ -73,7 +73,7 @@ def _message(exc: Exception) -> str:
 def _context(session: SessionDep, error: str | None) -> dict[str, object]:
     return {
         "states": tally.list_states(session),
-        "stations": tally.stations_decoding(session),
+        "instances": tally.instances_decoding(session),
         "error": error,
     }
 

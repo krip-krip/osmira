@@ -57,7 +57,7 @@ def test_minimal_source_uses_defaults(client):
 
     source = client.post("/api/sources", json=body).json()
 
-    # Format not declared: auto (the stations play what they receive).
+    # Format not declared: auto (the instances play what they receive).
     assert source["media"]["codec"] is None
     assert source["media"]["width"] is None
     assert source["media"]["fps"] is None

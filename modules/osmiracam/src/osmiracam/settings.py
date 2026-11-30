@@ -46,7 +46,7 @@ class OsmiraCamSettings:
     player: PlayerSettings
     # Where the instance keeps its files (selection, slots, player conf).
     state_dir: Path
-    # Sign SRT connections with station=<id> in the MediaMTX streamid (ADR 0010).
+    # Sign SRT connections with instance=<id> in the MediaMTX streamid (ADR 0010).
     tag_srt_streamid: bool = True
     control: ControlSettings = field(default_factory=ControlSettings)
 

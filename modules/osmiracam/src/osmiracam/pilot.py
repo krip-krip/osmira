@@ -3,7 +3,7 @@
 Puts together what control/ provides: gamepads (evdev) → operator feedback
 → mapping (profile from the Core, or the built-in one) → controller → camera
 drivers. The agent tells it:
-- the configuration: which cameras this station may control (their
+- the configuration: which cameras this instance may control (their
   "control" block), the gamepad profile, the output the gamepad follows;
 - the camera shown on that output: it becomes the controlled camera (the
   old one is stopped first);
@@ -22,7 +22,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from osmiracam.config import StationConfig
+from osmiracam.config import InstanceConfig
 from osmiracam.control import drivers, profiles
 from osmiracam.control.actions import Action, SelectSource
 from osmiracam.control.controller import Controller, CreateDriver
@@ -74,7 +74,7 @@ class Pilot:
 
     # --- what the agent tells ---------------------------------------------------------
 
-    async def apply(self, config: StationConfig) -> None:
+    async def apply(self, config: InstanceConfig) -> None:
         """Controllable cameras, gamepad profile and followed output of a new
         configuration. Then the agent calls follow()."""
         await self._controller.set_cameras(
@@ -86,14 +86,14 @@ class Pilot:
             await self._mapper.set_profiles(self._profiles(config.input_profile))
 
     async def follow(self, camera_id: str | None) -> None:
-        """The camera shown on the followed output: drive it if this station
+        """The camera shown on the followed output: drive it if this instance
         may (the camera driven before is stopped first)."""
         if camera_id != self._controller.target:
             await self._controller.set_target(camera_id)
             if self._controller.target is not None:
                 log.info("driving camera %s", self._controller.target)
             elif camera_id is not None:
-                log.info("camera %s shown, not controllable from this station", camera_id)
+                log.info("camera %s shown, not controllable from this instance", camera_id)
 
     def refresh_feedback(self) -> None:
         """A tally changed: update the light bar now rather than at the next period."""
@@ -151,7 +151,7 @@ class Pilot:
             await self._controller.close()  # stop confirmed (or logged), then close
 
     def status(self) -> dict[str, Any]:
-        """Part of the station status sent to the Core."""
+        """Part of the instance status sent to the Core."""
         target = self._controller.target
         driver = self._controller.driver(target) if target else None
         return {

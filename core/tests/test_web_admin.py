@@ -1,4 +1,4 @@
-"""Admin pages: sources, stations, rights. Same rules as the REST API."""
+"""Admin pages: sources, instances, rights. Same rules as the REST API."""
 
 import pytest
 
@@ -130,45 +130,85 @@ def test_unknown_source_page_is_404(client):
     assert client.get("/sources/nope").status_code == 404
 
 
-# --- stations -----------------------------------------------------------------
+# --- nodes and instances --------------------------------------------------------
 
-STATION_FORM = {"id": "panelTest", "label": "Cadreur 1", "max_decoders": "4", "outputs": "1"}
+NODE_FORM = {"id": "panelTest", "label": "Pi 1", "max_decoders": "4", "outputs": "2"}
+INSTANCE_FORM = {
+    "id": "panelTest",
+    "label": "Cadreur 1",
+    "node_id": "panelTest",
+    "module": "osmiracam",
+    "outputs": "1",
+    "enabled": "true",
+}
 
 
-def test_create_station_then_go_to_its_rights(client):
-    response = client.post("/stations/new", data=STATION_FORM, follow_redirects=False)
+def test_create_node_then_add_an_instance(client):
+    response = client.post("/nodes/new", data=NODE_FORM, follow_redirects=False)
 
     assert response.status_code == 303
-    assert response.headers["location"] == "/stations/panelTest/rights"
-    assert client.get("/api/stations/panelTest").json()["label"] == "Cadreur 1"
+    assert response.headers["location"] == "/instances/new?node_id=panelTest"
+    page = client.get("/instances/new?node_id=panelTest").text
+    assert '<option value="panelTest" selected>' in page
 
 
-def test_station_list_shows_capacity(client):
-    client.post("/stations/new", data=STATION_FORM)
+def test_node_list_shows_capacity(client):
+    client.post("/nodes/new", data=NODE_FORM)
+    client.post("/instances/new", data=INSTANCE_FORM)
 
-    page = client.get("/stations").text
+    page = client.get("/nodes").text
 
-    assert "Cadreur 1" in page and "0 / 4" in page
+    assert "Pi 1" in page and "0 / 4" in page and "1 / 2" in page
 
 
-def test_edit_station_and_refuse_bad_values(client):
-    client.post("/stations/new", data=STATION_FORM)
+def test_node_with_instances_is_not_deleted(client):
+    client.post("/nodes/new", data=NODE_FORM)
+    client.post("/instances/new", data=INSTANCE_FORM)
 
-    ok = client.post("/stations/panelTest", data={**STATION_FORM, "outputs": "2"})
-    bad = client.post("/stations/panelTest", data={**STATION_FORM, "outputs": "0"})
+    page = client.post("/nodes/panelTest/delete")
+
+    assert page.status_code == 422 and "move or delete them first" in page.text
+    assert client.get("/api/nodes/panelTest").status_code == 200
+
+
+def test_create_instance_then_go_to_its_rights(client):
+    client.post("/nodes/new", data=NODE_FORM)
+    response = client.post("/instances/new", data=INSTANCE_FORM, follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/instances/panelTest/rights"
+    created = client.get("/api/instances/panelTest").json()
+    assert (created["label"], created["node_id"], created["enabled"]) == (
+        "Cadreur 1",
+        "panelTest",
+        True,
+    )
+
+
+def test_edit_instance_and_refuse_bad_values(client):
+    client.post("/nodes/new", data=NODE_FORM)
+    client.post("/instances/new", data=INSTANCE_FORM)
+
+    ok = client.post("/instances/panelTest", data={**INSTANCE_FORM, "outputs": "2"})
+    bad = client.post("/instances/panelTest", data={**INSTANCE_FORM, "outputs": "0"})
+    too_many = client.post("/instances/panelTest", data={**INSTANCE_FORM, "outputs": "3"})
+    unticked = {k: v for k, v in INSTANCE_FORM.items() if k != "enabled"}
+    disabled = client.post("/instances/panelTest", data=unticked)
 
     assert ok.status_code == 200  # after the redirect
-    assert client.get("/api/stations/panelTest").json()["outputs"] == 2
-    assert bad.status_code == 422
-    assert "outputs:" in bad.text
+    assert bad.status_code == 422 and "outputs:" in bad.text
+    assert too_many.status_code == 422 and "node &#39;panelTest&#39; has 2 outputs" in too_many.text
+    assert disabled.status_code == 200
+    assert client.get("/api/instances/panelTest").json()["enabled"] is False
 
 
-def test_delete_station(client):
-    client.post("/stations/new", data=STATION_FORM)
+def test_delete_instance(client):
+    client.post("/nodes/new", data=NODE_FORM)
+    client.post("/instances/new", data=INSTANCE_FORM)
 
-    client.post("/stations/panelTest/delete")
+    client.post("/instances/panelTest/delete")
 
-    assert client.get("/api/stations/panelTest").status_code == 404
+    assert client.get("/api/instances/panelTest").status_code == 404
 
 
 # --- rights -------------------------------------------------------------------
@@ -176,21 +216,22 @@ def test_delete_station(client):
 
 @pytest.fixture
 def setup(client):
-    client.post("/stations/new", data={**STATION_FORM, "max_decoders": "1"})
+    client.post("/nodes/new", data={**NODE_FORM, "max_decoders": "1"})
+    client.post("/instances/new", data=INSTANCE_FORM)
     for n in (1, 2):
         client.post("/sources/new", data={**SOURCE_FORM, "id": f"cam{n}", "label": f"CAM {n}"})
     return client
 
 
 def save_right(client, source_id: str, **fields):
-    return client.post(f"/stations/panelTest/rights/{source_id}", data=fields)
+    return client.post(f"/instances/panelTest/rights/{source_id}", data=fields)
 
 
 def test_rights_page_lists_every_source(setup):
-    page = setup.get("/stations/panelTest/rights").text
+    page = setup.get("/instances/panelTest/rights").text
 
     assert "CAM 1" in page and "CAM 2" in page
-    assert "Decoding <strong>0</strong> of 1" in page
+    assert "decodes <strong>0</strong> of 1" in page
     assert page.count(">Add<") == 2
 
 
@@ -199,7 +240,7 @@ def test_add_a_right(setup):
 
     assert response.status_code == 200
     assert 'id="rights"' in response.text and "<html" not in response.text
-    rights = setup.get("/api/stations/panelTest/rights").json()
+    rights = setup.get("/api/instances/panelTest/rights").json()
     assert rights == [
         {"source_id": "cam1", "position": 1, "decode": True, "view": True, "control": False}
     ]
@@ -216,20 +257,20 @@ def test_refused_right_shows_the_reason_and_keeps_input(setup):
     assert "&#39;view&#39; requires &#39;decode&#39;" in nested.text
     assert "already used by &#39;cam1&#39;" in taken.text
     assert 'value="1"' in taken.text
-    assert len(setup.get("/api/stations/panelTest/rights").json()) == 1
+    assert len(setup.get("/api/instances/panelTest/rights").json()) == 1
 
 
 def test_remove_a_right(setup):
     save_right(setup, "cam1", position="1", decode="on")
 
-    response = setup.post("/stations/panelTest/rights/cam1/delete")
+    response = setup.post("/instances/panelTest/rights/cam1/delete")
 
     assert response.status_code == 200
-    assert setup.get("/api/stations/panelTest/rights").json() == []
+    assert setup.get("/api/instances/panelTest/rights").json() == []
 
 
-def test_rights_change_reaches_the_station(setup):
-    with setup.stream("GET", "/api/stations/panelTest/events") as stream:
+def test_rights_change_reaches_the_instance(setup):
+    with setup.stream("GET", "/api/nodes/panelTest/events") as stream:
         lines = stream.iter_lines()
         while next(lines) != "":  # skip the initial state event
             pass

@@ -7,7 +7,7 @@
 </div>
 <p class="hint">
   MediaMTX servers whose API the Core reads every few seconds for SRT statistics
-  (source → server and server → station links). Read only: nothing changes on
+  (source → server and server → instance links). Read only: nothing changes on
   the server, and the picture never depends on it.
 </p>
 {% if not servers %}
@@ -15,7 +15,7 @@
 {% else %}
 <div class="scroll">
   <table class="list">
-    <thead><tr><th>Id</th><th>Label</th><th>API</th><th>SRT for stations</th><th>State</th><th>MediaMTX</th><th>Paths</th><th></th></tr></thead>
+    <thead><tr><th>Id</th><th>Label</th><th>API</th><th>SRT for instances</th><th>State</th><th>MediaMTX</th><th>Paths</th><th></th></tr></thead>
     <tbody>
       {% for s in servers %}{% set st = s.state %}
       <tr>

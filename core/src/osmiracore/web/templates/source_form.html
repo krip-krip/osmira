@@ -38,7 +38,7 @@
     <label>Frame rate <input name="fps" value="{{ form.fps }}" type="number" min="1" max="120" placeholder="auto"></label>
     <p class="note wide">
       Codec, size and frame rate are optional: leave them on <em>auto</em> and the
-      Sources page shows what the stations actually receive. A declared value
+      Sources page shows what the instances actually receive. A declared value
       becomes an expectation: a different stream is flagged.
     </p>
   </fieldset>
@@ -47,7 +47,7 @@
     <legend>Camera</legend>
     <label class="check wide">
       <input type="checkbox" name="controllable" value="true" {% if form.controllable %}checked{% endif %}>
-      Controllable (PTZ camera): the stations with the <em>control</em> right drive it
+      Controllable (PTZ camera): the instances with the <em>control</em> right drive it
     </label>
     <div class="contents control-fields">
     <label>Driver
@@ -58,7 +58,7 @@
           <option value="{{ d.name }}" {% if form.driver == d.name %}selected{% endif %}>{{ d.label or d.name }} · {{ d.name }}{% if d.declarative %} (Core){% endif %}</option>
         {% endfor %}
         {% if form.driver != "none" and form.driver not in drivers %}
-          <option value="{{ form.driver }}" selected>{{ form.driver }} (not reported by any station)</option>
+          <option value="{{ form.driver }}" selected>{{ form.driver }} (not reported by any instance)</option>
         {% endif %}
       </select>
       <small>Drivers written in the Core (<a href="/drivers">Drivers</a> page) and drivers built into the agents that reported them.</small>
@@ -84,7 +84,7 @@
 
 {% if not is_new %}
 <form method="post" action="/sources/{{ form.id }}/delete" class="danger-zone"
-      onsubmit="return confirm('Delete source {{ form.id }}? Its station rights and matrix selections go with it.')">
+      onsubmit="return confirm('Delete source {{ form.id }}? Its instance rights and matrix selections go with it.')">
   <button type="submit" class="danger">Delete this source</button>
 </form>
 {% endif %}

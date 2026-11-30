@@ -1,7 +1,7 @@
 """Controller: applies generic actions to the controlled camera (ADR 0015).
 
 Knows no device and no camera brand. It keeps:
-- one driver per camera this station may control (right "control");
+- one driver per camera this instance may control (right "control");
 - the controlled camera (the target), the shown one by default;
 - for each axis, the latest speed and the device (source) that set it: the
   last command wins, axis by axis.
@@ -61,7 +61,7 @@ class Controller:
     # --- cameras and target ---------------------------------------------------
 
     async def set_cameras(self, cameras: dict[str, ControlParams]) -> None:
-        """Cameras this station may control now. Drivers of removed or changed
+        """Cameras this instance may control now. Drivers of removed or changed
         cameras are stopped and closed; new ones are created and started."""
         for camera_id in list(self._drivers):
             if cameras.get(camera_id) != self._params[camera_id]:
@@ -90,7 +90,7 @@ class Controller:
     async def set_target(self, camera_id: str | None) -> None:
         """Control another camera (None: none). The old one is stopped first."""
         if camera_id not in self._drivers:
-            camera_id = None  # not controllable by this station
+            camera_id = None  # not controllable by this instance
         if camera_id == self._target:
             return
         old = self._drivers.get(self._target) if self._target else None

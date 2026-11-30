@@ -1,22 +1,22 @@
-{#- Reloaded every 5 s: online state follows the stations' heartbeat. -#}
-<div id="stations" hx-get="/stations/table" hx-trigger="every 5s" hx-swap="outerHTML">
+{#- Reloaded every 5 s: online state follows the nodes' heartbeat. -#}
+<div id="nodes" hx-get="/nodes/table" hx-trigger="every 5s" hx-swap="outerHTML">
 {% if not rows %}
-  <p class="empty">No station yet.</p>
+  <p class="empty">No node yet.</p>
 {% else %}
 <div class="scroll">
-  <table class="list stations">
+  <table class="list nodes">
     <thead>
       <tr>
-        <th>Station</th><th>Status</th><th>Agent</th><th>Config</th><th>Showing</th>
+        <th>Node</th><th>Status</th><th>Agent</th><th>Config</th><th>Instances</th>
         <th>Decoding</th><th>Outputs</th><th>Hardware</th><th></th>
       </tr>
     </thead>
     <tbody>
-      {% for row in rows %}{% set s = row.station %}{% set st = row.status %}{% set info = st.status %}
+      {% for row in rows %}{% set n = row.node %}{% set st = row.status %}{% set info = st.status %}
       <tr>
         <td>
-          <a class="station-id" href="/stations/{{ s.id }}/rights">{{ s.id }}</a>
-          <span class="sub">{{ s.label }}</span>
+          <a class="node-id" href="/nodes/{{ n.id }}">{{ n.id }}</a>
+          <span class="sub">{{ n.label }}</span>
         </td>
         <td>
           {% if st.online %}
@@ -33,19 +33,13 @@
           {% else %}<span class="warn" title="{{ info.config_version }}">✗ outdated</span>{% endif %}
         </td>
         <td>
-          {% if info and info.player.running and info.player.outputs %}
-            {% for out in info.player.outputs %}
-              <span class="output-state">out {{ out.output }} :
-              {% if out.connected is false %}<span class="warn" title="no screen found when the player started">no screen</span>{% if out.selected_source %} <span class="sub">({{ out.selected_source }} kept)</span>{% endif %}
-              {% else %}{{ out.shown_source or "–" }}{% if out.screen %} <span class="sub">{{ out.screen }}</span>{% endif %}{% endif %}
-              </span>
-            {% endfor %}
-          {% elif info and info.player.running %}{{ info.player.shown_source or "–" }}
-          {% elif info %}<span class="warn">player stopped</span>
-          {% else %}–{% endif %}
+          {% for item in row.instances %}{% set i = item.instance %}{% set r = item.report %}
+            <span class="output-state"><a href="/instances/{{ i.id }}">{{ i.id }}</a>
+            <span class="sub">{{ i.module }}{% if not i.enabled %}, disabled{% elif r and st.online %}, {% if r.state == "running" %}running{% else %}<span class="warn" title="{{ r.error or '' }}">{{ r.state }}</span>{% endif %}{% endif %}</span></span>
+          {% else %}<a href="/instances/new?node_id={{ n.id }}">add one</a>{% endfor %}
         </td>
-        <td>{{ row.decoding }} / {{ s.max_decoders }}</td>
-        <td>{{ s.outputs }}</td>
+        <td>{{ row.decoding }} / {{ n.max_decoders }}</td>
+        <td>{{ row.used_outputs }} / {{ n.outputs }}</td>
         <td class="hardware">
           {% if info %}{% set hw = info.hardware %}{% set sys = info.system %}
             {{ hw.model or hw.arch or "–" }}
@@ -56,7 +50,7 @@
             </span>
           {% else %}<span class="muted">never seen</span>{% endif %}
         </td>
-        <td class="actions"><a href="/stations/{{ s.id }}/metrics">Metrics</a> · <a href="/stations/{{ s.id }}/rights">Rights</a> · <a href="/stations/{{ s.id }}">Edit</a></td>
+        <td class="actions"><a href="/nodes/{{ n.id }}/metrics">Metrics</a> · <a href="/nodes/{{ n.id }}">Edit</a></td>
       </tr>
       {% endfor %}
     </tbody>

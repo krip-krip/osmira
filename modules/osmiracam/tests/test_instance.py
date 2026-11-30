@@ -16,6 +16,9 @@ from conftest import (
     conf_path,
     core_config,
     instance_dir,
+    instance_status,
+    node_config,
+    node_state,
     save_config,
     stored_version,
     until,
@@ -32,7 +35,7 @@ TWO_CAMS = [("cam1", 1, True), ("cam2", 2, True)]
 
 
 def two_outputs(config: dict) -> dict:
-    config["station"]["outputs"] = 2
+    config["instance"]["outputs"] = 2
     return config
 
 
@@ -45,7 +48,7 @@ class FakeCore:
         self.down = False
         self.connections = 0
         self.statuses: list[dict] = []
-        self.unknown_station = False
+        self.unknown_node = False
         self._stream: asyncio.Queue[bytes | None] | None = None
 
     def handler(self, request: httpx2.Request) -> httpx2.Response:
@@ -54,14 +57,14 @@ class FakeCore:
         if request.url.path.endswith("/events"):
             return self._events()
         if request.url.path.endswith("/status"):
-            if self.unknown_station:
-                return httpx2.Response(404, json={"detail": "station 'panelTest' not found"})
+            if self.unknown_node:
+                return httpx2.Response(404, json={"detail": "node 'panelTest' not found"})
             self.statuses.append(json.loads(request.content))
             return httpx2.Response(204)
         etag = f'"{self.config["version"]}"'
         if request.headers.get("if-none-match") == etag:
             return httpx2.Response(304, headers={"ETag": etag})
-        return httpx2.Response(200, json=self.config, headers={"ETag": etag})
+        return httpx2.Response(200, json=node_config(self.config), headers={"ETag": etag})
 
     def _events(self) -> httpx2.Response:
         self.connections += 1
@@ -233,7 +236,7 @@ async def test_new_source_only_touches_its_input(settings):
 
 
 def settings_url(source_id: str) -> str:
-    return f"srt://192.168.104.253:8890?mode=caller&streamid=read:{source_id}:::station=panelTest"
+    return f"srt://192.168.104.253:8890?mode=caller&streamid=read:{source_id}:::instance=panelTest"
 
 
 async def test_removed_source_disables_its_input_only(settings):
@@ -338,10 +341,10 @@ async def test_core_outage_keeps_player_running(settings):
     assert agent.version == "sha256:v1"
 
 
-async def test_local_copy_of_another_station_is_ignored(settings):
-    other = core_config([("cam1", 1, True)])
-    other["station"]["id"] = "otherStation"
-    save_config(settings, other)
+async def test_local_copy_of_another_node_is_ignored(settings):
+    other = node_config(core_config([("cam1", 1, True)]))
+    other["node"]["id"] = "otherNode"
+    NodeConfigStore(settings.state_dir).save(other)
     spawner = FakeSpawner()
     agent = make_agent(settings, FakeCore(None), spawner)
 
@@ -409,7 +412,7 @@ async def test_state_event_selects_every_output(settings):
 
     selections = [{"output": 1, "source_id": "cam2"}, {"output": 2, "source_id": "cam1"}]
     await agent.on_event(
-        CoreEvent("state", {"config_version": "sha256:v1", "selections": selections})
+        CoreEvent("state", node_state({"config_version": "sha256:v1", "selections": selections}))
     )
 
     await until(lambda: player.selects[-1:] == [2] and player.output_selects[-1:] == [(2, 1)])
@@ -493,7 +496,7 @@ async def test_state_event_syncs_config_and_selection(settings):
     await agent.start()
 
     state = {"config_version": "sha256:v2", "selections": [{"output": 1, "source_id": "cam2"}]}
-    await agent.on_event(CoreEvent("state", state))
+    await agent.on_event(CoreEvent("state", node_state(state)))
 
     assert agent.version == "sha256:v2"
     await until(lambda: player.selects[-1:] == [2])
@@ -550,15 +553,15 @@ async def test_status_maps_player_inputs_to_sources(settings):
     status = await agent.status()
 
     assert status["config_version"] == "sha256:v1"
-    assert status["player"]["running"] is True
-    assert status["player"]["shown_source"] == "cam2"
-    cams = status["player"]["sources"]
+    assert instance_status(status)["player"]["running"] is True
+    assert instance_status(status)["player"]["shown_source"] == "cam2"
+    cams = instance_status(status)["player"]["sources"]
     assert [c["source_id"] for c in cams] == ["cam1", "cam2"]  # free inputs left out
     assert cams[0]["fps"] == 49.9 and cams[0]["width"] == 1920 and cams[0]["decode_errors"] == 3
     assert cams[0]["srt"]["lost"] == 4  # receiver-side SRT figures passed through
     assert status["system"]["cma_free_mb"] == 71
     assert status["system"]["temp_c"] == 51.6
-    assert status["player"]["outputs"] == [
+    assert instance_status(status)["player"]["outputs"] == [
         {
             "output": 1,
             "connected": True,
@@ -609,9 +612,9 @@ async def test_status_goes_at_once_after_a_switch(settings):
     await asyncio.wait_for(task, 2)
 
 
-async def test_unknown_station_is_logged_once(settings, caplog):
+async def test_unknown_node_is_logged_once(settings, caplog):
     core = FakeCore(core_config(TWO_CAMS))
-    core.unknown_station = True
+    core.unknown_node = True
     agent = make_agent(settings, core, FakeSpawner())
     stop = asyncio.Event()
 

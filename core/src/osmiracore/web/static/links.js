@@ -17,38 +17,38 @@
     ticks: { stroke: C.grid },
   });
   const series = (label, stroke, scale, dash) => ({ label, stroke, width: 1.5, scale, spanGaps: false, dash });
-  // Media server side (solid) and station side (dashed) of a link: a source ->
-  // server link has only the first, a direct source -> station link only the
-  // second, a server -> station link both.
+  // Media server side (solid) and instance side (dashed) of a link: a source ->
+  // server link has only the first, a direct source -> instance link only the
+  // second, a server -> instance link both.
   const kind = root.dataset.kind;
-  const server = kind !== "source_station";
-  const station = kind !== "source_server";
-  const both = (a, b) => [...(server ? [a] : []), ...(station ? [b] : [])];
+  const server = kind !== "source_instance";
+  const instance = kind !== "source_server";
+  const both = (a, b) => [...(server ? [a] : []), ...(instance ? [b] : [])];
   const DASH = [5, 4];
 
   const charts = {
     rtt: {
-      series: both(series("media server RTT ms", C.a, "y"), series("station RTT ms", C.a, "y", DASH)),
+      series: both(series("media server RTT ms", C.a, "y"), series("instance RTT ms", C.a, "y", DASH)),
       axes: [axis("ms")],
-      data: (d) => both(d.rtt_ms, d.station_rtt_ms),
+      data: (d) => both(d.rtt_ms, d.instance_rtt_ms),
     },
     loss: {
       series: [
-        ...both(series("media server loss %", C.d, "y"), series("station loss %", C.d, "y", DASH)),
-        ...both(series("media server retrans/s", C.b, "r"), series("station retrans/s", C.b, "r", DASH)),
+        ...both(series("media server loss %", C.d, "y"), series("instance loss %", C.d, "y", DASH)),
+        ...both(series("media server retrans/s", C.b, "r"), series("instance retrans/s", C.b, "r", DASH)),
       ],
       axes: [axis("%"), axis("/s", "r", 1)],
       data: (d) => [
-        ...both(d.loss_percent, d.station_loss_percent),
-        ...both(d.retrans_per_s, d.station_retrans_per_s),
+        ...both(d.loss_percent, d.instance_loss_percent),
+        ...both(d.retrans_per_s, d.instance_retrans_per_s),
       ],
     },
     mbps: {
-      series: root.dataset.kind === "source_station"
+      series: root.dataset.kind === "source_instance"
         ? [series("received Mb/s", C.c, "y")]
-        : [series("media server Mb/s", C.a, "y"), series("station Mb/s", C.c, "y")],
+        : [series("media server Mb/s", C.a, "y"), series("instance Mb/s", C.c, "y")],
       axes: [axis("Mb/s")],
-      data: (d) => (root.dataset.kind === "source_station" ? [d.station_mbps] : [d.mbps, d.station_mbps]),
+      data: (d) => (root.dataset.kind === "source_instance" ? [d.instance_mbps] : [d.mbps, d.instance_mbps]),
     },
     fps: {
       series: [series("fps", C.c, "y"), series("decode errors", C.d, "e")],
@@ -58,10 +58,10 @@
     dropped: {
       series: both(
         series(kind === "source_server" ? "media server: too late" : "media server dropped", C.d, "y"),
-        series("station dropped", C.d, "y", DASH),
+        series("instance dropped", C.d, "y", DASH),
       ),
       axes: [axis("packets")],
-      data: (d) => both(d.dropped, d.station_dropped),
+      data: (d) => both(d.dropped, d.instance_dropped),
     },
   };
 

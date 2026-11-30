@@ -1,10 +1,12 @@
-"""Station status (heartbeat): POST/GET /api/stations/{id}/status and its display."""
+"""Node status (heartbeat): POST/GET /api/nodes/{id}/status, with what its
+instances report, and its display."""
 
 import time
 
 import pytest
+from conftest import add_node_instance, node_status
 
-from osmiracore.models import Station
+from osmiracore.models import Node
 from osmiracore.services import status as heartbeat
 
 
@@ -13,6 +15,8 @@ def status_body(config_version: str | None = None, **extra) -> dict:
         "agent_version": "0.1.0",
         "hostname": "panelTest",
         "addresses": ["10.7.1.30", "100.83.219.117"],
+        # The node's version (in the node status) and the instance's.
+        "node_config_version": config_version,
         "config_version": config_version,
         "selected_source": "cam1",
         "player": {
@@ -43,29 +47,30 @@ def status_body(config_version: str | None = None, **extra) -> dict:
 
 @pytest.fixture
 def setup(client):
-    client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
+    add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
     client.post(
         "/api/sources", json={"id": "cam1", "label": "CAM 1", "media": {"srt_url": "srt://m"}}
     )
     client.put(
-        "/api/stations/panelTest/rights/cam1", json={"position": 1, "decode": True, "view": True}
+        "/api/instances/panelTest/rights/cam1", json={"position": 1, "decode": True, "view": True}
     )
     return client
 
 
 def current_version(client) -> str:
-    return client.get("/api/stations/panelTest/config").json()["version"]
+    return client.get("/api/nodes/panelTest/config").json()["version"]
 
 
 def post_status(client, body: dict):
-    return client.post("/api/stations/panelTest/status", json=body)
+    """`body`: flat fields of the node and its instance panelTest."""
+    return client.post("/api/nodes/panelTest/status", json=node_status("panelTest", body))
 
 
-def test_never_seen_station_is_offline(setup):
-    st = setup.get("/api/stations/panelTest/status").json()
+def test_never_seen_instance_is_offline(setup):
+    st = setup.get("/api/nodes/panelTest/status").json()
 
     assert st == {
-        "station_id": "panelTest",
+        "node_id": "panelTest",
         "online": False,
         "last_seen": None,
         "seconds_since": None,
@@ -74,15 +79,17 @@ def test_never_seen_station_is_offline(setup):
     }
 
 
-def test_status_makes_the_station_online(setup):
+def test_status_makes_the_instance_online(setup):
     assert post_status(setup, status_body(current_version(setup))).status_code == 204
 
-    st = setup.get("/api/stations/panelTest/status").json()
+    st = setup.get("/api/nodes/panelTest/status").json()
 
     assert st["online"] is True
     assert st["config_up_to_date"] is True
     assert st["status"]["hardware"]["model"].startswith("Raspberry Pi 4")
-    assert st["status"]["player"]["sources"][0]["fps"] == 49.9
+    [instance] = st["status"]["instances"]
+    assert instance["id"] == "panelTest" and instance["state"] == "running"
+    assert instance["status"]["player"]["sources"][0]["fps"] == 49.9
 
 
 def test_config_up_to_date_follows_the_core(setup):
@@ -90,7 +97,7 @@ def test_config_up_to_date_follows_the_core(setup):
 
     setup.put("/api/sources/cam1", json={"label": "WIDE", "media": {"srt_url": "srt://m"}})
 
-    assert setup.get("/api/stations/panelTest/status").json()["config_up_to_date"] is False
+    assert setup.get("/api/nodes/panelTest/status").json()["config_up_to_date"] is False
 
 
 def test_unknown_fields_from_a_newer_agent_are_ignored(setup):
@@ -99,8 +106,8 @@ def test_unknown_fields_from_a_newer_agent_are_ignored(setup):
     assert post_status(setup, body).status_code == 204
 
 
-def test_unknown_station_is_404(client):
-    response = client.post("/api/stations/nope/status", json=status_body())
+def test_unknown_instance_is_404(client):
+    response = client.post("/api/nodes/nope/status", json=status_body())
 
     assert response.status_code == 404
 
@@ -108,16 +115,16 @@ def test_unknown_station_is_404(client):
 def test_offline_after_the_timeout(setup):
     post_status(setup, status_body())
     with setup.app.state.session_factory() as session:
-        station = session.get(Station, "panelTest")
-        soon = heartbeat.station_status(session, station, timeout_s=15, now=time.time() + 10)
-        late = heartbeat.station_status(session, station, timeout_s=15, now=time.time() + 20)
+        node = session.get(Node, "panelTest")
+        soon = heartbeat.node_status(session, node, timeout_s=15, now=time.time() + 10)
+        late = heartbeat.node_status(session, node, timeout_s=15, now=time.time() + 20)
 
     assert soon.online is True
     assert late.online is False
     assert late.seconds_since >= 20
 
 
-def test_matrix_shows_online_stations(setup):
+def test_matrix_shows_online_instances(setup):
     before = setup.get("/api/matrix").json()["destinations"][0]["online"]
     post_status(setup, status_body())
     after = setup.get("/api/matrix").json()["destinations"][0]["online"]
@@ -125,21 +132,31 @@ def test_matrix_shows_online_stations(setup):
     assert (before, after) == (False, True)
 
 
-def test_stations_page_shows_status_and_hardware(setup):
-    assert "never seen" in setup.get("/stations").text
+def test_nodes_page_shows_status_and_hardware(setup):
+    assert "never seen" in setup.get("/nodes").text
 
     post_status(setup, status_body(current_version(setup)))
-    table = setup.get("/stations/table").text
+    table = setup.get("/nodes/table").text
 
     assert 'class="dot online"' in table
     assert "Raspberry Pi 4 Model B Rev 1.5" in table
     assert "✓ up to date" in table
     assert "0.1.0" in table
+    assert "panelTest</a>" in table and "running" in table  # its instance
     assert 'hx-trigger="every 5s"' in table
 
 
+def test_instances_page_shows_the_state_reported_by_the_node(setup):
+    assert "node offline" in setup.get("/instances/table").text
+
+    post_status(setup, status_body())
+
+    table = setup.get("/instances/table").text
+    assert "running" in table and "cam1" in table
+
+
 def two_output_body() -> dict:
-    """Station with 2 outputs: output 1 on a screen showing cam1, output 2
+    """Instance with 2 outputs: output 1 on a screen showing cam1, output 2
     without a screen keeping cam2 (chosen by the Core)."""
     body = status_body()
     body["player"]["outputs"] = [
@@ -164,13 +181,14 @@ def two_output_body() -> dict:
 @pytest.fixture
 def two_outputs(setup):
     setup.put(
-        "/api/stations/panelTest", json={"label": "Cadreur 1", "max_decoders": 4, "outputs": 2}
+        "/api/instances/panelTest",
+        json={"label": "Cadreur 1", "node_id": "panelTest", "outputs": 2},
     )
     setup.post(
         "/api/sources", json={"id": "cam2", "label": "CAM 2", "media": {"srt_url": "srt://m"}}
     )
     setup.put(
-        "/api/stations/panelTest/rights/cam2", json={"position": 2, "decode": True, "view": True}
+        "/api/instances/panelTest/rights/cam2", json={"position": 2, "decode": True, "view": True}
     )
     return setup
 
@@ -178,9 +196,9 @@ def two_outputs(setup):
 def test_output_states_are_kept(two_outputs):
     post_status(two_outputs, two_output_body())
 
-    st = two_outputs.get("/api/stations/panelTest/status").json()
+    st = two_outputs.get("/api/nodes/panelTest/status").json()
 
-    outputs = st["status"]["player"]["outputs"]
+    outputs = st["status"]["instances"][0]["status"]["player"]["outputs"]
     assert [(o["output"], o["connected"], o["screen"]) for o in outputs] == [
         (1, True, "HDMI-A-1 1920x1080@50"),
         (2, False, None),
@@ -188,7 +206,7 @@ def test_output_states_are_kept(two_outputs):
 
 
 def test_matrix_shows_what_each_output_reports(two_outputs):
-    two_outputs.put("/api/stations/panelTest/outputs/1/selection", json={"source_id": "cam2"})
+    two_outputs.put("/api/instances/panelTest/outputs/1/selection", json={"source_id": "cam2"})
     post_status(two_outputs, two_output_body())  # output 1 still shows cam1
 
     dest = two_outputs.get("/api/matrix").json()["destinations"]
@@ -203,7 +221,7 @@ def test_matrix_shows_what_each_output_reports(two_outputs):
     assert "showing cam1" in grid  # chosen cam2, the screen still shows cam1
 
 
-def test_offline_station_reports_nothing(two_outputs):
+def test_offline_instance_reports_nothing(two_outputs):
     post_status(two_outputs, two_output_body())
     with two_outputs.app.state.session_factory() as session:
         late = heartbeat.output_states(session, timeout_s=15, now=time.time() + 20)
@@ -219,19 +237,20 @@ def test_older_agent_gives_output_1_only(setup):
     assert (dest["connected"], dest["screen"], dest["shown"]) == (None, None, "cam1")
 
 
-def test_stations_page_lists_each_output(two_outputs):
+def test_instances_page_lists_each_output(two_outputs):
     post_status(two_outputs, two_output_body())
 
-    table = two_outputs.get("/stations/table").text
+    table = two_outputs.get("/instances/table").text
 
     assert "out 1 :" in table and "HDMI-A-1 1920x1080@50" in table
     assert "out 2 :" in table and "no screen" in table and "(cam2 kept)" in table
 
 
-def test_status_is_deleted_with_its_station(setup):
+def test_status_is_deleted_with_its_node(setup):
     post_status(setup, status_body())
 
-    setup.delete("/api/stations/panelTest")
-    setup.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
+    setup.delete("/api/instances/panelTest")
+    setup.delete("/api/nodes/panelTest")
+    add_node_instance(setup, {"id": "panelTest", "label": "Cadreur 1"})
 
-    assert setup.get("/api/stations/panelTest/status").json()["online"] is False
+    assert setup.get("/api/nodes/panelTest/status").json()["online"] is False

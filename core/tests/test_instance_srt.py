@@ -1,16 +1,17 @@
-"""SRT figures seen by the stations (receiver side, ADR 0013): stored with
+"""SRT figures seen by the instances (receiver side, ADR 0013): stored with
 each status, added up per link across reconnections, curves and pages."""
 
 import pytest
+from conftest import add_node_instance, flat_status
 
-from osmiracore.models import StationSample
-from osmiracore.schemas import PlayerSource, PlayerSrt, PlayerStatus, StationStatusIn
-from osmiracore.services import links, station_metrics
+from osmiracore.models import InstanceSample
+from osmiracore.schemas import NodeStatusIn, PlayerSource, PlayerSrt, PlayerStatus
+from osmiracore.services import links, node_metrics
 from osmiracore.services import status as heartbeat
 
 T0 = 1_000_000.0
-VIA_SERVER = "server_station|mtx|cam1|panelTest"
-DIRECT = "source_station|cam5|panelTest"
+VIA_SERVER = "server_instance|mtx|cam1|panelTest"
+DIRECT = "source_instance|cam5|panelTest"
 
 
 def srt(packets: int, lost: int, dropped: int, rtt: float = 4.0, latency: int = 20) -> PlayerSrt:
@@ -28,9 +29,9 @@ def srt(packets: int, lost: int, dropped: int, rtt: float = 4.0, latency: int = 
     )
 
 
-def status(*cams: tuple[str, int, PlayerSrt | None]) -> StationStatusIn:
+def status(*cams: tuple[str, int, PlayerSrt | None]) -> NodeStatusIn:
     """cams: (source_id, connects, srt)."""
-    return StationStatusIn(
+    return flat_status(
         agent_version="0.1.0",
         player=PlayerStatus(
             running=True,
@@ -47,7 +48,7 @@ def make_setup(client):
     client.post(
         "/api/media-servers", json={"id": "mtx", "label": "MediaMTX", "api_url": "http://m:9997"}
     )
-    client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
+    add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
     client.post(
         "/api/sources",
         json={
@@ -92,9 +93,9 @@ def summaries(client) -> dict[str, links.LinkSummary]:
 def test_srt_figures_are_stored(setup):
     with setup.app.state.session_factory() as session:
         rows = (
-            session.query(StationSample)
-            .filter(StationSample.source_id == "cam1")
-            .order_by(StationSample.ts)
+            session.query(InstanceSample)
+            .filter(InstanceSample.source_id == "cam1")
+            .order_by(InstanceSample.ts)
             .all()
         )
 
@@ -106,23 +107,23 @@ def test_srt_figures_are_stored(setup):
 def test_status_without_srt_is_accepted(setup):
     with setup.app.state.session_factory() as session:
         first = (
-            session.query(StationSample)
-            .filter(StationSample.source_id == "cam5")
-            .order_by(StationSample.ts)
+            session.query(InstanceSample)
+            .filter(InstanceSample.source_id == "cam5")
+            .order_by(InstanceSample.ts)
             .first()
         )
 
     assert first.srt_packets is None
 
 
-def test_station_side_of_a_link_through_the_server(setup):
+def test_instance_side_of_a_link_through_the_server(setup):
     link = summaries(setup)[VIA_SERVER]
 
     # 2000 on the first connection, then the whole 500 of the new one.
-    assert (link.station_packets, link.station_lost, link.station_dropped) == (2500, 45, 4)
-    assert link.station_loss_percent == 1.8
-    assert link.station_rtt_avg_ms == 6.0
-    assert link.station_latency_ms == 80  # the last one negotiated
+    assert (link.instance_packets, link.instance_lost, link.instance_dropped) == (2500, 45, 4)
+    assert link.instance_loss_percent == 1.8
+    assert link.instance_rtt_avg_ms == 6.0
+    assert link.instance_latency_ms == 80  # the last one negotiated
     assert link.packets is None  # no media server sample in this test
 
 
@@ -131,39 +132,39 @@ def test_direct_link_gets_srt_figures(setup):
 
     # No figures before T0 + 5 (input not connected, or older player): the
     # first figures count whole, like after a reconnection.
-    assert (link.station_packets, link.station_lost) == (400, 3)
-    assert link.station_loss_percent == 0.75
+    assert (link.instance_packets, link.instance_lost) == (400, 3)
+    assert link.instance_loss_percent == 0.75
 
 
-def test_series_station_side(setup):
+def test_series_instance_side(setup):
     with setup.app.state.session_factory() as session:
         s = links.series(session, VIA_SERVER, since=T0, until=T0 + 10, points=2)
 
-    assert s.station_rtt_ms == [4.0, 6.0, 8.0]
-    assert s.station_loss_percent == [None, 2.0, 1.0]
-    assert s.station_dropped == [None, 3, 1]
-    assert s.station_retrans_per_s == [None, 8.0, 1.0]
+    assert s.instance_rtt_ms == [4.0, 6.0, 8.0]
+    assert s.instance_loss_percent == [None, 2.0, 1.0]
+    assert s.instance_dropped == [None, 3, 1]
+    assert s.instance_retrans_per_s == [None, 8.0, 1.0]
 
 
-def test_station_page_curves_per_source(setup):
+def test_instance_page_curves_per_source(setup):
     with setup.app.state.session_factory() as session:
-        s = station_metrics.series(session, "panelTest", since=T0, until=T0 + 10, now=T0 + 12)
+        s = node_metrics.series(session, "panelTest", since=T0, until=T0 + 10, now=T0 + 12)
 
     assert s.sources["cam1"]["srt_dropped"] == [None, 3, 1]
     assert s.sources["cam1"]["srt_loss_percent"] == [None, 2.0, 1.0]
     assert s.sources["cam5"]["srt_dropped"] == [None, 0, 0]
 
 
-def test_pages_show_the_station_side(client):
+def test_pages_show_the_instance_side(client):
     make_setup(client)
     for packets, lost, dropped in ((1000, 0, 0), (3000, 40, 7)):
         body = status(("cam5", 1, srt(packets, lost, dropped))).model_dump()
-        assert client.post("/api/stations/panelTest/status", json=body).status_code == 204
+        assert client.post("/api/nodes/panelTest/status", json=body).status_code == 204
 
     table = client.get("/links/table").text
     detail = client.get("/links/detail", params={"id": DIRECT}).text
 
-    assert "station" in table and "2.00 %" in table
-    assert "Dropped (station)" in detail
+    assert "instance" in table and "2.00 %" in table
+    assert "Dropped (instance)" in detail
     assert 'data-chart="rtt"' in detail  # a direct link now has SRT curves
-    assert 'data-chart="srt"' in client.get("/stations/panelTest/metrics").text
+    assert 'data-chart="srt"' in client.get("/nodes/panelTest/metrics").text

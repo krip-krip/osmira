@@ -1,8 +1,9 @@
-"""Source format: auto by default, received format from the stations, warnings."""
+"""Source format: auto by default, received format from the instances, warnings."""
 
 import sqlite3
 
 import pytest
+from conftest import add_node_instance, node_status
 from fastapi.testclient import TestClient
 
 from osmiracore.db import OutdatedSchema
@@ -16,12 +17,13 @@ def player_source(fps: float, width: int = 1920, height: int = 1080) -> dict:
 
 def report(client, *cams: dict) -> None:
     body = {"agent_version": "0.1.0", "player": {"running": True, "sources": list(cams)}}
-    assert client.post("/api/stations/panelTest/status", json=body).status_code == 204
+    sent = node_status("panelTest", body)
+    assert client.post("/api/nodes/panelTest/status", json=sent).status_code == 204
 
 
 @pytest.fixture
 def setup(client):
-    client.post("/api/stations", json={"id": "panelTest", "label": "Cadreur 1"})
+    add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
     client.post(
         "/api/sources", json={"id": "cam1", "label": "CAM 1", "media": {"srt_url": "srt://m"}}
     )
@@ -40,12 +42,12 @@ def test_nothing_received_yet(setup):
     assert source["warnings"] == []
 
 
-def test_received_format_comes_from_the_stations(setup):
+def test_received_format_comes_from_the_instances(setup):
     report(setup, player_source(49.9))
 
     source = setup.get("/api/sources/cam1").json()
 
-    assert source["received"]["station_id"] == "panelTest"
+    assert source["received"]["instance_id"] == "panelTest"
     assert (source["received"]["width"], source["received"]["height"]) == (1920, 1080)
     assert source["received"]["fps"] == 49.9
     assert source["warnings"] == []  # auto: nothing to compare

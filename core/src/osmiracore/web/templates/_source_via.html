@@ -1,16 +1,16 @@
 {#- Via block of the source form, redrawn by htmx whenever it changes. -#}
 <fieldset id="via" hx-post="/sources/via" hx-trigger="change" hx-include="closest form"
           hx-target="this" hx-swap="outerHTML">
-  <legend>Via (how stations receive the stream)</legend>
+  <legend>Via (how instances receive the stream)</legend>
 
   <div class="choices wide" role="radiogroup" aria-label="via">
     <label class="choice">
       <input type="radio" name="via" value="media_server" {% if form.via == "media_server" %}checked{% endif %}>
-      <span><strong>Via a media server</strong><small>A path of a MediaMTX the stations read from.</small></span>
+      <span><strong>Via a media server</strong><small>A path of a MediaMTX the instances read from.</small></span>
     </label>
     <label class="choice">
       <input type="radio" name="via" value="direct" {% if form.via == "direct" %}checked{% endif %}>
-      <span><strong>Direct from the sender</strong><small>SRT between the sender (camera, encoder…) and the station.</small></span>
+      <span><strong>Direct from the sender</strong><small>SRT between the sender (camera, encoder…) and the instance.</small></span>
     </label>
   </div>
 
@@ -35,10 +35,10 @@
       </label>
     {% endif %}
   {% else %}
-    <label>Station mode
+    <label>Instance mode
       <select name="direct_mode">
-        <option value="caller" {% if form.direct_mode != "listener" %}selected{% endif %}>Caller (the station calls the source)</option>
-        <option value="listener" {% if form.direct_mode == "listener" %}selected{% endif %}>Listener (the source calls the station)</option>
+        <option value="caller" {% if form.direct_mode != "listener" %}selected{% endif %}>Caller (the instance calls the source)</option>
+        <option value="listener" {% if form.direct_mode == "listener" %}selected{% endif %}>Listener (the source calls the instance)</option>
       </select>
     </label>
     <label>{{ "Source address" if form.direct_mode != "listener" else "Listen address (optional)" }}
@@ -49,8 +49,8 @@
       <input name="direct_port" value="{{ form.direct_port }}" type="number" min="1" max="65535" placeholder="2020">
     </label>
     {% if form.direct_mode == "listener" %}
-    <p class="note wide">Listener: the source must call this station's address on this port. Only one
-      station can receive a source this way.</p>
+    <p class="note wide">Listener: the source must call this instance's address on this port. Only one
+      instance can receive a source this way.</p>
     {% endif %}
   {% endif %}
 
@@ -65,7 +65,7 @@
       <button type="button" onclick="document.getElementById('srt-url').value=''; this.closest('fieldset').dispatchEvent(new Event('change', {bubbles: true}))"
               {% if not form.srt_url %}disabled{% endif %}>Use computed URL</button>
     </span>
-    {% if form.srt_url %}<small class="warn">Override active: stations use this URL, not the computed one.</small>
+    {% if form.srt_url %}<small class="warn">Override active: instances use this URL, not the computed one.</small>
     {% else %}<small>Leave empty to follow these settings (the URL then changes with it).</small>{% endif %}
   </label>
 </fieldset>

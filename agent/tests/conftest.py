@@ -104,3 +104,17 @@ async def until(condition, timeout: float = 2.0) -> None:
     async with asyncio.timeout(timeout):
         while not condition():
             await asyncio.sleep(0.005)
+
+
+def node_config(sources: list[tuple[str, int, bool]], version: str = "sha256:v1") -> dict:
+    """Configuration of node panelTest as the Core sends it: one OsmiraCam
+    instance, panelTest, whose configuration is core_config(sources)."""
+    instance = core_config(sources, version)
+    instance["instance"] = instance.pop("station")
+    return {
+        "node": {"id": "panelTest", "label": "Pi 1"},
+        "version": version,
+        "instances": [
+            {"id": "panelTest", "module": "osmiracam", "version": version, "config": instance}
+        ],
+    }

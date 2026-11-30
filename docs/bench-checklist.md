@@ -8,12 +8,13 @@ Rules on the real cameras: **never store or delete a preset** (no
 `--allow-store`, no long press stored), and warn before anything that could.
 
 ## 0. Before starting
-- [ ] On the laptop: stop the fake station (`fake_station.py`), so that it no
-      longer posts statuses as panelTest.
-- [ ] The Core runs on a **new database** since #56: recreate the real
-      sources (cam1–cam4 via `mtx`, test1–test4 test patterns) and the rights of
-      panelTest; remove the test entries (`enc1`, and cam2's test driver if
-      not wanted).
+- [ ] On the laptop: nothing must post statuses as panelTest (old
+      `fake_station.py`, test agents).
+- [ ] The Core runs on a **new database** since ADR 0019 step 4 (the old
+      one: `core/osmiracore-old-20261130.db`): create the node `panelTest`
+      (Nodes page: 4 decoders, 2 HDMI outputs), its OsmiraCam instance
+      `cam-op1` (Instances page), the real sources (cam1–cam4 via `mtx`,
+      test1–test4 test patterns) and the rights of `cam-op1`.
 - [ ] Deploy `main` on panelTest. ADR 0019 steps 2–3 moved the folders
       (`osmiracam/agent` → `agent` + `modules/osmiracam`, `osmiracam/player`
       → `modules/osmiracam/player`), renamed ptzview `osmiracam-player` and
@@ -42,8 +43,8 @@ Rules on the real cameras: **never store or delete a preset** (no
       the configuration saved by the old agent (key `cameras`) and show the
       pictures. That proves the agent can still start with no Core.
 - [ ] Start the Core: the agent fetches the new config (`sources`), and its
-      status is accepted (Core log: `POST /api/stations/panelTest/status 204`,
-      no 422). Stations page: panelTest online.
+      status is accepted (Core log: `POST /api/nodes/panelTest/status 204`,
+      no 422). Nodes page: panelTest online; Instances page: cam-op1 running.
 - [ ] Matrix switch from the Core: the picture changes (`select` event with
       `source_id`).
 - [ ] Tally page: PGM / PVW → red / green border on screen and on the DS4
@@ -57,7 +58,7 @@ Rules on the real cameras: **never store or delete a preset** (no
 - [ ] Click a cell: **orange**, then **blue** in about 1 s (the status is
       sent right after the switch).
 - [ ] Gamepad switch: the blue cell follows the gamepad.
-- [ ] **Green** for every source the station decodes with pictures;
+- [ ] **Green** for every source the instance decodes with pictures;
       **pale green** for an input without signal (unplug one camera or test
       pattern); **empty** for a source with the view right but not decoded
       (more viewable sources than player inputs); **X** without the view right.
@@ -83,7 +84,7 @@ Then through the agent on panelTest:
 - [ ] Drive it with the DS4: same behaviour as `panasonic_aw`; stop on unplug
       (55–70 ms on 2026-11-28); stop when the shown source changes.
 - [ ] Core stopped: still drivable (definition kept in the saved config).
-- [ ] Edit the driver in the Core (e.g. `min_interval_ms`): the station gets
+- [ ] Edit the driver in the Core (e.g. `min_interval_ms`): the instance gets
       the new config, the driver is recreated, the camera is stopped first.
 - [ ] Camera in standby or wrong password: the Core shows the error
       (`camera busy or in standby`, `authentication refused`).
@@ -99,6 +100,6 @@ Then through the agent on panelTest:
 - [ ] **Camera with no more commands**: what the UE150 does if the Pi dies
       while moving (pull the network cable of the Pi during a move).
 - [ ] **osmiracam-player in SRT listener mode** (ADR 0011): a source that calls the
-      station.
+      instance.
 - [ ] **On site**: glass-to-glass latency, UE150 pan/tilt ramp, high-speed
       video for the Pi part (protocol: `mesures/protocol-ptz-to-picture-latency.md`).

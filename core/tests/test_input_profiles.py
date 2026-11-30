@@ -1,13 +1,14 @@
-"""Gamepad profile library, gamepad settings of a station, and their config blocks."""
+"""Gamepad profile library, gamepad settings of an instance, and their config blocks."""
 
 import copy
 
 import pytest
+from conftest import add_node_instance, instance_config
 
 from osmiracore.gamepads.ds4 import DS4
 
-STATION = {"id": "panelTest", "label": "Cadreur 1", "max_decoders": 4, "outputs": 2}
-CONFIG_URL = "/api/stations/panelTest/config"
+INSTANCE = {"id": "panelTest", "label": "Cadreur 1", "max_decoders": 4, "outputs": 2}
+CONFIG_URL = "/api/nodes/panelTest/config"
 
 
 def profile(profile_id: str = "soft", **data_changes) -> dict:
@@ -18,13 +19,13 @@ def profile(profile_id: str = "soft", **data_changes) -> dict:
 
 @pytest.fixture
 def setup(client):
-    client.post("/api/stations", json=STATION)
-    client.post("/api/stations", json={**STATION, "id": "other", "outputs": 1})
+    add_node_instance(client, INSTANCE)
+    add_node_instance(client, {**INSTANCE, "id": "other", "outputs": 1})
     return client
 
 
-def version(client, station: str = "panelTest") -> str:
-    return client.get(f"/api/stations/{station}/config").json()["version"]
+def version(client, instance: str = "panelTest") -> str:
+    return client.get(f"/api/nodes/{instance}/config").json()["version"]
 
 
 # --- library ------------------------------------------------------------------------
@@ -104,52 +105,55 @@ def test_gamepad_models(client):
     assert ds4["default_profile"]["axes"]["ABS_Y"]["invert"] is True
 
 
-# --- station settings -----------------------------------------------------------
+# --- instance settings -----------------------------------------------------------
 
 
-def test_station_control_defaults(setup):
-    assert setup.get("/api/stations/panelTest/control").json() == {
+def test_instance_control_defaults(setup):
+    assert setup.get("/api/instances/panelTest/control").json() == {
         "profile_id": None,
         "output": 1,
     }
 
 
-def test_station_control(setup):
+def test_instance_control(setup):
     setup.post("/api/input-profiles", json=profile())
 
     response = setup.put(
-        "/api/stations/panelTest/control", json={"profile_id": "soft", "output": 2}
+        "/api/instances/panelTest/control", json={"profile_id": "soft", "output": 2}
     )
 
     assert response.status_code == 200
-    assert setup.get("/api/stations/panelTest/control").json() == {
+    assert setup.get("/api/instances/panelTest/control").json() == {
         "profile_id": "soft",
         "output": 2,
     }
-    assert setup.get("/api/input-profiles/soft").json()["stations"] == ["panelTest"]
+    assert setup.get("/api/input-profiles/soft").json()["instances"] == ["panelTest"]
 
 
-def test_station_control_errors(setup):
-    url = "/api/stations/panelTest/control"
+def test_instance_control_errors(setup):
+    url = "/api/instances/panelTest/control"
     assert setup.put(url, json={"profile_id": "missing"}).status_code == 404
     assert setup.put(url, json={"output": 3}).status_code == 409  # 2 outputs
-    assert setup.put("/api/stations/nope/control", json={}).status_code == 404
+    assert setup.put("/api/instances/nope/control", json={}).status_code == 404
 
 
 def test_fewer_outputs_follow_the_last_one(setup):
-    setup.put("/api/stations/panelTest/control", json={"output": 2})
-    setup.put("/api/stations/panelTest", json={"label": "Cadreur 1", "outputs": 1})
+    setup.put("/api/instances/panelTest/control", json={"output": 2})
+    setup.put(
+        "/api/instances/panelTest",
+        json={"label": "Cadreur 1", "node_id": "panelTest", "outputs": 1},
+    )
 
-    assert setup.get("/api/stations/panelTest/control").json()["output"] == 1
+    assert setup.get("/api/instances/panelTest/control").json()["output"] == 1
 
 
 def test_deleting_a_profile_goes_back_to_the_built_in_one(setup):
     setup.post("/api/input-profiles", json=profile())
-    setup.put("/api/stations/panelTest/control", json={"profile_id": "soft", "output": 2})
+    setup.put("/api/instances/panelTest/control", json={"profile_id": "soft", "output": 2})
 
     setup.delete("/api/input-profiles/soft")
 
-    assert setup.get("/api/stations/panelTest/control").json() == {
+    assert setup.get("/api/instances/panelTest/control").json() == {
         "profile_id": None,
         "output": 2,
     }
@@ -160,9 +164,9 @@ def test_deleting_a_profile_goes_back_to_the_built_in_one(setup):
 
 def test_profile_and_output_in_the_config(setup):
     setup.post("/api/input-profiles", json=profile(rumble={"preset_store": True}))
-    setup.put("/api/stations/panelTest/control", json={"profile_id": "soft", "output": 2})
+    setup.put("/api/instances/panelTest/control", json={"profile_id": "soft", "output": 2})
 
-    block = setup.get(CONFIG_URL).json()["input"]
+    block = instance_config(setup.get(CONFIG_URL).json())["input"]
 
     assert block["output"] == 2
     assert block["profile"]["id"] == "soft"
@@ -175,7 +179,7 @@ def test_profile_and_output_in_the_config(setup):
 def test_version_changes_with_the_profile_used_only(setup):
     setup.post("/api/input-profiles", json=profile("soft"))
     setup.post("/api/input-profiles", json=profile("hard"))
-    setup.put("/api/stations/panelTest/control", json={"profile_id": "soft"})
+    setup.put("/api/instances/panelTest/control", json={"profile_id": "soft"})
     before, other_before = version(setup), version(setup, "other")
 
     hard = profile("hard", rumble={"camera_error": True})
