@@ -135,6 +135,8 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
   avec une image).
 - [x] FR7 comme source (RTSP H.265 Main tiré par MediaMTX, 25 i/s : sortie
   de la caméra laissée en 1080i50) et pilotée à la DS4 sur panelTest.
+- [x] FR7 en SRT/H.264 tirée par MediaMTX (`?latency=20`) et décodée par le
+  Pi ; latence comparée au RTSP/H.265 (`mesures/2026-12-01-fr7-srt-h264-via-mediamtx.md`).
 - [x] Sources SRT/H.264 décodées en matériel par le lecteur (`h264_v4l2m2m` ;
   sur Pi 4, au plus un H.264 1080p50 parmi 4 flux ; ADR 0020,
   `mesures/2026-12-01-h264-decode-pi4.md`).
