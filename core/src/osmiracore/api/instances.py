@@ -3,7 +3,7 @@ their rights on sources, gamepad settings and the matrix selection."""
 
 from fastapi import APIRouter, status
 
-from osmiracore.api.deps import BusDep, SessionDep
+from osmiracore.api.deps import BusDep, CodecsDep, SessionDep
 from osmiracore.schemas import (
     InstanceControlIn,
     InstanceControlOut,
@@ -26,8 +26,10 @@ def list_instances(session: SessionDep) -> list[InstanceOut]:
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_instance(data: InstanceCreate, session: SessionDep, bus: BusDep) -> InstanceOut:
-    instance = instances.create_instance(session, data)
+def create_instance(
+    data: InstanceCreate, session: SessionDep, bus: BusDep, codec_of: CodecsDep
+) -> InstanceOut:
+    instance = instances.create_instance(session, data, codec_of)
     bus.sync(session)
     return instances.to_out(instance)
 
@@ -39,9 +41,9 @@ def get_instance(instance_id: str, session: SessionDep) -> InstanceOut:
 
 @router.put("/{instance_id}")
 def update_instance(
-    instance_id: str, data: InstanceUpdate, session: SessionDep, bus: BusDep
+    instance_id: str, data: InstanceUpdate, session: SessionDep, bus: BusDep, codec_of: CodecsDep
 ) -> InstanceOut:
-    instance = instances.update_instance(session, instance_id, data)
+    instance = instances.update_instance(session, instance_id, data, codec_of)
     bus.sync(session)
     return instances.to_out(instance)
 
@@ -62,9 +64,14 @@ def list_rights(instance_id: str, session: SessionDep) -> list[RightOut]:
 
 @router.put("/{instance_id}/rights/{source_id}")
 def set_right(
-    instance_id: str, source_id: str, data: RightIn, session: SessionDep, bus: BusDep
+    instance_id: str,
+    source_id: str,
+    data: RightIn,
+    session: SessionDep,
+    bus: BusDep,
+    codec_of: CodecsDep,
 ) -> RightOut:
-    right = instances.set_right(session, instance_id, source_id, data)
+    right = instances.set_right(session, instance_id, source_id, data, codec_of)
     bus.sync(session)
     return instances.right_to_out(right)
 

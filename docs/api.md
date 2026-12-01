@@ -73,9 +73,11 @@ curl -X POST localhost:8000/api/nodes -H 'Content-Type: application/json' \
   -d '{"id": "panelTest", "label": "Pi régie 1", "max_decoders": 4, "outputs": 2}'
 ```
 
-`max_decoders` and `outputs` (physical HDMI outputs) are shared by its
-instances; lowering them below what the instances use is refused (`409`),
-and so is deleting a node that still runs instances.
+`max_decoders`, `max_h264_decoders` (optional, `1` by default: H.264
+sources among the decoded ones, ADR 0020) and `outputs` (physical HDMI
+outputs) are shared by its instances; lowering them below what the
+instances use is refused (`409`), and so is deleting a node that still runs
+instances. `GET` answers always carry `max_h264_decoders`.
 
 ## Instances (ADR 0019)
 - `GET /api/instances` · `POST /api/instances` (`201`) · `GET|PUT|DELETE /api/instances/{id}`
@@ -108,7 +110,12 @@ curl -X PUT localhost:8000/api/instances/cam-op1/rights/cam1 -H 'Content-Type: a
 ```
 
 A `decode` right counts in the node's `max_decoders`, all its instances
-together (`409` when full).
+together (`409` when full). If the source is H.264, it also counts in the
+node's `max_h264_decoders` (`409` when full). The codec of a source is the
+declared one, else the one its media server sees, else the one an instance
+reports (`codec` in the player sources of its status); a source whose codec
+is still unknown is not counted. Moving an instance to another node checks
+both limits there.
 
 ### Gamepad
 - `GET|PUT /api/instances/{id}/control` — `{"profile_id": "ds4-soft" | null,

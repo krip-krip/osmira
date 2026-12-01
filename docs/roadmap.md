@@ -138,8 +138,8 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [x] Sources SRT/H.264 décodées en matériel par le lecteur (`h264_v4l2m2m` ;
   sur Pi 4, au plus un H.264 1080p50 parmi 4 flux ; ADR 0020,
   `mesures/2026-12-01-h264-decode-pi4.md`).
-- [ ] Core : limite de décodages H.264 par node (`max_h264_decoders`, 1 par
-  défaut, ADR 0020).
+- [x] Core : limite de décodages H.264 par node (`max_h264_decoders`, 1 par
+  défaut, ADR 0020), avertissement si un codec appris ensuite la dépasse.
 - [ ] Pilote Canon (déclaratif si son API HTTP le permet) ; pilote VISCA over
   IP (multi-marques, focus en vitesse sur la FR7).
 - [ ] Pupitre du fabricant (AW-RP150…) : comme entrée d'Osmira ou en cohabitation.

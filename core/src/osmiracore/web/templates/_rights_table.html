@@ -3,6 +3,9 @@
     Decoding <strong>{{ decoding }}</strong> here; node <a href="/nodes/{{ node.id }}">{{ node.id }}</a>
     decodes <strong>{{ node_decoding }}</strong> of {{ node.max_decoders }}
     {% if node_decoding >= node.max_decoders %}<span class="muted">(full)</span>{% endif %}
+    · H.264 <strong>{{ node_h264 }}</strong> of {{ max_h264 }}
+    {% if node_h264 > max_h264 %}<span class="warn">(too many: the codec of a source became known after its decode right was given; remove a decode right)</span>
+    {% elif node_h264 >= max_h264 %}<span class="muted">(full)</span>{% endif %}
   </p>
   {% include "_errors.html" %}
   {% if not rows %}
@@ -16,7 +19,7 @@
       <tbody>
         {% for row in rows %}{% set c = row.source %}{% set f = row.form %}
         <tr class="{{ 'on' if row.exists else 'off' }}{% if saved == c.id %} saved{% endif %}">
-          <td><strong>{{ c.label }}</strong> <span class="muted">{{ c.id }}</span></td>
+          <td><strong>{{ c.label }}</strong> <span class="muted">{{ c.id }}</span>{% if c.id in h264_sources %} <span class="muted" title="counts in the node's H.264 limit">H.264</span>{% endif %}</td>
           <td><input name="position" type="number" min="1" value="{{ f.position }}" class="narrow" aria-label="position of {{ c.id }}"></td>
           <td><input type="checkbox" name="decode" {% if f.decode %}checked{% endif %} aria-label="decode {{ c.id }}"></td>
           <td><input type="checkbox" name="view" {% if f.view %}checked{% endif %} aria-label="view {{ c.id }}"></td>

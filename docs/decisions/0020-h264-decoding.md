@@ -29,8 +29,11 @@ Measurements: [2026-12-01-h264-decode-pi4.md](../mesures/2026-12-01-h264-decode-
   H.264 1080p50 costs about one HEVC stream: 3 HEVC + 1 H.264 hold at 50 fps,
   4 HEVC + 1 H.264 do not (HEVC falls to ~40 fps, inputs reconnect).
 - The Core limits the H.264 decodes per node (`max_h264_decoders`, **1 by
-  default**, next PR), on top of `max_decoders` (4 on a Pi 4), which counts
-  every stream.
+  default**), on top of `max_decoders` (4 on a Pi 4), which counts every
+  stream. A source counts when its codec is known: declared, else seen by
+  its media server, else reported by an instance. A decode right beyond the
+  limit is refused; one that exceeds it because the codec was learnt
+  afterwards is kept and shown as a warning (Nodes and Rights pages).
 
 ## Rejected options
 - **Software decoding as a fallback**: CPU of a Pi 4 too weak for several

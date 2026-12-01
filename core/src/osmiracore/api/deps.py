@@ -6,7 +6,9 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from osmiracore.db import get_session
+from osmiracore.services import codecs
 from osmiracore.services.events import EventBus
+from osmiracore.services.nodes import CodecOf
 from osmiracore.services.srt import SrtCollector
 from osmiracore.settings import Settings
 
@@ -34,3 +36,11 @@ def get_collector(request: Request) -> SrtCollector:
 
 
 CollectorDep = Annotated[SrtCollector, Depends(get_collector)]
+
+
+def get_codec_of(session: SessionDep, settings: SettingsDep, collector: CollectorDep) -> CodecOf:
+    """Known codec of a source, for this request (H.264 limit, ADR 0020)."""
+    return codecs.lookup(session, collector, settings.online_timeout_s)
+
+
+CodecsDep = Annotated[CodecOf, Depends(get_codec_of)]

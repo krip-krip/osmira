@@ -90,6 +90,7 @@ class ReceivedMedia(StrictModel):
     width: int | None
     height: int | None
     fps: float | None
+    codec: str | None = None  # "hevc", "h264" (None: an older player)
     # Seconds since that instance reported it.
     seconds_since: float
 
@@ -151,6 +152,8 @@ class NodeUpdate(StrictModel):
     # Hardware capacity of this node, all its instances together (4 for a
     # Pi 4 in 1080p50); no global limit.
     max_decoders: Annotated[int, Field(ge=0)] = 4
+    # Among them, H.264 sources (ADR 0020): 1 on a Pi 4 (with 3 HEVC 1080p50).
+    max_h264_decoders: Annotated[int, Field(ge=0)] = 1
     # Physical video outputs (HDMI), shared by its instances.
     outputs: Annotated[int, Field(ge=0)] = 1
 
@@ -545,6 +548,8 @@ class PlayerSource(LenientModel):
     height: int | None = None
     connects: int | None = None
     decode_errors: int | None = None
+    codec: str | None = None  # "hevc", "h264"; None or "": not known yet, older player
+    decoder: str | None = None  # FFmpeg decoder, e.g. "h264_v4l2m2m"
     last_error: str | None = None
     srt: PlayerSrt | None = None  # None: not connected, or an older player
 
