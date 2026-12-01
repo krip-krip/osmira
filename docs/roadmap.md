@@ -130,8 +130,10 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [ ] 6. Essai sur le banc (`bench-checklist.md`, résultats dans `mesures/`).
 
 ## Ensuite
-- [ ] Pilotes Sony FR7, Canon (déclaratifs si leur API HTTP le permet ;
-  moteur VISCA over IP à décider).
+- [x] Pilote Sony FR7 en HTTP (`sony_cgi`, `drivers/Sony_ILME-FR7.md`) ;
+  focus en vitesse à retester avec une image.
+- [ ] Pilote Canon (déclaratif si son API HTTP le permet) ; pilote VISCA over
+  IP (multi-marques, focus en vitesse sur la FR7).
 - [ ] Pupitre du fabricant (AW-RP150…) : comme entrée d'Osmira ou en cohabitation.
 - [ ] Modules de tally (mélangeur…).
 - [ ] Plusieurs sites, relais local.
