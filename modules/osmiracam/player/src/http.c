@@ -47,11 +47,15 @@ static char *status_json(void)
         sb_json_str(&s, c->label);
         sb_printf(&s, ",\"tally\":\"%s\",\"state\":\"%s\",\"connected\":%s,\"signal\":%s,"
                       "\"fps\":%.1f,\"mbps\":%.2f,\"width\":%d,\"height\":%d,"
-                      "\"connects\":%u,\"decode_errors\":%u,\"last_error\":",
+                      "\"connects\":%u,\"decode_errors\":%u,\"codec\":",
                   tally_name[c->tally], state_name[c->state],
                   c->state == ST_CONNECTED || c->state == ST_STREAMING ? "true" : "false",
                   sig ? "true" : "false", sig ? c->fps : 0.0, sig ? c->mbps : 0.0, c->width,
                   c->height, c->connects, c->decode_errors);
+        sb_json_str(&s, c->codec);
+        sb_printf(&s, ",\"decoder\":");
+        sb_json_str(&s, c->decoder);
+        sb_printf(&s, ",\"last_error\":");
         sb_json_str(&s, c->last_error);
         sb_printf(&s, ",\"srt\":");
         srt_json(&s, c->srt_sock);

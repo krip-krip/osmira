@@ -54,11 +54,41 @@ static void cam_set_state(struct cam *c, cstate_t st)
     pthread_mutex_unlock(&g.lock);
 }
 
+/* Hardware decoder for a stream: the one named in the configuration for its
+ * codec (h264_decoder, hevc_decoder), else FFmpeg's default one with the hwaccel.
+ * Only HEVC and H.264 (ADR 0020): frames must come out as DRM PRIME. */
+static const AVCodec *pick_decoder(struct cam *c, enum AVCodecID id)
+{
+    const char *name;
+    if (id == AV_CODEC_ID_HEVC)
+        name = g.cfg.hevc_decoder;
+    else if (id == AV_CODEC_ID_H264)
+        name = g.cfg.h264_decoder;
+    else
+        return NULL;
+    if (name[0]) {
+        const AVCodec *codec = avcodec_find_decoder_by_name(name);
+        if (codec && codec->id == id)
+            return codec;
+        logm("cam%d : décodeur « %s » indisponible, décodeur par défaut", c->idx + 1, name);
+    }
+    return avcodec_find_decoder(id);
+}
+
 static AVCodecContext *open_decoder(struct cam *c, AVStream *st)
 {
-    const AVCodec *codec = avcodec_find_decoder(st->codecpar->codec_id);
-    if (!codec)
+    enum AVCodecID id = st->codecpar->codec_id;
+    const AVCodec *codec = pick_decoder(c, id);
+    pthread_mutex_lock(&g.lock);
+    snprintf(c->codec, sizeof c->codec, "%s", avcodec_get_name(id));
+    snprintf(c->decoder, sizeof c->decoder, "%s", codec ? codec->name : "");
+    pthread_mutex_unlock(&g.lock);
+    if (!codec) {
+        cam_error(c, id == AV_CODEC_ID_HEVC || id == AV_CODEC_ID_H264 ? "décodeur absent"
+                                                                       : "codec non pris en charge",
+                  AVERROR_DECODER_NOT_FOUND);
         return NULL;
+    }
     AVCodecContext *d = avcodec_alloc_context3(codec);
     if (!d)
         return NULL;
@@ -193,9 +223,6 @@ void *cam_thread(void *arg)
             if (vidx < 0) {
                 AVStream *st = fmt->streams[pkt->stream_index];
                 if (st->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
-                    if (st->codecpar->codec_id != AV_CODEC_ID_HEVC)
-                        logm("cam%d : codec %s (attendu : HEVC)", c->idx + 1,
-                             avcodec_get_name(st->codecpar->codec_id));
                     dec = open_decoder(c, st);
                     if (!dec) {
                         r = AVERROR(EINVAL);

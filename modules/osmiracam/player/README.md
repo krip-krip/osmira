@@ -1,10 +1,10 @@
-# osmiracam-player — lecteur multi-caméras SRT/HEVC (Raspberry Pi 4 et autres)
+# osmiracam-player — lecteur multi-caméras SRT/HEVC/H.264 (Raspberry Pi 4 et autres)
 
 Moteur vidéo (engine) du module OsmiraCam, anciennement `ptzview` (ADR 0019) :
 les ADR et les mesures plus anciens gardent ce nom.
 
 Reçoit et décode en permanence ses N caméras (réglage `cameras`, 4 par défaut ;
-HEVC matériel, `rpi-hevc-dec` sur Pi 4), affiche la caméra choisie sur la sortie
+HEVC ou H.264, en matériel : `rpi-hevc-dec` et `bcm2835-codec` sur Pi 4, ADR 0020), affiche la caméra choisie sur la sortie
 HDMI (DRM/KMS, sans GPU ni compositeur), dessine tally + UMD + NO SIGNAL sur un
 plan matériel séparé, et se pilote par HTTP.
 
@@ -94,7 +94,8 @@ Une entrée sans URL (`url =` vide dans la configuration) est désactivée :
 
 `/status` contient, par caméra : `url`, `state` (connecting / connected / streaming /
 waiting / disabled), `signal`, `fps`, `mbps`, `connects` (nombre de connexions réussies),
-`decode_errors`, `last_error` ; plus `last_switch_ms` et un bloc `system`
+`decode_errors`, `codec` (`hevc`, `h264`), `decoder` (décodeur FFmpeg utilisé,
+`hevc`, `h264_v4l2m2m`…), `last_error` ; plus `last_switch_ms` et un bloc `system`
 (RAM, swap, CMA libre, température).
 
 `outputs` décrit chaque sortie vidéo : `output`, `connected` (écran trouvé au
@@ -158,6 +159,14 @@ configuration (retour aux valeurs du fichier au prochain lancement).
   aussi pour les flux 25p (moins d'attente du vblank).
 - `video_plane` : `auto` essaie le plan primaire puis les overlays.
 - `extra_hw_frames` : images en plus par décodeur (~3 Mo de CMA chacune).
+- `h264_decoder` (défaut `h264_v4l2m2m`) et `hevc_decoder` (défaut vide : décodeur
+  par défaut de FFmpeg avec `hwaccel`) : décodeur FFmpeg de chaque codec, à changer
+  sur une autre carte. Un nom absent retombe sur le décodeur par défaut. Seuls HEVC
+  et H.264 sont acceptés, et seulement si les images sortent en DRM PRIME. Sur Pi 4 :
+  **4 flux au total, dont au plus un H.264 1080p50** (3 HEVC + 1 H.264 tiennent,
+  4 HEVC + 1 H.264 non) ; seul, le bloc H.264 tient environ 75 i/s de 1080p. Le
+  H.264 retient 1 à 2 images (~40 ms, contre ~5 ms en HEVC) :
+  `docs/mesures/2026-12-01-h264-decode-pi4.md`.
 - `rt_priority = 10` (en root) : threads temps réel, si des saccades apparaissent.
 
 ## 6. Dépannage
@@ -168,6 +177,9 @@ configuration (retour aux valeurs du fichier au prochain lancement).
 | `hwaccel « drm » indisponible` | ffmpeg/libav non `+rpt` (`apt policy libavcodec-dev`) |
 | `Cannot allocate memory` à la reconnexion | CMA saturée : baisser `extra_hw_frames` à 0 ou 1 |
 | `connexion : Input/output error` | MediaMTX injoignable ou chemin `camN` pas prêt |
+| `codec non pris en charge` | ni HEVC ni H.264 (`codec` dans `/status`) |
+| `le décodeur ne propose pas DRM_PRIME` | flux que le bloc matériel refuse (4:4:4, 10 bits en H.264…) ou décodeur logiciel |
+| entrées H.264 bloquées, `reboot` qui ne finit pas | bloc `bcm2835-codec` surchargé : couper l'alimentation, rester sous ~75 i/s de 1080p H.264 |
 | `plus de données (timeout)` | flux coupé plus de `stall_timeout_ms` |
 
 ## 7. Organisation du code (`src/`)

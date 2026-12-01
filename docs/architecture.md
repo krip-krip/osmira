@@ -23,7 +23,7 @@ agent links**. Decision: [ADR 0019](decisions/0019-nodes-agents-modules-instance
    │   supervises each instance through the adapter of its module                    │
    │   └─ adapter osmiracam ─► instance "cam-op1" (module OsmiraCam)                 │
    │        ├─ camera control: inputs → mapping → controller → drivers ─────────────►│ PTZ cameras
-   │        └─ osmiracam-player (C, local HTTP): N permanent HEVC decodes → HDMI     │
+   │        └─ osmiracam-player (C, local HTTP): N permanent HEVC/H.264 decodes →HDMI│
    └────────────────────▲────────────────────────────────────────────────────────────┘
                         │ SRT/H.265
                    MediaMTX ◄──── cameras (SRT)
@@ -101,12 +101,14 @@ Adapter ── the module's language (local HTTP, file, API) ─► Module
     common base handles the minimum gap between commands (only the last value
     goes), stop first, reconnection.
 - **osmiracam-player** (C, `modules/osmiracam/player/`, ex-`ptzview`):
-  - receives N SRT streams (MPEG-TS/HEVC, 4 by default, 1 to 16) and decodes
-    them all the time (FFmpeg `+rpt`, hwaccel `drm`, `rpi-hevc-dec`, DRM PRIME
-    frames, zero copy);
+  - receives N SRT streams (MPEG-TS, HEVC or H.264, 4 by default, 1 to 16)
+    and decodes them all the time in hardware (FFmpeg `+rpt`; HEVC: hwaccel
+    `drm`, `rpi-hevc-dec`; H.264: `h264_v4l2m2m`, at most one H.264 1080p50
+    among 4 streams on a Pi 4, ADR 0020; DRM PRIME frames, zero copy);
   - atomic DRM/KMS display: the chosen source on the primary plane (NV12
-    SAND), tally/UMD/NO SIGNAL overlays on an ARGB plane above, redrawn only
-    when they change;
+    SAND for HEVC, YUV420 for H.264, planes picked again when the format
+    changes), tally/UMD/NO SIGNAL overlays on an ARGB plane above, redrawn
+    only when they change;
   - switch = buffer change at the next refresh: 18 to 60 ms measured;
   - automatic reconnection of each input (about every 2 s); last picture
     frozen + "NO SIGNAL" on loss;

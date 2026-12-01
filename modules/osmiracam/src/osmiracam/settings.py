@@ -18,7 +18,8 @@ class PlayerSettings:
     conf_path: Path
     http_port: int = 8081
     # Inputs of the player ("cameras" in osmiracam-player.conf), 1 to MAX_SLOTS.
-    # The real limit is the hardware (4 HEVC 1080p50 streams on a Pi 4).
+    # The real limit is the hardware: on a Pi 4, 4 1080p50 streams, at most
+    # one of them H.264 (ADR 0020).
     slots: int = 4
     stop_timeout_s: float = 5.0
     restart_delay_s: float = 2.0

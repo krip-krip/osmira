@@ -89,6 +89,15 @@ void *display_thread(void *arg)
             shown_seq = nseq;          /* on attend l'image suivante */
             usleep(20000);
         }
+        if (nf && o->video_ok) {
+            /* another source can bring another format (HEVC: NV12 SAND, H.264:
+             * YUV420): pick the planes again for it */
+            uint32_t fmt;
+            uint64_t mod;
+            frame_format(nf, &fmt, &mod);
+            if (fmt != o->vfmt || mod != o->vmod)
+                o->video_ok = false;
+        }
         if (nf && !o->video_ok && kms_pick_planes(o, nfb, nf) < 0) {
             drmModeRmFB(kd.fd, nfb);
             av_frame_free(&nf);
@@ -109,8 +118,9 @@ void *display_thread(void *arg)
             kms_set_video(req, o, o->vp, nfb, nf);
         else if (blank && o->vp >= 0)
             kms_plane_disable(req, &kd.pl[o->vp]);
-        if (o->disable_pending >= 0)
-            kms_plane_disable(req, &kd.pl[o->disable_pending]);
+        for (int k = 0; k < 2; k++)
+            if (o->disable_pending[k] >= 0)
+                kms_plane_disable(req, &kd.pl[o->disable_pending[k]]);
         if (ob >= 0)
             kms_set_osd(req, o, o->op, o->ov[ob].fb);
         int ret = drmModeAtomicCommit(kd.fd, req, 0, NULL);   /* bloquant : rend la main après le vblank */
@@ -132,13 +142,14 @@ void *display_thread(void *arg)
             continue;
         }
 
-        if (o->disable_pending >= 0) {
-            /* plan coupé : il redevient libre pour les autres sorties */
-            pthread_mutex_lock(&kd.lock);
-            kd.pl[o->disable_pending].owner = -1;
-            pthread_mutex_unlock(&kd.lock);
-            o->disable_pending = -1;
-        }
+        for (int k = 0; k < 2; k++)
+            if (o->disable_pending[k] >= 0) {
+                /* plan coupé : il redevient libre pour les autres sorties */
+                pthread_mutex_lock(&kd.lock);
+                kd.pl[o->disable_pending[k]].owner = -1;
+                pthread_mutex_unlock(&kd.lock);
+                o->disable_pending[k] = -1;
+            }
         if (ob >= 0) {
             o->ov_cur = ob;
             drawn = want;
