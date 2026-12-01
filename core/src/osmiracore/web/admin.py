@@ -324,27 +324,42 @@ def _node_form(
 
 
 @router.get("/instances")
-def instance_list(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
+def instance_list(
+    request: Request, session: SessionDep, collector: CollectorDep, settings: SettingsDep
+) -> HTMLResponse:
     return TEMPLATES.TemplateResponse(
         request,
         "instances.html",
-        {"active": "instances", "rows": _instance_rows(session, settings)},
+        {"active": "instances", "rows": _instance_rows(session, collector, settings)},
     )
 
 
 @router.get("/instances/table")
-def instance_table(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
+def instance_table(
+    request: Request, session: SessionDep, collector: CollectorDep, settings: SettingsDep
+) -> HTMLResponse:
     """The table alone: htmx reloads it every few seconds (what is shown)."""
     return TEMPLATES.TemplateResponse(
-        request, "_instances_table.html", {"rows": _instance_rows(session, settings)}
+        request, "_instances_table.html", {"rows": _instance_rows(session, collector, settings)}
     )
 
 
-def _instance_rows(session: Session, settings: SettingsDep) -> list[dict[str, object]]:
+def _instance_rows(
+    session: Session, collector: CollectorDep, settings: SettingsDep
+) -> list[dict[str, object]]:
+    """Every instance, of every module. A mediamtx instance shows the state of
+    its server (as on the Media servers page) instead of rights and player."""
     reports = heartbeat.instance_reports(session, settings.online_timeout_s)
     online = heartbeat.online_node_ids(session, settings.online_timeout_s)
     rows: list[dict[str, object]] = []
-    for instance in instances.list_instances(session, receiving_only=True):
+    for instance in instances.list_instances(session):
+        if instance.module == mediamtx.MODULE:
+            server = mediamtx.server_of(instance)
+            state = mediamtx.state_of(
+                session, server, collector.states.get(server.id), settings.online_timeout_s
+            )
+            rows.append({"instance": instance, "media_state": state})
+            continue
         rights = instances.list_rights(session, instance.id)
         rows.append(
             {

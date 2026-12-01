@@ -12,7 +12,23 @@
       </tr>
     </thead>
     <tbody>
-      {% for row in rows %}{% set s = row.instance %}{% set r = row.report %}{% set p = r.status.player if r else none %}
+      {% for row in rows %}{% set s = row.instance %}
+      {% if row.media_state %}{% set st = row.media_state %}
+      <tr>
+        <td>
+          <a class="instance-id" href="/media-servers/{{ s.id }}">{{ s.id }}</a>
+          <span class="sub">{{ s.label }}</span>
+        </td>
+        <td>{% if s.node_id %}<a href="/nodes/{{ s.node_id }}">{{ s.node_id }}</a>
+          {% else %}<span class="muted">none</span><span class="sub">read by the Core</span>{% endif %}</td>
+        <td>{{ s.module }}</td>
+        <td>{% include "_mediamtx_state.html" %}</td>
+        <td>{{ st.paths }} paths</td>
+        <td>–</td>
+        <td>–</td>
+        <td class="actions"><a href="/media-servers/{{ s.id }}/media">Exposed media</a> · <a href="/media-servers/{{ s.id }}">Edit</a></td>
+      </tr>
+      {% else %}{% set r = row.report %}{% set p = r.status.player if r else none %}
       <tr>
         <td>
           <a class="instance-id" href="/instances/{{ s.id }}/rights">{{ s.id }}</a>
@@ -43,6 +59,7 @@
         <td>{{ s.outputs }}</td>
         <td class="actions"><a href="/instances/{{ s.id }}/rights">Rights</a> · <a href="/instances/{{ s.id }}">Edit</a></td>
       </tr>
+      {% endif %}
       {% endfor %}
     </tbody>
   </table>
