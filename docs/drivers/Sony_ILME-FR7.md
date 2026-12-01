@@ -97,8 +97,13 @@ On the test camera: stream mode **SRT listener**, port 2110, SRT latency
 20 ms, stream 1 in H.264 High 1080p25, 16 Mb/s CBR, one I-frame per second,
 no B-frames. Command-to-picture latency (color bars toggled over HTTP,
 picture decoded on a PC): about **350 ms** in H.264 (measurements file).
-Switching stream 1 to H.265 over CGI was refused (400) whatever the other
-parameters: to do from the web app.
+**H.265 is not possible over SRT**: Sony's help guide fixes codec 1 to
+H.264 when the stream setting is RTMP, SRT-Caller or SRT-Listener (hence the
+400 on `codecconfig.cgi?ImageCodec1=h265`); H.265 only with RTSP or NDI|HX.
+Firmware 4.00 is the latest (checked 2026-12-01). Help guide: "Setting the
+Video Codec for Streaming" and "About Streaming"
+(helpguide.sony.net/ilc/2240/v1/en/). SRT latency setting: 20–8000 ms
+(factory 120).
 
 ## 6. VISCA over IP (alternative)
 
