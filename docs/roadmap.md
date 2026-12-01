@@ -125,9 +125,9 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
   Core inchangé.
 - [x] 4. Core en nodes + instances (base recréée), pages Nodes et Instances,
   agent sur `/api/nodes/...` ; architecture, modèle et API réécrits en anglais.
-- [ ] 5. Module MediaMTX : adapter côté Core et côté agent (ADR 0010 complété
+- [x] 5. Module MediaMTX : adapter côté Core et côté agent (ADR 0010 complété
   ou remplacé).
-- [ ] 6. Essai sur le banc (`bench-checklist.md`, résultats dans `mesures/`).
+- [x] 6. Essai sur le banc (`bench-checklist.md`, résultats dans `mesures/`).
 
 ## Ensuite
 - [x] Pilote Sony FR7 en HTTP (`sony_cgi`, `drivers/Sony_ILME-FR7.md`) ;
@@ -138,6 +138,9 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [ ] Modules de tally (mélangeur…).
 - [ ] Plusieurs sites, relais local.
 - [ ] Déploiement : Docker pour le Core, services systemd sur les Pi, CD.
+- [ ] Agent sous Windows : infos matériel et métriques (CPU, mémoire, réseau,
+  processus, uptime) vides car lues dans `/proc` ; piste `psutil` (nouvelle
+  dépendance, à valider). Service Windows pour l'agent.
 
 ## Questions ouvertes
 - Origine des pertes SRT MediaMTX → Pi : trouvée le 2026-11-28, c'était le
