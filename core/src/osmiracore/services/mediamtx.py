@@ -115,6 +115,8 @@ def state_of(
     now = time.time() if now is None else now
     if not server.enabled:
         return not_read(server)
+    if seen is not None and seen.read_by != server.read_by:
+        seen = None  # read the other way until just now: not this mode's data
     state = seen.public(server, now) if seen is not None else not_read(server)
     if server.node_id is None:
         return state
