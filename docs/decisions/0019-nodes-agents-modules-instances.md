@@ -90,6 +90,10 @@ if the Core falls, nothing stops — the agent keeps each instance's last config
 - The generic agent must run on **Windows** (paths, signals and clean stop,
   process supervision, Windows service later). Linux-only parts (evdev, udev,
   Pi system info, KMS) stay in modules or behind a platform check.
+- Done (2026-12-01): steps 1–6 (PRs #60–#66, #71, #72, and the bench
+  [2026-12-01-bench-adr0019-step6](../mesures/2026-12-01-bench-adr0019-step6.md)).
+  MediaMTX is read directly by the Core or through the agent of its machine,
+  per server. Left: remove `legacy.py` (migration of the old Pi agent).
 - Open points, settled in plan mode at steps 3–4 (2026-11-30):
   - `instance_id` is chosen by the user, same format as the other ids, and
     **unique in the whole system** (one id names an instance everywhere; an

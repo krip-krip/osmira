@@ -274,7 +274,11 @@ def test_instance_not_running_yet(agent_mtx):
     status["instances"] = []
     agent_mtx.post("/api/nodes/mtx-pc/status", json=status)
 
-    assert "configuration not applied" in state(agent_mtx)["last_error"]
+    st = state(agent_mtx)
+
+    # Normal for a few seconds after a change: waiting, not unreachable.
+    assert st["reachable"] is None
+    assert "waiting for the agent of node mtx-pc" in st["last_error"]
 
 
 # --- exposed media and pages ------------------------------------------------------------
@@ -339,3 +343,47 @@ def test_detect_through_an_agent_uses_the_node_addresses(agent_mtx):
 
     assert 'value="192.168.104.253:8890"' in response.text
     assert "100.64.0.7" in response.text  # the other address is offered as a hint
+
+
+def test_detect_skips_link_local_addresses(agent_mtx):
+    status = node_status(raw_report())
+    status["addresses"] = [
+        "169.254.10.20",
+        "192.168.104.253",
+    ]  # Windows: an interface without DHCP
+    agent_mtx.post("/api/nodes/mtx-pc/status", json=status)
+
+    response = agent_mtx.post(
+        "/media-servers/detect", data={"id": "mtx", "read_by": "agent", "node_id": "mtx-pc"}
+    )
+
+    assert 'value="192.168.104.253:8890"' in response.text
+    assert "169.254" not in response.text
+
+
+def test_after_switching_to_direct_the_agent_data_is_not_shown_as_direct(agent_mtx):
+    agent_mtx.post("/api/nodes/mtx-pc/status", json=node_status(raw_report()))
+
+    agent_mtx.put(
+        "/api/instances/mtx",
+        json={
+            "label": "MediaMTX",
+            "module": "mediamtx",
+            "settings": {"api_url": "http://192.168.104.253:9997", "srt_address": SRT},
+        },
+    )
+    st = state(agent_mtx)
+
+    assert st["read_by"] == "core" and st["reachable"] is None  # until the Core reads it
+
+
+def test_the_table_reloads_itself_and_says_waiting(agent_mtx):
+    status = node_status(None)
+    status["instances"] = []
+    agent_mtx.post("/api/nodes/mtx-pc/status", json=status)
+
+    page = agent_mtx.get("/media-servers").text
+    table = agent_mtx.get("/media-servers/table").text
+
+    assert 'hx-get="/media-servers/table"' in page
+    assert "waiting" in table and "unreachable" not in table

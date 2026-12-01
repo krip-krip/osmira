@@ -115,6 +115,8 @@ def state_of(
     now = time.time() if now is None else now
     if not server.enabled:
         return not_read(server)
+    if seen is not None and seen.read_by != server.read_by:
+        seen = None  # read the other way until just now: not this mode's data
     state = seen.public(server, now) if seen is not None else not_read(server)
     if server.node_id is None:
         return state
@@ -124,21 +126,28 @@ def state_of(
         return not_read(server, f"node {node} has never sent a status (is its agent running?)")
     age = now - row.received_at
     problem = None
+    waiting = None  # normal for a few seconds after a change: not a failure
     if age > online_timeout_s:
         problem = f"node {node} offline (last status {age:.0f} s ago)"
     else:
         reports = row.payload.get("instances") or []
         report = next((i for i in reports if i.get("id") == server.id), None)
         if report is None:
-            problem = f"not in the status of node {node} yet (configuration not applied?)"
+            waiting = f"waiting for the agent of node {node} to apply its configuration"
         elif report.get("state") == "missing":
             problem = f"the mediamtx module is not installed on node {node}"
         elif report.get("state") == "failed":
             problem = f"failed on node {node}: {report.get('error')}"
+        elif report.get("state") == "idle":
+            waiting = f"waiting for the agent of node {node} to start it"
         elif report.get("state") != "running":
             problem = f"{report.get('state')} on node {node}"
     if problem is not None:
         return state.model_copy(update={"reachable": False, "last_error": problem})
+    if waiting is not None:
+        return not_read(server, waiting)
+    if seen is None:
+        return not_read(server, f"waiting for the first report of the agent of node {node}")
     return state
 
 

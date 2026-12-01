@@ -27,20 +27,27 @@ credentials in the node configuration: nothing to set in `agent.toml`.
 
 1. In the Core, **Nodes** page: declare the machine (id = its `node_id`,
    decoders 0). **Media servers** page: choose *Through an agent*, the node,
-   and the SRT address the instances call (e.g. `192.168.104.253:8890`).
+   and the SRT address the instances call (e.g. `192.168.1.20:8890`).
 2. MediaMTX: the API must be on (`api: yes`); it may listen on the machine
    only (`apiAddress: 127.0.0.1:9997`).
-3. Install [uv](https://docs.astral.sh/uv/) and get the repository. On
-   Windows (PowerShell):
+3. Install [uv](https://docs.astral.sh/uv/) and get the code. Tested on
+   Windows 10 Enterprise 2016 LTSB (PowerShell 5.1, no `git`, no `tar`);
+   in PowerShell:
 
    ```
-   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-   git clone https://github.com/krip-krip/osmira.git
-   cd osmira\modules\mediamtx
+   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+   irm https://astral.sh/uv/install.ps1 | iex
+   Invoke-WebRequest https://github.com/krip-krip/osmira/archive/refs/heads/main.zip -OutFile osmira.zip
+   Expand-Archive osmira.zip -DestinationPath .   # gives osmira-main\
+   cd osmira-main\modules\mediamtx
    uv sync
    copy ..\..\agent\agent.toml.example ..\..\agent\agent.toml
    ```
 
+   Open a new PowerShell after installing uv (so that `uv` is on the
+   PATH). The TLS line is needed by older PowerShell. With `git`, `git clone
+   https://github.com/krip-krip/osmira.git` does the same as the download.
+   uv uses the Python already installed (3.11 or newer) or downloads one.
    In `agent.toml`: set `core_url` and `node_id` (the id declared in the
    Core; default: the hostname). The `[osmiracam...]` tables are not used
    here and can stay.
@@ -51,10 +58,15 @@ credentials in the node configuration: nothing to set in `agent.toml`.
    uv run osmira-agent -c ..\..\agent\agent.toml
    ```
 
+   Ctrl+C stops it. Started from an SSH session, Windows ends the agent with
+   the session: start it detached instead, e.g.
+   `wmic process call create "cmd /c cd /d <folder>\modules\mediamtx && uv run osmira-agent -c ..\..\agent\agent.toml > <folder>\agent.log 2>&1"`.
+
 The **Media servers** page then shows "agent of <node>" and the state:
 reachable, or why not (node offline, module not installed on the node,
 MediaMTX unreachable from the agent...). Starting the agent with Windows
-(service) comes later.
+(service) comes later. Measured on the bench: about 0.2 % of one core and
+35 MB of memory for the agent.
 
 On Windows the node figures (CPU, memory...) are not read yet: the agent
 reads them in `/proc` (Linux).

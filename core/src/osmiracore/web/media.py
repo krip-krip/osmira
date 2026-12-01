@@ -2,6 +2,7 @@
 ADR 0019), read for SRT statistics and exposed paths either by the Core
 ("direct") or by the agent of the MediaMTX machine ("through an agent")."""
 
+import ipaddress
 from dataclasses import asdict
 from typing import Annotated
 
@@ -27,15 +28,35 @@ def _done() -> RedirectResponse:
 def server_list(
     request: Request, session: SessionDep, collector: CollectorDep, settings: SettingsDep
 ) -> HTMLResponse:
-    rows = []
+    return TEMPLATES.TemplateResponse(
+        request,
+        "media_servers.html",
+        {"active": "media", "servers": _server_rows(session, collector, settings)},
+    )
+
+
+@router.get("/media-servers/table")
+def server_table(
+    request: Request, session: SessionDep, collector: CollectorDep, settings: SettingsDep
+) -> HTMLResponse:
+    """The table alone: htmx reloads it every few seconds (state of each server)."""
+    return TEMPLATES.TemplateResponse(
+        request,
+        "_media_servers_table.html",
+        {"servers": _server_rows(session, collector, settings)},
+    )
+
+
+def _server_rows(
+    session: SessionDep, collector: CollectorDep, settings: SettingsDep
+) -> list[dict[str, object]]:
+    rows: list[dict[str, object]] = []
     for server in mediamtx.list_servers(session):
         state = mediamtx.state_of(
             session, server, collector.states.get(server.id), settings.online_timeout_s
         )
         rows.append({**asdict(server), "state": state})
-    return TEMPLATES.TemplateResponse(
-        request, "media_servers.html", {"active": "media", "servers": rows}
-    )
+    return rows
 
 
 @router.get("/media-servers/new")
@@ -108,17 +129,23 @@ def _detect_by_agent(
     if not state.raw_config.get("srt", True) or not port:
         return "not detected: SRT disabled in MediaMTX", False
     row = session.get(NodeStatus, form.node_id)
-    addresses = [
-        a
-        for a in (row.payload.get("addresses") or [] if row else [])
-        if ":" not in a and not a.startswith("127.")
-    ]
+    addresses = [a for a in (row.payload.get("addresses") or [] if row else []) if _routable(a)]
     if not addresses:
         return f"MediaMTX listens on port {port}: type the address of node {form.node_id}", False
     form.srt_address = f"{addresses[0]}:{port}"
     others = ", ".join(addresses[1:])
     hint = f" (other addresses of the node: {others})" if others else ""
     return f"port {port} from MediaMTX, address of node {form.node_id}{hint}", True
+
+
+def _routable(address: str) -> bool:
+    """An IPv4 address other machines may call: not loopback, not link-local
+    (169.254.x.x, given by Windows to an interface without DHCP)."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    return ip.version == 4 and not ip.is_loopback and not ip.is_link_local
 
 
 @router.get("/media-servers/{server_id}/media")
