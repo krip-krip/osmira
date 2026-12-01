@@ -134,6 +134,11 @@ I-frame mode change nothing measurable.
 **H.265 is not possible over SRT**: Sony's help guide fixes codec 1 to
 H.264 when the stream setting is RTMP, SRT-Caller or SRT-Listener (hence the
 400 on `codecconfig.cgi?ImageCodec1=h265`); H.265 only with RTSP or NDI|HX.
+Through MediaMTX: pulled in SRT, the source URL needs `?latency=20`
+(`srt://<camera>:2110?latency=20`), else ~130 ms more; the camera's
+listener takes one client only. At 25p, RTSP/H.265 pulled by MediaMTX
+stays ~30 ms faster than SRT/H.264 (and ~35 ms more on the Pi for the
+H.264 decoder): `docs/mesures/2026-12-01-fr7-srt-h264-via-mediamtx.md`.
 Firmware 4.00 is the latest (checked 2026-12-01). Help guide: "Setting the
 Video Codec for Streaming" and "About Streaming"
 (helpguide.sony.net/ilc/2240/v1/en/). SRT latency setting: 20–8000 ms

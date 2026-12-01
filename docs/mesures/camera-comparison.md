@@ -75,6 +75,12 @@ FR7 — method B (`2026-12-01-sony-fr7-cgi.md`), median of 16 toggles:
 | RTSP H.264 1080p50, I-frame every 50 frames | direct | 201 ms | 174–222 |
 | RTSP H.265 Main 1080p50 16 Mb/s | direct | 209–219 ms | 178–268 |
 | **RTSP H.265 Main 1080p50 → MediaMTX → SRT** | MediaMTX | **267 ms** | 229–294 |
+| RTSP H.265 Main 1080p25 → MediaMTX → SRT | MediaMTX | 375 ms | 350–447 |
+| SRT H.264 1080p25 → MediaMTX (pull `?latency=20`) → SRT | MediaMTX | 407 ms | 380–453 |
+| SRT H.264 1080p25 → MediaMTX (pull, default latency) → SRT | MediaMTX | 538 ms | 469–839 |
+
+FR7 through MediaMTX: `2026-12-01-fr7-srt-h264-via-mediamtx.md`. On the Pi,
+add the decoder: ~40 ms in H.264, ~5 ms in HEVC (ADR 0020).
 
 ### What both cameras teach
 
@@ -83,8 +89,11 @@ FR7 — method B (`2026-12-01-sony-fr7-cgi.md`), median of 16 toggles:
 - Bit rate, picture size and I-frame mode change nothing measurable.
 - Codec: H.265 ~50 ms better than H.264 on the UE150; no difference on the
   FR7.
-- MediaMTX + SRT 20 ms add ~50 ms (FR7, direct vs MediaMTX at the same
-  moment).
+- MediaMTX + SRT 20 ms add ~50–60 ms (FR7, direct vs MediaMTX). A source
+  that MediaMTX **pulls in SRT** needs `?latency=20` in its URL, or the
+  chain gets ~130 ms slower.
+- FR7 at 25p through MediaMTX: RTSP/H.265 is ~30 ms faster than SRT/H.264
+  on a PC, ~65 ms on the Pi (H.264 decoder delay).
 - On both, most of the delay is **inside the camera**; the 150–200 ms goal
   is only reached by the FR7 read directly, before the Pi.
 
