@@ -242,7 +242,11 @@ La base gère ce qui est pareil partout :
   autorisé par la marque (`min_interval`) ; les valeurs intermédiaires sont
   sautées. On ne fait jamais la queue derrière des commandes périmées ;
 - **stop prioritaire** : il passe devant tout le reste ;
-- n'envoie que les changements ;
+- n'envoie que les changements, sauf le **focus tenu** quand un pilote
+  définit `focus_repeat_s` : la base le renvoie à ce rythme tant que la
+  vitesse de focus n'est pas nulle (après pan/tilt et zoom). Sert aux
+  caméras dont le focus ne prend que des positions (Sony FR7 : chaque appel
+  devient un petit pas `AbsoluteFocus`) ;
 - reconnexion et journal des erreurs.
 
 Un pilote n'écrit que la **traduction** vers le protocole de sa marque.
@@ -402,11 +406,14 @@ L'architecture prévoit deux usages, à étudier plus tard :
 Pilote : `control/drivers/sony_cgi.py` (`sony_cgi`), par l'API HTTP de
 l'interface web de la caméra (non publiée par Sony). Options :
 `min_interval_ms` (40), `timeout_ms` (1000), `auth` (`digest` | `basic`),
-`pan_tilt_max_speed` (`auto` | `24` | `50`), `preset_speed` (25).
+`pan_tilt_max_speed` (`auto` | `24` | `50`), `preset_speed` (25),
+`focus_max_step` (5120).
 
 - Digest **et en-tête `Referer`** obligatoires (sinon 403) ; réponse 204.
-- Pan/tilt, zoom, autofocus et presets ; **pas de focus en vitesse**
-  (`Move=near|far` accepté sans effet, à retester avec une image).
+- Pan/tilt, zoom, autofocus et presets ; **focus en vitesse imité** par
+  petits pas `AbsoluteFocus` (`Move=near|far` accepté sans effet, même avec
+  une image), environ 4 par seconde ; ignoré en autofocus (passer d'abord en
+  manuel).
 - La caméra n'a pas de chien de garde : sans stop, elle continue de bouger.
 - Mesures : `mesures/2026-12-01-sony-fr7-cgi.md`.
 

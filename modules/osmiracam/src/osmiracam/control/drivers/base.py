@@ -7,6 +7,9 @@ does what is the same for every brand:
   skipped, never queued;
 - one-shot commands (presets, autofocus) are sent in order;
 - stop goes before anything else and is retried until the camera takes it;
+- focus held at a non-zero speed is sent again every `focus_repeat_s` when a
+  driver sets it (cameras whose focus only takes positions: the driver turns
+  each repeat into a small step);
 - errors are kept in `last_error`; a warning is logged when a problem starts
   (not at every retry, even if the reason changes), then "answers again".
 """
@@ -77,6 +80,11 @@ class CameraDriver(ABC):
     # (instance attribute, e.g. from an option).
     min_interval_s: float = 0.05
     retry_s: ClassVar[float] = 0.5  # wait after a failed command
+    # None: a focus speed is sent once, like the other axes. A number: while
+    # the wanted focus speed is not 0, it is sent again after that many
+    # seconds (counted from the start of the previous send), after pan/tilt
+    # and zoom.
+    focus_repeat_s: ClassVar[float | None] = None
 
     def __init__(self, params: ControlParams) -> None:
         self.params = params
@@ -92,6 +100,7 @@ class CameraDriver(ABC):
         self._idle = asyncio.Event()  # set when nothing is left to send
         self._idle.set()
         self._last_send = float("-inf")
+        self._focus_sent_at = float("-inf")
         self._task: asyncio.Task[None] | None = None
 
     # --- what a driver writes -------------------------------------------------
@@ -209,7 +218,31 @@ class CameraDriver(ABC):
                 continue
             if any(self._sent[a] != self._wanted[a] for a in group):
                 return group
+        if self._focus_repeat_delay() == 0:
+            return (Axis.FOCUS,)
         return None
+
+    def _focus_repeat_delay(self) -> float | None:
+        """Seconds before the held focus speed is due again; None: nothing to repeat."""
+        if (
+            self.focus_repeat_s is None
+            or not self.capabilities.focus
+            or self._wanted[Axis.FOCUS] == 0
+            or self._sent[Axis.FOCUS] != self._wanted[Axis.FOCUS]
+        ):
+            return None
+        due = self._focus_sent_at + self.focus_repeat_s
+        return max(0.0, due - asyncio.get_running_loop().time())
+
+    async def _wait_for_work(self) -> None:
+        """Wait for a new request, or for the next repeat of a held focus speed."""
+        delay = self._focus_repeat_delay()
+        if delay is None:
+            await self._wake.wait()
+        else:
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._wake.wait(), delay)
+        self._wake.clear()
 
     def _supports(self, axis: Axis) -> bool:
         caps = self.capabilities
@@ -217,8 +250,7 @@ class CameraDriver(ABC):
 
     async def _run(self) -> None:
         while True:
-            await self._wake.wait()
-            self._wake.clear()
+            await self._wait_for_work()
             while True:
                 try:
                     if not await self._send_next():
@@ -255,6 +287,7 @@ class CameraDriver(ABC):
         elif group == (Axis.ZOOM,):
             await self._send_zoom(values[Axis.ZOOM])
         else:
+            self._focus_sent_at = asyncio.get_running_loop().time()
             await self._send_focus(values[Axis.FOCUS])
         self._sent.update(values)
         self._ok()

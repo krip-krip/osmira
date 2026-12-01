@@ -106,7 +106,7 @@ FR7 — method B (`2026-12-01-sony-fr7-cgi.md`), median of 16 toggles:
 | Interface | HTTP CGI, **documented** by Panasonic | HTTP CGI of the web app, **not documented** (read in the web app; may change with firmware). VISCA over IP documented (UDP 52381, needs SETUP switch 3) |
 | Authentication | none by default ("User auth." off); Digest when on | Digest **+ `Referer` header** required |
 | Speed command | `#PTS[pan][tilt]`, 01–99 (50 = stop) | `PanTiltMove=<direction>,<pan>,<tilt>`, 0–50 |
-| Zoom / focus speed | `#Z` / `#F` 01–99 | `ZoomMove` 0–32766 / **no working focus speed over HTTP** (`Move=near\|far` ignored; to try with a picture) |
+| Zoom / focus speed | `#Z` / `#F` 01–99 | `ZoomMove` 0–32766 / **no focus speed over HTTP** (`Move=near\|far` ignored, even with a picture): emulated with `AbsoluteFocus` steps, ~4 per second (each answered in ~0.23 s), small steps fairly smooth |
 | Minimum gap | 40 ms (manual) | none documented (40 ms used) |
 | Keep-alive | no (one connection per command) | yes |
 | Command answer, while driving | 24–53 ms from the PC; Pi median 34 ms | 13–100 ms from the PC (most 40–50) |
@@ -127,8 +127,9 @@ FR7 — method B (`2026-12-01-sony-fr7-cgi.md`), median of 16 toggles:
   MediaMTX, with a method that is unfavourable to the FR7), provided its
   output is set to 1080p50.
 - **Control**: UE150 better documented, faster and steadier per command,
-  focus speed works; FR7 depends on an undocumented interface, lacks a focus
-  speed over HTTP (so far) and does not stop by itself.
+  real focus speed; FR7 depends on an undocumented interface, has only an
+  emulated focus speed over HTTP (position steps, ~4 per second) and does
+  not stop by itself.
 - **Integration**: UE150 sends SRT H.265 straight to MediaMTX; FR7 needs
   RTSP H.265 Main pulled by MediaMTX.
 
@@ -142,7 +143,8 @@ FR7 — method B (`2026-12-01-sony-fr7-cgi.md`), median of 16 toggles:
 4. UE150 RTSP and NDI HX2; FR7 NDI|HX.
 5. Real glass-to-glass on site (clock in front of the cameras, high-speed
    video of the Pi's screen), Pi decoding included.
-6. FR7 focus speed with a picture.
+6. ~~FR7 focus speed with a picture~~: `Move` ignored; emulated with
+   `AbsoluteFocus` steps (2026-12-01).
 
 ## 6. Trying a new camera model
 
