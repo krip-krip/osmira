@@ -23,7 +23,7 @@ import httpx2
 
 HOST = os.environ.get("FR7_HOST", "192.168.105.111")
 SRT_PORT = int(os.environ.get("FR7_SRT_PORT", "2110"))
-SRC = os.environ.get("FR7_SRC", f"srt://{HOST}:{SRT_PORT}?mode=caller&latency=20000")
+SRC = os.environ.get("FR7_SRC") or f"srt://{HOST}:{SRT_PORT}?mode=caller&latency=20000"
 W, H = 64, 36
 FRAME = W * H
 LABEL = sys.argv[1] if len(sys.argv) > 1 else "run"
