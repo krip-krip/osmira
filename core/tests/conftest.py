@@ -71,3 +71,37 @@ def instance_config(node_config: dict, instance_id: str | None = None) -> dict:
     items = node_config["instances"]
     item = items[0] if instance_id is None else next(i for i in items if i["id"] == instance_id)
     return item["config"]
+
+
+def add_mediamtx(
+    client: TestClient, instance_id: str, label: str, api_url: str, **settings: object
+):
+    """A MediaMTX server: an instance of module mediamtx read by the Core."""
+    return client.post(
+        "/api/instances",
+        json={
+            "id": instance_id,
+            "label": label,
+            "module": "mediamtx",
+            "settings": {"api_url": api_url, **settings},
+        },
+    )
+
+
+def put_mediamtx(
+    client: TestClient,
+    instance_id: str,
+    label: str,
+    api_url: str,
+    enabled: bool = True,
+    **settings: object,
+):
+    return client.put(
+        f"/api/instances/{instance_id}",
+        json={
+            "label": label,
+            "module": "mediamtx",
+            "enabled": enabled,
+            "settings": {"api_url": api_url, **settings},
+        },
+    )

@@ -3,10 +3,10 @@ SRT URL, override and back, live media list from MediaMTX."""
 
 import httpx2
 import pytest
-from conftest import add_node_instance, instance_config
+from conftest import add_mediamtx, add_node_instance, instance_config, put_mediamtx
 
 API = "http://192.168.104.253:9997"
-VIA_MTX = {"via": "media_server", "media_server_id": "mtx", "path": "cam1"}
+VIA_MTX = {"via": "media_server", "media_instance_id": "mtx", "path": "cam1"}
 
 
 class FakeMediaMTX:
@@ -61,7 +61,7 @@ def mtx(client):
     """A media server 'mtx' and a fake MediaMTX behind it."""
     fake = FakeMediaMTX()
     client.app.state.http = httpx2.AsyncClient(transport=httpx2.MockTransport(fake.handler))
-    client.post("/api/media-servers", json={"id": "mtx", "label": "MediaMTX", "api_url": API})
+    add_mediamtx(client, "mtx", "MediaMTX", API)
     return fake
 
 
@@ -79,7 +79,8 @@ def media(client, source_id: str = "cam1") -> dict:
 
 
 def test_media_server_srt_address_defaults_to_the_api_host(client, mtx):
-    assert client.get("/api/media-servers/mtx").json()["srt_address"] == "192.168.104.253:8890"
+    settings = client.get("/api/instances/mtx").json()["settings"]
+    assert settings["srt_address"] == "192.168.104.253:8890"
 
 
 def test_url_via_a_media_server(client, mtx):
@@ -116,7 +117,7 @@ def test_url_direct_from_the_source(client, params, url):
     "bad",
     [
         {"via": "media_server", "path": "cam1"},  # no server
-        {"via": "media_server", "media_server_id": "mtx"},  # no path
+        {"via": "media_server", "media_instance_id": "mtx"},  # no path
         {"via": "direct", "mode": "caller", "port": 2020},  # caller without host
         {"via": "direct", "mode": "listener"},  # no port
         {**VIA_MTX, "path": "cam 1"},
@@ -128,7 +129,7 @@ def test_incomplete_via_is_refused(client, mtx, bad):
 
 def test_unknown_media_server_is_404(client):
     assert (
-        create(client, via="media_server", media_server_id="nope", path="cam1").status_code == 404
+        create(client, via="media_server", media_instance_id="nope", path="cam1").status_code == 404
     )
 
 
@@ -155,7 +156,7 @@ def test_override_then_back_to_the_computed_url(client, mtx):
 def test_sending_back_the_computed_url_is_not_an_override(client, mtx):
     create(client, **VIA_MTX)
     m = media(client)
-    body = {k: m[k] for k in ("via", "media_server_id", "path", "srt_url", "latency_ms")}
+    body = {k: m[k] for k in ("via", "media_instance_id", "path", "srt_url", "latency_ms")}
 
     client.put("/api/sources/cam1", json={"label": "CAM1", "media": body})
 
@@ -178,10 +179,7 @@ def test_sources_follow_a_new_srt_address(client, mtx):
         client, "cam2", **{**VIA_MTX, "path": "cam2"}, srt_url="srt://fixed:1?streamid=read:cam2"
     )
 
-    client.put(
-        "/api/media-servers/mtx",
-        json={"label": "MediaMTX", "api_url": API, "srt_address": "100.64.0.1:8890"},
-    )
+    put_mediamtx(client, "mtx", "MediaMTX", API, srt_address="100.64.0.1:8890")
 
     assert (
         media(client, "cam1")["srt_url"] == "srt://100.64.0.1:8890?mode=caller&streamid=read:cam1"
@@ -210,9 +208,9 @@ def test_config_sends_the_effective_url_only(client, mtx):
 def test_a_used_media_server_cannot_be_deleted(client, mtx):
     create(client, **VIA_MTX)
 
-    refused = client.delete("/api/media-servers/mtx")
+    refused = client.delete("/api/instances/mtx")
     client.delete("/api/sources/cam1")
-    accepted = client.delete("/api/media-servers/mtx")
+    accepted = client.delete("/api/instances/mtx")
 
     assert refused.status_code == 409 and "cam1" in refused.json()["detail"]
     assert accepted.status_code == 204
@@ -224,7 +222,7 @@ def test_a_used_media_server_cannot_be_deleted(client, mtx):
 def test_exposed_media_read_live(client, mtx):
     create(client, **VIA_MTX)
 
-    found = client.get("/api/media-servers/mtx/paths").json()
+    found = client.get("/api/instances/mtx/mediamtx/paths").json()
 
     assert found["reachable"] is True
     assert found["srt_address_detected"] == "192.168.104.253:8890"
@@ -237,7 +235,7 @@ def test_exposed_media_read_live(client, mtx):
 def test_exposed_media_of_an_unreachable_server(client, mtx):
     mtx.down = True
 
-    found = client.get("/api/media-servers/mtx/paths").json()
+    found = client.get("/api/instances/mtx/mediamtx/paths").json()
 
     assert found["reachable"] is False and "ConnectError" in found["error"]
 
@@ -257,7 +255,7 @@ def test_new_source_form_starts_with_via(client, mtx):
 
 def test_via_block_shows_the_computed_url(client, mtx):
     via = client.post(
-        "/sources/via", data={"via": "media_server", "media_server_id": "mtx", "path": "cam2"}
+        "/sources/via", data={"via": "media_server", "media_instance_id": "mtx", "path": "cam2"}
     )
     listener = client.post(
         "/sources/via",
@@ -277,7 +275,7 @@ def test_create_a_source_via_media_server_from_the_form(client, mtx):
         "id": "cam1",
         "label": "CAM 1",
         "via": "media_server",
-        "media_server_id": "mtx",
+        "media_instance_id": "mtx",
         "path": "cam1",
         "latency_ms": "20",
         "driver": "none",
@@ -304,12 +302,12 @@ def test_exposed_media_page_offers_to_create_sources(client, mtx):
 
     assert "cam1" in page and "cam2" in page
     assert page.count("Create source") == 2  # cam2 and program, not cam1 (already used)
-    assert "/sources/new?via=media_server&amp;media_server_id=mtx&amp;path=cam2" in page
+    assert "/sources/new?via=media_server&amp;media_instance_id=mtx&amp;path=cam2" in page
 
 
 def test_prefilled_source_form(client, mtx):
     page = client.get(
-        "/sources/new?via=media_server&media_server_id=mtx&path=cam2&id=cam2&label=CAM2"
+        "/sources/new?via=media_server&media_instance_id=mtx&path=cam2&id=cam2&label=CAM2"
     ).text
 
     assert 'value="cam2"' in page

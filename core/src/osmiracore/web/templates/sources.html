@@ -19,7 +19,7 @@
         <td><a href="/sources/{{ c.id }}">{{ c.id }}</a></td>
         <td>{{ c.label }}</td>
         <td>
-          {% if m.via == "media_server" %}via <a href="/media-servers/{{ m.media_server_id }}/media">{{ m.media_server_id }}</a> / {{ m.path or "?" }}
+          {% if m.via == "media_server" %}via <a href="/media-servers/{{ m.media_instance_id }}/media">{{ m.media_instance_id }}</a> / {{ m.path or "?" }}
           {% else %}direct · {{ m.mode }}{% if m.host or m.port %} {{ m.host or "" }}:{{ m.port or "" }}{% endif %}{% endif %}
           {% if m.srt_url_overridden %}<span class="badge warn" title="computed: {{ m.srt_url_computed or 'none' }}">override</span>{% endif %}
           <span class="sub mono">{{ m.srt_url }}</span>
@@ -39,7 +39,7 @@
             <span class="sub">via {{ r.instance_id }}</span>
           {% elif src %}
             {{ (src.codec or "")|upper }} {% if src.width and src.height %}{{ src.width }}x{{ src.height }}{% endif %}
-            <span class="sub">{{ src.server_id }}/{{ src.path }}{% if not src.ready %} · not ready{% endif %}</span>
+            <span class="sub">{{ src.media_instance_id }}/{{ src.path }}{% if not src.ready %} · not ready{% endif %}</span>
           {% else %}<span class="muted">–</span>{% endif %}
           {% for w in c.warnings %}<span class="warn sub">⚠ {{ w }}</span>{% endfor %}
         </td>

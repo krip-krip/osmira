@@ -19,8 +19,8 @@
       <p class="note wide warn">No media server yet: <a href="/media-servers/new">declare one</a>, or choose Direct.</p>
     {% else %}
       <label>Media server
-        <select name="media_server_id">
-          {% for s in servers %}<option value="{{ s.id }}" {% if s.id == form.media_server_id %}selected{% endif %}>{{ s.label }} ({{ s.id }})</option>{% endfor %}
+        <select name="media_instance_id">
+          {% for s in servers %}<option value="{{ s.id }}" {% if s.id == form.media_instance_id %}selected{% endif %}>{{ s.label }} ({{ s.id }})</option>{% endfor %}
         </select>
         {% if server %}<small>SRT {{ server.srt_address }} · <a href="/media-servers/{{ server.id }}/media" target="_blank">exposed media</a></small>{% endif %}
       </label>

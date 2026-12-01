@@ -10,21 +10,20 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from osmiracore.models import Instance, MediaServer, Node, Right, Source
+from osmiracore.models import Instance, Node, Right, Source
 from osmiracore.schemas import (
     DriverInfo,
     InstanceControlIn,
     InstanceControlOut,
     InstanceCreate,
     InstanceUpdate,
-    MediaServerCreate,
-    MediaServerUpdate,
     NodeCreate,
     NodeUpdate,
     RightIn,
     SourceCreate,
     SourceUpdate,
 )
+from osmiracore.services.mediamtx import MediaMtxServer
 
 M = TypeVar("M", bound=BaseModel)
 
@@ -49,7 +48,7 @@ class SourceForm(BaseModel):
     label: str = ""
     # How the picture arrives (see schemas.Media.via).
     via: str = "direct"  # by default the instances receive the sender itself
-    media_server_id: str = ""
+    media_instance_id: str = ""
     path: str = ""
     direct_mode: str = "caller"
     direct_host: str = ""
@@ -79,7 +78,7 @@ class SourceForm(BaseModel):
             id=source.id,
             label=source.label,
             via=source.media_via,
-            media_server_id=source.media_server_id or "",
+            media_instance_id=source.media_instance_id or "",
             path=source.media_path or "",
             direct_mode=source.direct_mode or "caller",
             direct_host=source.direct_host or "",
@@ -147,7 +146,7 @@ class SourceForm(BaseModel):
                 "via": self.via,
                 **(
                     {
-                        "media_server_id": self.media_server_id or None,
+                        "media_instance_id": self.media_instance_id or None,
                         "path": self.path.strip() or None,
                     }
                     if self.via == "media_server"
@@ -250,7 +249,7 @@ class InstanceForm(BaseModel):
         return cls(
             id=instance.id,
             label=instance.label,
-            node_id=instance.node_id,
+            node_id=instance.node_id or "",
             module=instance.module,
             outputs=str(instance.outputs),
             enabled=instance.enabled,
@@ -308,6 +307,8 @@ class RightForm(BaseModel):
 
 
 class MediaServerForm(BaseModel):
+    """A MediaMTX server: an instance of module mediamtx and its settings."""
+
     id: str = ""
     label: str = ""
     api_url: str = ""
@@ -318,7 +319,7 @@ class MediaServerForm(BaseModel):
     enabled: bool = False  # unchecked box: not sent
 
     @classmethod
-    def from_server(cls, server: MediaServer) -> "MediaServerForm":
+    def from_server(cls, server: MediaMtxServer) -> "MediaServerForm":
         return cls(
             id=server.id,
             label=server.label,
@@ -328,21 +329,24 @@ class MediaServerForm(BaseModel):
             enabled=server.enabled,
         )
 
-    def to_update(self) -> MediaServerUpdate:
-        return _validate(MediaServerUpdate, self._body())
+    def to_update(self) -> InstanceUpdate:
+        return _validate(InstanceUpdate, self._body())
 
-    def to_create(self) -> MediaServerCreate:
-        return _validate(MediaServerCreate, {"id": self.id.strip(), **self._body()})
+    def to_create(self) -> InstanceCreate:
+        return _validate(InstanceCreate, {"id": self.id.strip(), **self._body()})
 
     def _body(self) -> dict[str, Any]:
         password = "" if self.clear_password else (self.api_password or None)
         return {
             "label": self.label.strip(),
-            "api_url": self.api_url.strip(),
-            "srt_address": self.srt_address.strip() or None,
-            "api_username": self.api_username.strip() or None,
-            "api_password": password,
+            "module": "mediamtx",
             "enabled": self.enabled,
+            "settings": {
+                "api_url": self.api_url.strip(),
+                "srt_address": self.srt_address.strip() or None,
+                "api_username": self.api_username.strip() or None,
+                "api_password": password,
+            },
         }
 
 
@@ -363,14 +367,13 @@ def _message(error: Any) -> str:  # noqa: ANN401  (pydantic error dict)
     return f"{where}: {text}" if where else text
 
 
-def preview_source(form: SourceForm, server: MediaServer | None) -> Source:
+def preview_source(form: SourceForm, server: MediaMtxServer | None) -> Source:
     """Unsaved source built from the form, to compute its URL while typing."""
     port = form.direct_port.strip()
     return Source(
         id=form.id or "new",
         media_via=form.via,
-        media_server=server if form.via == "media_server" else None,
-        media_server_id=server.id if server and form.via == "media_server" else None,
+        media_instance_id=server.id if server and form.via == "media_server" else None,
         media_path=form.path.strip() or None,
         direct_mode=form.direct_mode,
         direct_host=form.direct_host.strip() or None,

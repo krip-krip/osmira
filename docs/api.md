@@ -37,7 +37,7 @@ type, `srt` only for now. A source with a driver (`control.driver` other than
 
 How the stream arrives (ADR 0011, 0017): `via` = `direct` (from the sender,
 default; with `mode` `caller` | `listener`, `host`, `port`) or `media_server`
-(with `media_server_id` and `path`). The Core computes the SRT URL;
+(with `media_instance_id`, an instance of module `mediamtx`, and `path`). The Core computes the SRT URL;
 `srt_url` on write **imposes** another one (missing, `null` or equal to the
 computed URL = computed URL). On read: `srt_url` (effective),
 `srt_url_computed`, `srt_url_overridden`.
@@ -45,7 +45,7 @@ computed URL = computed URL). On read: `srt_url` (effective),
 ```
 curl -X POST localhost:8000/api/sources -H 'Content-Type: application/json' -d '{
   "id": "cam1", "label": "CAM 1",
-  "media": {"via": "media_server", "media_server_id": "mtx", "path": "cam1"}}'
+  "media": {"via": "media_server", "media_instance_id": "mtx", "path": "cam1"}}'
 # → srt_url = srt://192.168.104.253:8890?mode=caller&streamid=read:cam1
 ```
 
@@ -86,10 +86,16 @@ curl -X POST localhost:8000/api/instances -H 'Content-Type: application/json' \
        "outputs": 1, "enabled": true}'
 ```
 
-`id` is unique in the whole system. `module`: `osmiracam` for now. The
-outputs of the instances of a node must fit in the node's (`409`); moving an
-instance (`node_id`) checks its outputs and decoders on the new node. A
-disabled instance (`enabled: false`) is not sent to its node.
+`id` is unique in the whole system. `module`: `osmiracam` or `mediamtx`; it
+cannot change (`409`). The outputs of the instances of a node must fit in
+the node's (`409`); moving an instance (`node_id`) checks its outputs and
+decoders on the new node. A disabled instance (`enabled: false`) is not sent
+to its node. Reading adds `settings` (without secrets).
+
+An `osmiracam` instance needs a `node_id`, `outputs` ≥ 1 (default 1) and no
+`settings`. A `mediamtx` instance (MediaMTX server, read by the Core) has no
+`node_id` for now, no outputs, no rights, and its `settings`: see
+[Media servers](#media-servers-and-srt-statistics-adr-0010).
 
 ### Rights
 - `GET /api/instances/{id}/rights` → sorted by `position`
@@ -381,15 +387,25 @@ definition.
 
 ## Media servers and SRT statistics (ADR 0010)
 
-- `GET|POST /api/media-servers`, `GET|PUT|DELETE /api/media-servers/{id}`:
-  `{"id": "mtx", "label": "MediaMTX régie", "api_url": "http://192.168.104.253:9997",
-  "srt_address": "192.168.104.253:8890", "api_username": null, "api_password": null,
-  "enabled": true}`. Password write only (`password_set`). Reading adds
-  `state`: `reachable`, `last_ok`, `last_error`, MediaMTX `version`, `paths`.
-- `srt_address`: host:port the instances call (empty at creation = API host,
-  port 8890). Changing it recomputes the URL of the sources that use it
-  (except imposed URLs). `DELETE` refused (`409`) while sources use it.
-- `GET /api/media-servers/{id}/paths`: media exposed, read **live** in
+A media server is an instance of module `mediamtx` (ADR 0019), managed with
+`/api/instances`:
+
+```
+curl -X POST localhost:8000/api/instances -H 'Content-Type: application/json' \
+  -d '{"id": "mtx", "label": "MediaMTX régie", "module": "mediamtx",
+       "settings": {"api_url": "http://192.168.104.253:9997"}}'
+```
+
+- `settings`: `api_url`, `srt_address`, `api_username`, `api_password`.
+  Password write only: absent or `null` keeps it, `""` clears it; reading
+  gives `password_set` instead.
+- `srt_address`: host:port the instances call (empty = API host, port
+  8890). Changing it recomputes the URL of the sources that use it (except
+  imposed URLs). `DELETE` refused (`409`) while sources use it.
+- `GET /api/instances/{id}/mediamtx`: what the Core last saw: `reachable`
+  (`null`: not polled yet), `last_ok`, `last_error`, MediaMTX `version`,
+  `paths` (count). `404` for an instance of another module.
+- `GET /api/instances/{id}/mediamtx/paths`: media exposed, read **live** in
   MediaMTX: `reachable`, `error`, `srt_address_detected`, `paths` (`name`,
   `ready`, `source_type`, `codec`, `width`, `height`, `readers`, `sources`).
 - `GET /api/srt/links`: links seen in the last 15 seconds.
@@ -397,6 +413,7 @@ definition.
 | Field | Meaning |
 |---|---|
 | `link` | `source` (source → MediaMTX, receiver side) or `instance` (MediaMTX → instance, sender side) |
+| `media_instance_id` | the media server (`mediamtx` instance) |
 | `path`, `source_id`, `instance_id`, `remote_addr` | MediaMTX path, recognised source and instance, address seen by MediaMTX |
 | `rtt_ms`, `mbps`, `link_capacity_mbps`, `buffer_ms` | instant values |
 | `interval_s`, `loss_percent`, `retrans_per_s`, `dropped` | over the last interval (≈ 5 s) |
@@ -423,7 +440,7 @@ arrived is not counted; `packetsReceivedDrop` mostly counts duplicates, see
     what the instance reports); unsigned reader: `instance_id` = `?<address>`;
   - `source_instance`: source → instance, direct (what the instance reports).
 
-  Fields: `id`, `kind`, `source_id`, `server_id`, `path`, `instance_id`,
+  Fields: `id`, `kind`, `source_id`, `media_instance_id`, `path`, `instance_id`,
   `active`, `first_seen`, `last_seen`, `duration_s`; SRT (`null` when
   direct): `connections`, `packets`, `packets_lost`, `packets_retrans`,
   `packets_dropped`, `loss_percent`, `rtt_avg_ms`, `rtt_max_ms`, `mbps_avg`;
@@ -458,6 +475,6 @@ curl -X POST localhost:8000/api/tally -H 'content-type: application/json' \
 
 ## Planned
 
-- MediaMTX as an instance of module `mediamtx` (ADR 0019 step 5).
+- A `mediamtx` instance on a node, read by its agent (ADR 0019 step 5b).
 - Sites, taking control.
 - Node authentication with a token (hashed in the Core, sent by the agent).

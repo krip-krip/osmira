@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from osmiracore.api.deps import SessionDep, SettingsDep
 from osmiracore.schemas import LinkSummary
-from osmiracore.services import instances, links, media_servers, sources
+from osmiracore.services import instances, links, mediamtx, sources
 from osmiracore.web.templating import TEMPLATES
 
 router = APIRouter(include_in_schema=False)
@@ -63,7 +63,7 @@ def _names(session: Session) -> dict[str, dict[str, str]]:
     return {
         "source": {c.id: c.label for c in sources.list_sources(session)},
         "instance": {s.id: s.label for s in instances.list_instances(session)},
-        "server": {s.id: s.label for s in media_servers.list_servers(session)},
+        "server": {s.id: s.label for s in mediamtx.list_servers(session)},
     }
 
 

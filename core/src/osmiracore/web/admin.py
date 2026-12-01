@@ -1,6 +1,6 @@
 """Pages to manage sources, nodes, instances and instance rights."""
 
-from typing import Annotated, get_args
+from typing import Annotated
 
 from fastapi import APIRouter, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from osmiracore.api.deps import BusDep, CollectorDep, SessionDep, SettingsDep
 from osmiracore.models import Right
-from osmiracore.schemas import DriverInfo, Module
-from osmiracore.services import catalog, input_profiles, instances, media_servers, nodes, sources
+from osmiracore.schemas import DriverInfo
+from osmiracore.services import catalog, input_profiles, instances, mediamtx, nodes, sources
 from osmiracore.services import status as heartbeat
 from osmiracore.services.errors import ConflictError, InvalidError, NotFoundError
 from osmiracore.web.forms import (
@@ -65,13 +65,13 @@ def source_new(
     request: Request,
     session: SessionDep,
     via: str | None = None,
-    media_server_id: str = "",
+    media_instance_id: str = "",
     path: str = "",
     id: str = "",  # noqa: A002  (form field name)
     label: str = "",
 ) -> HTMLResponse:
     """Empty form, or prefilled from a media exposed by a media server."""
-    form = SourceForm(id=id, label=label, media_server_id=media_server_id, path=path)
+    form = SourceForm(id=id, label=label, media_instance_id=media_instance_id, path=path)
     if via in ("media_server", "direct"):
         form.via = via
     return _source_form(request, session, form, is_new=True)
@@ -163,12 +163,14 @@ def _control_context(session: Session, form: SourceForm) -> dict[str, object]:
 
 
 def _via_context(session: Session, form: SourceForm) -> dict[str, object]:
-    servers = media_servers.list_servers(session)
-    server = next((s for s in servers if s.id == form.media_server_id), None)
+    servers = mediamtx.list_servers(session)
+    server = next((s for s in servers if s.id == form.media_instance_id), None)
     if form.via == "media_server" and server is None and servers:
         server = servers[0]
-        form.media_server_id = server.id
-    computed = sources.computed_url(preview_source(form, server), server)
+        form.media_instance_id = server.id
+    computed = sources.computed_url(
+        preview_source(form, server), server.srt_address if server else None
+    )
     return {"servers": servers, "server": server, "computed": computed}
 
 
@@ -342,7 +344,7 @@ def _instance_rows(session: Session, settings: SettingsDep) -> list[dict[str, ob
     reports = heartbeat.instance_reports(session, settings.online_timeout_s)
     online = heartbeat.online_node_ids(session, settings.online_timeout_s)
     rows: list[dict[str, object]] = []
-    for instance in instances.list_instances(session):
+    for instance in instances.list_instances(session, receiving_only=True):
         rights = instances.list_rights(session, instance.id)
         rows.append(
             {
@@ -378,8 +380,10 @@ def instance_create(
 
 
 @router.get("/instances/{instance_id}")
-def instance_edit(request: Request, session: SessionDep, instance_id: str) -> HTMLResponse:
+def instance_edit(request: Request, session: SessionDep, instance_id: str) -> Response:
     instance = instances.get_instance(session, instance_id)
+    if instance.module == mediamtx.MODULE:
+        return _done(f"/media-servers/{instance_id}")
     control = input_profiles.get_instance_control(session, instance_id)
     return _instance_form(
         request, session, InstanceForm.from_instance(instance, control), is_new=False
@@ -429,7 +433,8 @@ def _instance_form(
             "is_new": is_new,
             "errors": errors or [],
             "nodes": nodes.list_nodes(session),
-            "modules": list(get_args(Module)),
+            # MediaMTX servers have their own page (/media-servers).
+            "modules": list(instances.RECEIVING_MODULES),
             "profiles": input_profiles.list_profiles(session),
         },
         status_code=422 if errors else 200,
@@ -490,6 +495,8 @@ def _rights(
     edited: dict[str, RightForm] | None = None,
 ) -> HTMLResponse:
     instance = instances.get_instance(session, instance_id)
+    if instance.node_id is None:
+        raise NotFoundError(f"instance '{instance_id}' receives no sources: no rights")
     node = nodes.get_node(session, instance.node_id)
     existing: dict[str, Right] = {
         r.source_id: r for r in instances.list_rights(session, instance_id)

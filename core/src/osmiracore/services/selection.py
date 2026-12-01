@@ -86,7 +86,9 @@ def build_matrix(
     ]
     destinations: list[MatrixDestination] = []
     # Rows in the order people read them: by instance name, then id.
-    for instance in sorted(instances.list_instances(session), key=lambda s: (s.label, s.id)):
+    for instance in sorted(
+        instances.list_instances(session, receiving_only=True), key=lambda s: (s.label, s.id)
+    ):
         allowed = list(
             session.scalars(
                 select(Right.source_id)

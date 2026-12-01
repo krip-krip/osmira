@@ -25,7 +25,7 @@ from osmiracore.api import (
     instances,
     links,
     matrix,
-    media_servers,
+    mediamtx,
     nodes,
     sources,
     srt,
@@ -128,7 +128,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(instances.router)
     app.include_router(input_profiles.router)
     app.include_router(matrix.router)
-    app.include_router(media_servers.router)
+    app.include_router(mediamtx.router)
     app.include_router(srt.router)
     app.include_router(links.router)
     app.include_router(tally.router)

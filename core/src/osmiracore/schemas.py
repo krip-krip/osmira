@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 # Text identifiers chosen by the user: cam1, panelTest...
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,32}$")]
@@ -19,7 +19,8 @@ SrtUrl = Annotated[str, Field(pattern=r"^srt://", max_length=500)]
 class Media(StrictModel):
     """How the instances receive the picture.
 
-    via "media_server": a path of a media server (the instance calls it).
+    via "media_server": a path of a media server, an instance of module
+    mediamtx (the instance calls it).
     via "direct": straight from the source, the instance as SRT caller (it
     calls host:port) or listener (it waits for the source on port).
     srt_url: send it only to impose a URL instead of the computed one; null or
@@ -29,7 +30,7 @@ class Media(StrictModel):
     # Type of stream: only SRT for now, others may come (ADR 0017).
     type: Literal["srt"] = "srt"
     via: Literal["media_server", "direct"] = "direct"
-    media_server_id: Identifier | None = None
+    media_instance_id: Identifier | None = None
     path: Annotated[str, Field(pattern=r"^[^\s:?&]{1,200}$")] | None = None
     mode: Literal["caller", "listener"] = "caller"
     host: Annotated[str, Field(pattern=r"^[A-Za-z0-9.\-\[\]:]{1,253}$")] | None = None
@@ -46,7 +47,7 @@ class Media(StrictModel):
     @model_validator(mode="after")
     def check_via(self) -> Self:
         if self.via == "media_server":
-            if not self.media_server_id:
+            if not self.media_instance_id:
                 raise ValueError("a media server is required for via 'media_server'")
             if not self.path and not self.srt_url:
                 raise ValueError("a path (or an SRT URL) is required for via 'media_server'")
@@ -96,7 +97,7 @@ class ReceivedMedia(StrictModel):
 class ServerStream(StrictModel):
     """The source's stream as the media server sees it."""
 
-    server_id: str
+    media_instance_id: str
     path: str
     ready: bool
     codec: str | None  # hevc, h264...
@@ -163,17 +164,66 @@ class NodeOut(NodeUpdate):
 
 
 # Modules an instance may run (ADR 0019); more come with their adapters.
-Module = Literal["osmiracam"]
+Module = Literal["osmiracam", "mediamtx"]
+
+
+class MediaMtxSettings(StrictModel):
+    """Settings of a mediamtx instance: a MediaMTX server (ADR 0010, ADR 0019)."""
+
+    # MediaMTX API, e.g. http://192.168.104.253:9997
+    api_url: Annotated[str, Field(pattern=r"^https?://", max_length=300)]
+    # host:port where instances read SRT; empty: API host and port 8890.
+    srt_address: Annotated[str, Field(pattern=r"^[A-Za-z0-9.\-\[\]]+:\d{1,5}$")] | None = None
+    api_username: Annotated[str, Field(max_length=100)] | None = None
+    # Write-only. On update: absent or null keeps it, "" clears it.
+    api_password: Annotated[str, Field(max_length=200)] | None = None
 
 
 class InstanceUpdate(StrictModel):
     label: Annotated[str, Field(min_length=1, max_length=64)]
-    node_id: Identifier
+    # The node that runs it. None: an instance the Core reaches itself, only
+    # for module mediamtx for now (ADR 0019).
+    node_id: Identifier | None = None
     module: Module = "osmiracam"
     # Video outputs it uses (destinations in the matrix), within the node's.
-    outputs: Annotated[int, Field(ge=1)] = 1
-    # A disabled instance is not sent to its node.
+    # None: the module's default (osmiracam 1, mediamtx 0).
+    outputs: Annotated[int, Field(ge=0)] | None = None
+    # A disabled instance is not sent to its node (nor read by the Core).
     enabled: bool = True
+    # Settings of the module: none for osmiracam, MediaMtxSettings for mediamtx.
+    settings: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def check_module(self) -> Self:
+        if self.module == "osmiracam":
+            if self.node_id is None:
+                raise ValueError("an osmiracam instance needs a node")
+            if self.outputs is None:
+                self.outputs = 1
+            elif self.outputs < 1:
+                raise ValueError("outputs: an osmiracam instance uses at least 1")
+            if self.settings:
+                raise ValueError("an osmiracam instance takes no settings")
+        else:
+            if self.node_id is not None:
+                raise ValueError(
+                    "a mediamtx instance is read by the Core: no node yet "
+                    "(the agent side comes later)"
+                )
+            if self.outputs:
+                raise ValueError("outputs: a mediamtx instance has none")
+            self.outputs = 0
+            try:
+                checked = MediaMtxSettings.model_validate(self.settings)
+            except ValidationError as exc:
+                raise ValueError(
+                    "; ".join(
+                        f"settings {'.'.join(str(x) for x in e['loc'])}: {e['msg']}"
+                        for e in exc.errors()
+                    )
+                ) from exc
+            self.settings = checked.model_dump()
+        return self
 
 
 class InstanceCreate(InstanceUpdate):
@@ -181,8 +231,15 @@ class InstanceCreate(InstanceUpdate):
     id: Identifier
 
 
-class InstanceOut(InstanceUpdate):
+class InstanceOut(StrictModel):
     id: str
+    label: str
+    node_id: str | None
+    module: Module
+    outputs: int
+    enabled: bool
+    # Without secrets: mediamtx gives password_set instead of api_password.
+    settings: dict[str, Any]
 
 
 class RightIn(StrictModel):
@@ -668,23 +725,8 @@ class NodeConfig(StrictModel):
     instances: list[NodeConfigInstance]
 
 
-class MediaServerUpdate(StrictModel):
-    label: Annotated[str, Field(min_length=1, max_length=64)]
-    api_url: Annotated[str, Field(pattern=r"^https?://", max_length=300)]
-    # host:port where instances read SRT; empty: API host and port 8890.
-    srt_address: Annotated[str, Field(pattern=r"^[A-Za-z0-9.\-\[\]]+:\d{1,5}$")] | None = None
-    api_username: Annotated[str, Field(max_length=100)] | None = None
-    # Write-only. On update: absent or null keeps it, "" clears it.
-    api_password: Annotated[str, Field(max_length=200)] | None = None
-    enabled: bool = True
-
-
-class MediaServerCreate(MediaServerUpdate):
-    id: Identifier
-
-
-class MediaServerState(StrictModel):
-    """What the collector last saw of this server."""
+class MediaMtxState(StrictModel):
+    """What the Core last saw of a mediamtx instance it reads itself."""
 
     reachable: bool | None  # None: not polled yet
     last_ok: str | None
@@ -693,22 +735,11 @@ class MediaServerState(StrictModel):
     paths: int
 
 
-class MediaServerOut(StrictModel):
-    id: str
-    label: str
-    api_url: str
-    srt_address: str
-    api_username: str | None
-    password_set: bool
-    enabled: bool
-    state: MediaServerState
-
-
 class SrtLink(StrictModel):
     """Latest state of one SRT link, with rates over the last interval."""
 
     link: Literal["source", "instance"]
-    server_id: str
+    media_instance_id: str
     path: str
     source_id: str | None
     instance_id: str | None
@@ -746,7 +777,7 @@ class ExposedPath(StrictModel):
 
 
 class ExposedMedia(StrictModel):
-    server_id: str
+    media_instance_id: str
     reachable: bool
     error: str | None
     # host:port read in the MediaMTX configuration (srtAddress).
@@ -768,7 +799,7 @@ class LinkSummary(StrictModel):
     id: str
     kind: LinkKind
     source_id: str | None
-    server_id: str | None
+    media_instance_id: str | None
     path: str | None
     instance_id: str | None
     active: bool

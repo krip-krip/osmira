@@ -3,7 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import MediaServer, Source
+from osmiracore.models import Instance, Source
 from osmiracore.schemas import (
     ControlOut,
     Media,
@@ -31,13 +31,13 @@ def to_out(
     """
     media = MediaOut(
         via=source.media_via,  # validated on write
-        media_server_id=source.media_server_id,
+        media_instance_id=source.media_instance_id,
         path=source.media_path,
         mode=source.direct_mode or "caller",
         host=source.direct_host,
         port=source.direct_port,
         srt_url=source.media_srt_url,
-        srt_url_computed=computed_url(source, source.media_server),
+        srt_url_computed=computed_url(source, srt_address_of(source.media_instance)),
         srt_url_overridden=source.srt_url_override is not None,
         type=source.media_type,  # validated on write
         latency_ms=source.media_latency_ms,
@@ -117,12 +117,18 @@ def delete_source(session: Session, source_id: str) -> None:
     session.commit()
 
 
-def computed_url(source: Source, server: MediaServer | None) -> str | None:
-    """SRT URL built from the source's via settings (None if something is missing)."""
+def srt_address_of(server: Instance | None) -> str | None:
+    """host:port where instances read a media server (mediamtx instance) over SRT."""
+    return (server.settings or {}).get("srt_address") if server is not None else None
+
+
+def computed_url(source: Source, srt_address: str | None) -> str | None:
+    """SRT URL built from the source's via settings (None if something is
+    missing); `srt_address`: that of its media server, for via "media_server"."""
     if source.media_via == "media_server":
-        if server is None or not source.media_path:
+        if not srt_address or not source.media_path:
             return None
-        return f"srt://{server.srt_address}?mode=caller&streamid=read:{source.media_path}"
+        return f"srt://{srt_address}?mode=caller&streamid=read:{source.media_path}"
     if not source.direct_port:
         return None
     if source.direct_mode == "listener":
@@ -135,14 +141,15 @@ def computed_url(source: Source, server: MediaServer | None) -> str | None:
 
 def refresh_url(source: Source) -> None:
     """Recompute the effective URL (after a change of via or media server)."""
-    url = source.srt_url_override or computed_url(source, source.media_server)
+    url = source.srt_url_override or computed_url(source, srt_address_of(source.media_instance))
     if url is None:
         raise ConflictError(f"source '{source.id}': no SRT URL can be computed")
     source.media_srt_url = url
 
 
-def sources_of_server(session: Session, server_id: str) -> list[Source]:
-    query = select(Source).where(Source.media_server_id == server_id).order_by(Source.id)
+def sources_of_server(session: Session, instance_id: str) -> list[Source]:
+    """Sources read through this media server (instance of module mediamtx)."""
+    query = select(Source).where(Source.media_instance_id == instance_id).order_by(Source.id)
     return list(session.scalars(query))
 
 
@@ -152,19 +159,19 @@ def _apply(session: Session, source: Source, data: SourceUpdate) -> None:
     source.label = data.label
     source.media_via = media.via
     if media.via == "media_server":
-        server = session.get(MediaServer, media.media_server_id)
-        if server is None:
-            raise NotFoundError(f"media server '{media.media_server_id}' not found")
-        source.media_server = server
+        server = session.get(Instance, media.media_instance_id)
+        if server is None or server.module != "mediamtx":
+            raise NotFoundError(f"media server '{media.media_instance_id}' not found")
+        source.media_instance = server
         source.media_path = media.path
         source.direct_mode = source.direct_host = source.direct_port = None
     else:
-        source.media_server = None
+        source.media_instance = None
         source.media_path = None
         source.direct_mode = media.mode
         source.direct_host = media.host
         source.direct_port = media.port
-    computed = computed_url(source, source.media_server)
+    computed = computed_url(source, srt_address_of(source.media_instance))
     # Sending back the computed URL (e.g. copied from a GET) is not an override.
     source.srt_url_override = media.srt_url if media.srt_url != computed else None
     refresh_url(source)

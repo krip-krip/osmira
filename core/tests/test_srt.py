@@ -4,6 +4,7 @@ import time
 
 import httpx2
 import pytest
+from conftest import add_mediamtx, put_mediamtx
 
 from osmiracore.models import SrtSample
 from osmiracore.services.srt import SrtCollector, instance_from_query, stream_path
@@ -143,7 +144,7 @@ def setup(client, mediamtx):
                 },
             },
         )
-    client.post("/api/media-servers", json={"id": "mtx", "label": "MediaMTX", "api_url": API})
+    add_mediamtx(client, "mtx", "MediaMTX", API)
     http = httpx2.AsyncClient(transport=httpx2.MockTransport(mediamtx.handler))
     collector = SrtCollector(client.app.state.session_factory, http, interval_s=5, retention_days=7)
     client.app.state.srt_collector = collector
@@ -239,7 +240,7 @@ def test_server_state_and_server_stream(setup):
     client, collector = setup
     collect(client, collector, now=time.time())
 
-    server = client.get("/api/media-servers/mtx").json()
+    server = {"state": client.get("/api/instances/mtx/mediamtx").json()}
     cam1 = client.get("/api/sources/cam1").json()
     cam2 = client.get("/api/sources/cam2").json()
 
@@ -247,7 +248,7 @@ def test_server_state_and_server_stream(setup):
     assert server["state"]["version"] == "v1.21.4"
     assert server["state"]["paths"] == 3
     assert cam1["server_stream"] == {
-        "server_id": "mtx",
+        "media_instance_id": "mtx",
         "path": "cam1",
         "ready": True,
         "codec": "hevc",
@@ -282,19 +283,17 @@ def test_unreachable_server_is_reported_and_collection_goes_on(setup, mediamtx):
     mediamtx.down = True
 
     assert collect(client, collector, now=1000.0) == 0
-    state = client.get("/api/media-servers/mtx").json()["state"]
+    state = client.get("/api/instances/mtx/mediamtx").json()
     assert state["reachable"] is False and "ConnectError" in state["last_error"]
 
     mediamtx.down = False
     assert collect(client, collector, now=1005.0) == 4
-    assert client.get("/api/media-servers/mtx").json()["state"]["reachable"] is True
+    assert client.get("/api/instances/mtx/mediamtx").json()["reachable"] is True
 
 
 def test_disabled_server_is_not_polled(setup, mediamtx):
     client, collector = setup
-    client.put(
-        "/api/media-servers/mtx", json={"label": "MediaMTX", "api_url": API, "enabled": False}
-    )
+    put_mediamtx(client, "mtx", "MediaMTX", API, enabled=False)
 
     assert collect(client, collector, now=1000.0) == 0
     assert mediamtx.auth == []
@@ -302,21 +301,13 @@ def test_disabled_server_is_not_polled(setup, mediamtx):
 
 def test_api_credentials_are_used_and_never_returned(setup, mediamtx):
     client, collector = setup
-    client.put(
-        "/api/media-servers/mtx",
-        json={
-            "label": "MediaMTX",
-            "api_url": API,
-            "api_username": "osmira",
-            "api_password": "secret",
-        },
-    )
+    put_mediamtx(client, "mtx", "MediaMTX", API, api_username="osmira", api_password="secret")
 
     collect(client, collector, now=1000.0)
-    server = client.get("/api/media-servers/mtx").json()
+    server = client.get("/api/instances/mtx").json()
 
     assert mediamtx.auth[-1].startswith("Basic ")
-    assert server["password_set"] is True
+    assert server["settings"]["password_set"] is True
     assert "secret" not in str(server)
 
 
@@ -400,7 +391,7 @@ def test_media_server_pages(setup):
 
     assert "reachable" in listing and "v1.21.4" in listing
     assert created.status_code == 303
-    assert client.get("/api/media-servers/mtx2").json()["enabled"] is True
+    assert client.get("/api/instances/mtx2").json()["enabled"] is True
     assert refused.status_code == 422
 
 

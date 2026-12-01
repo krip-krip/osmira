@@ -1,17 +1,23 @@
 """Instances (a module running on a node, ADR 0019) and their rights on sources.
 
 The capacities belong to the node: the decoders and the HDMI outputs used
-by all its instances together must fit in it.
+by all its instances together must fit in it. An instance of module mediamtx
+(a MediaMTX server) has no node for now: the Core reads it itself.
 """
+
+from typing import Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from osmiracore.models import Instance, Right, Selection
 from osmiracore.schemas import InstanceCreate, InstanceOut, InstanceUpdate, RightIn, RightOut
-from osmiracore.services import nodes
+from osmiracore.services import mediamtx, nodes, sources
 from osmiracore.services.errors import ConflictError, NotFoundError
 from osmiracore.services.sources import get_source
+
+# Modules whose instances receive sources (rights, outputs, matrix).
+RECEIVING_MODULES = ("osmiracam",)
 
 
 def to_out(instance: Instance) -> InstanceOut:
@@ -22,7 +28,14 @@ def to_out(instance: Instance) -> InstanceOut:
         module=instance.module,  # type: ignore[arg-type]
         outputs=instance.outputs,
         enabled=instance.enabled,
+        settings=public_settings(instance),
     )
+
+
+def public_settings(instance: Instance) -> dict[str, Any]:
+    if instance.module == mediamtx.MODULE:
+        return mediamtx.public_settings(instance.settings or {})
+    return dict(instance.settings or {})
 
 
 def right_to_out(right: Right) -> RightOut:
@@ -35,8 +48,12 @@ def right_to_out(right: Right) -> RightOut:
     )
 
 
-def list_instances(session: Session) -> list[Instance]:
-    return list(session.scalars(select(Instance).order_by(Instance.id)))
+def list_instances(session: Session, receiving_only: bool = False) -> list[Instance]:
+    """All instances, or only those that receive sources (no MediaMTX)."""
+    query = select(Instance).order_by(Instance.id)
+    if receiving_only:
+        query = query.where(Instance.module.in_(RECEIVING_MODULES))
+    return list(session.scalars(query))
 
 
 def get_instance(session: Session, instance_id: str) -> Instance:
@@ -48,12 +65,15 @@ def get_instance(session: Session, instance_id: str) -> Instance:
 
 def _check_fits(session: Session, data: InstanceUpdate, instance_id: str) -> None:
     """The node exists and has room for the instance's outputs and decoders."""
+    if data.node_id is None:
+        return  # reached by the Core (checked by the schema)
     node = nodes.get_node(session, data.node_id)
     used = nodes.used_outputs(session, node.id, excluding_instance=instance_id)
-    if used + data.outputs > node.outputs:
+    outputs = data.outputs or 0
+    if used + outputs > node.outputs:
         raise ConflictError(
             f"node '{node.id}' has {node.outputs} outputs, {used} already used by its "
-            f"other instances: {data.outputs} more do not fit"
+            f"other instances: {outputs} more do not fit"
         )
     current = session.get(Instance, instance_id)
     if current is not None and current.node_id != node.id:
@@ -74,8 +94,9 @@ def create_instance(session: Session, data: InstanceCreate) -> Instance:
         label=data.label,
         node_id=data.node_id,
         module=data.module,
-        outputs=data.outputs,
+        outputs=data.outputs or 0,
         enabled=data.enabled,
+        settings=_settings(data, None),
     )
     session.add(instance)
     session.commit()
@@ -84,12 +105,20 @@ def create_instance(session: Session, data: InstanceCreate) -> Instance:
 
 def update_instance(session: Session, instance_id: str, data: InstanceUpdate) -> Instance:
     instance = get_instance(session, instance_id)
+    if data.module != instance.module:
+        raise ConflictError(
+            f"instance '{instance_id}' runs module {instance.module}: a module cannot "
+            "change, delete the instance and create a new one"
+        )
     _check_fits(session, data, instance_id)
     instance.label = data.label
     instance.node_id = data.node_id
-    instance.module = data.module
-    instance.outputs = data.outputs
+    instance.outputs = data.outputs or 0
     instance.enabled = data.enabled
+    instance.settings = _settings(data, instance.settings)
+    # Sources read from a media server follow a change of its SRT address.
+    for source in sources.sources_of_server(session, instance_id):
+        sources.refresh_url(source)
     # Outputs that no longer exist lose their selection.
     session.execute(
         delete(Selection).where(
@@ -101,9 +130,23 @@ def update_instance(session: Session, instance_id: str, data: InstanceUpdate) ->
 
 
 def delete_instance(session: Session, instance_id: str) -> None:
-    """Delete an instance; its rights go with it (ON DELETE CASCADE)."""
-    session.delete(get_instance(session, instance_id))
+    """Delete an instance; its rights go with it (ON DELETE CASCADE). A media
+    server used by sources is kept; its recorded samples stay (history)."""
+    instance = get_instance(session, instance_id)
+    users = [s.id for s in sources.sources_of_server(session, instance_id)]
+    if users:
+        raise ConflictError(
+            f"media server '{instance_id}' is used by sources {', '.join(users)}: "
+            "change their source first"
+        )
+    session.delete(instance)
     session.commit()
+
+
+def _settings(data: InstanceUpdate, old: dict[str, Any] | None) -> dict[str, Any]:
+    if data.module == mediamtx.MODULE:
+        return mediamtx.stored_settings(data.settings, old)
+    return dict(data.settings)
 
 
 def list_rights(session: Session, instance_id: str) -> list[Right]:
@@ -116,6 +159,10 @@ def set_right(session: Session, instance_id: str, source_id: str, data: RightIn)
     """Create or replace the right of an instance on a source."""
     instance = get_instance(session, instance_id)
     get_source(session, source_id)
+    if instance.module not in RECEIVING_MODULES or instance.node_id is None:
+        raise ConflictError(
+            f"instance '{instance_id}' (module {instance.module}) receives no sources: no rights"
+        )
 
     taken = session.scalar(
         select(Right.source_id).where(

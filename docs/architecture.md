@@ -46,7 +46,8 @@ Adapter ── the module's language (local HTTP, file, API) ─► Module
   outputs, enabled), **rights** per instance and source (decode, view,
   control), **gamepad profiles** and the profile/followed output of each
   instance (ADR 0016), **declarative drivers** (ADR 0018), **catalogs**
-  reported by the nodes, **tally and UMD** per source, **media servers**.
+  reported by the nodes, **tally and UMD** per source, **media servers**
+  (instances of module `mediamtx`).
 - Computes the configuration of each node: its enabled instances, each with
   its configuration and version; checks the capacities of each node (its
   instances' decoders and outputs together).

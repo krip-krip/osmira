@@ -71,7 +71,7 @@ def _store_samples(session: Session, data: NodeStatusIn, ts: float) -> None:
                     ts=ts,
                     instance_id=report.id,
                     source_id=cam.source_id,
-                    via_server_id=source.media_server_id if source else None,
+                    via_instance_id=source.media_instance_id if source else None,
                     via_path=source.media_path if source else None,
                     state=cam.state,
                     fps=cam.fps,

@@ -10,6 +10,7 @@ INSTANCE = {
     "module": "osmiracam",
     "outputs": 1,
     "enabled": True,
+    "settings": {},
 }
 FULL = {"decode": True, "view": True, "control": True}
 

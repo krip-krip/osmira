@@ -49,9 +49,6 @@ interface for an OsmiraCam instance, never as an entity in code or docs.
 
 ## Legacy names
 
-Still in the code until their step of the refactor (ADR 0019). Do not rename
-them on the fly: each rename has its own pull request.
-
-| Legacy | Becomes | Refactor step |
-|---|---|---|
-| `MediaServer` | instance of module `mediamtx` | 5 |
+None left: `MediaServer` became an instance of module `mediamtx` (ADR 0019,
+step 5). "Media server" stays a label of the web interface for such an
+instance.
