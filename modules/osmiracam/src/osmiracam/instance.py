@@ -391,6 +391,8 @@ class OsmiraCamInstance:
                                 "height",
                                 "connects",
                                 "decode_errors",
+                                "codec",  # "hevc", "h264" (empty before the first stream)
+                                "decoder",  # FFmpeg decoder, e.g. "h264_v4l2m2m"
                                 "last_error",
                                 "srt",
                             )

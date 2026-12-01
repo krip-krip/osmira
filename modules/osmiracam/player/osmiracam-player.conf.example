@@ -19,6 +19,10 @@ reconnect_ms = 2000
 # Decodage materiel HEVC (FFmpeg +rpt)
 hwaccel = drm
 hwaccel_device =
+# Decodeur FFmpeg par codec (vide : decodeur par defaut + hwaccel). Seuls HEVC
+# et H.264 sont acceptes, en materiel (ADR 0020). Pi 4 : h264_v4l2m2m.
+hevc_decoder =
+h264_decoder = h264_v4l2m2m
 # Images supplementaires par decodeur (memoire CMA : ~3 Mo chacune)
 extra_hw_frames = 2
 

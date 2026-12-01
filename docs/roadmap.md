@@ -135,6 +135,9 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
   avec une image).
 - [x] FR7 comme source (RTSP H.265 Main tiré par MediaMTX, 25 i/s : sortie
   de la caméra laissée en 1080i50) et pilotée à la DS4 sur panelTest.
+- [x] Sources SRT/H.264 décodées en matériel par le lecteur (`h264_v4l2m2m`,
+  ~75 i/s de 1080p par Pi 4 ; ADR 0020, `mesures/2026-12-01-h264-decode-pi4.md`).
+- [ ] Core : limite de décodages H.264 par node (`max_h264_decoders`, ADR 0020).
 - [ ] Pilote Canon (déclaratif si son API HTTP le permet) ; pilote VISCA over
   IP (multi-marques, focus en vitesse sur la FR7).
 - [ ] Pupitre du fabricant (AW-RP150…) : comme entrée d'Osmira ou en cohabitation.

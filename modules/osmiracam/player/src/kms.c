@@ -287,8 +287,9 @@ static void load_planes(void)
         pi->possible_crtcs = p->possible_crtcs;
         pi->owner = -1;
         for (uint32_t f = 0; f < p->count_formats; f++) {
-            if (p->formats[f] == DRM_FORMAT_NV12) pi->nv12 = true;
             if (p->formats[f] == DRM_FORMAT_ARGB8888) pi->argb = true;
+            if (pi->nformats < (int)(sizeof pi->formats / sizeof pi->formats[0]))
+                pi->formats[pi->nformats++] = p->formats[f];
         }
         load_plane(pi);
         drmModeFreePlane(p);
@@ -424,7 +425,7 @@ int kms_init(void)
         struct kms_out *o = &ko[i];
         memset(o, 0, sizeof *o);
         o->idx = i;
-        o->vp = o->op = o->disable_pending = -1;
+        o->vp = o->op = o->disable_pending[0] = o->disable_pending[1] = -1;
     }
     if (open_device(&res) < 0) {
         if (res)
@@ -499,13 +500,25 @@ void kms_close(void)
     kd.fd = -1;
 }
 
+void frame_format(const AVFrame *f, uint32_t *fmt, uint64_t *mod)
+{
+    const AVDRMFrameDescriptor *d = (const AVDRMFrameDescriptor *)f->data[0];
+    *fmt = 0;
+    *mod = DRM_FORMAT_MOD_INVALID;
+    if (!d || d->nb_layers < 1 || d->nb_objects < 1)
+        return;
+    *fmt = d->layers[0].format;
+    *mod = d->objects[d->layers[0].planes[0].object_index].format_modifier;
+}
+
 int fb_from_frame(const AVFrame *f, uint32_t *fb)
 {
     const AVDRMFrameDescriptor *d = (const AVDRMFrameDescriptor *)f->data[0];
     uint32_t bo[AV_DRM_MAX_PLANES] = { 0 };
     uint32_t handles[4] = { 0 }, pitches[4] = { 0 }, offsets[4] = { 0 };
     uint64_t mods[4] = { 0 };
-    static bool logged;
+    static uint32_t logged_fmt;
+    static uint64_t logged_mod;
     int ret = -1;
 
     if (!d || d->nb_layers < 1)
@@ -529,8 +542,9 @@ int fb_from_frame(const AVFrame *f, uint32_t *fb)
         mods[p] = d->objects[o].format_modifier;
     }
     bool usemod = mods[0] != DRM_FORMAT_MOD_INVALID;
-    if (!logged) {
-        logged = true;
+    if (L->format != logged_fmt || mods[0] != logged_mod) {
+        logged_fmt = L->format;
+        logged_mod = mods[0];
         logm("DRM : images %dx%d format %.4s modificateur 0x%016llx", f->width, f->height,
              (const char *)&L->format, (unsigned long long)mods[0]);
     }
@@ -558,10 +572,18 @@ out:
     return ret;
 }
 
-static bool vplane_allowed(const struct kms_out *o, int i)
+static bool plane_has_format(const struct plane_info *p, uint32_t fmt)
+{
+    for (int i = 0; i < p->nformats; i++)
+        if (p->formats[i] == fmt)
+            return true;
+    return false;
+}
+
+static bool vplane_allowed(const struct kms_out *o, int i, uint32_t fmt)
 {
     const char *v = g.cfg.out[o->idx].video_plane;
-    if (!kd.pl[i].nv12 || !plane_usable(o, i))
+    if (!plane_has_format(&kd.pl[i], fmt) || !plane_usable(o, i))
         return false;
     if (!strcasecmp(v, "primary"))
         return kd.pl[i].type == 1;
@@ -576,10 +598,17 @@ int kms_pick_planes(struct kms_out *o, uint32_t fb, const AVFrame *f)
 {
     const char *tag = out_tag(o->idx);
     int order[MAX_PLANES], n = 0;
+    uint32_t fmt;
+    uint64_t mod;
+    frame_format(f, &fmt, &mod);
     pthread_mutex_lock(&kd.lock);
-    for (int pass = 0; pass < 2; pass++)          /* primaire d'abord, puis overlays */
+    /* the current video plane first (new format, same plane: nothing moves),
+     * then the primary, then the overlays */
+    if (o->vp >= 0 && vplane_allowed(o, o->vp, fmt))
+        order[n++] = o->vp;
+    for (int pass = 0; pass < 2; pass++)
         for (int i = 0; i < kd.npl; i++)
-            if (vplane_allowed(o, i) && ((pass == 0) == (kd.pl[i].type == 1)))
+            if (i != o->vp && vplane_allowed(o, i, fmt) && ((pass == 0) == (kd.pl[i].type == 1)))
                 order[n++] = i;
     for (int a = 0; a < n; a++) {
         int vp = order[a];
@@ -598,6 +627,10 @@ int kms_pick_planes(struct kms_out *o, uint32_t fb, const AVFrame *f)
             /* old OSD plane switched off, unless it becomes the video plane */
             if (op != o->op && o->op != vp)
                 kms_plane_disable(r, &kd.pl[o->op]);
+            /* old video plane switched off, unless it becomes the OSD plane */
+            bool drop_vp = o->vp >= 0 && o->vp != vp && o->vp != op;
+            if (drop_vp)
+                kms_plane_disable(r, &kd.pl[o->vp]);
             int ret = drmModeAtomicCommit(kd.fd, r, DRM_MODE_ATOMIC_TEST_ONLY, NULL);
             int err = errno;
             drmModeAtomicFree(r);
@@ -608,12 +641,16 @@ int kms_pick_planes(struct kms_out *o, uint32_t fb, const AVFrame *f)
                 if (op != o->op) {
                     /* l'ancien plan OSD reste à cette sortie jusqu'à sa coupure */
                     if (o->op != vp)
-                        o->disable_pending = o->op;
+                        o->disable_pending[0] = o->op;
                     o->op = op;
                     o->osd_force = true;
                 }
+                if (drop_vp)
+                    o->disable_pending[1] = o->vp;
                 kd.pl[vp].owner = kd.pl[op].owner = o->idx;
                 o->vp = vp;
+                o->vfmt = fmt;
+                o->vmod = mod;
                 o->video_ok = true;
                 pthread_mutex_unlock(&kd.lock);
                 return 0;

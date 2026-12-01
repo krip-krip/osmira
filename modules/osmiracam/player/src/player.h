@@ -58,6 +58,7 @@ struct cam {
     double fps, mbps;
     int width, height;
     unsigned connects, decode_errors;
+    char codec[16], decoder[32];  /* of the current stream, empty before the first one */
     char last_error[160];
     /* privé au thread de la caméra */
     pthread_t th;
@@ -77,6 +78,7 @@ struct output_cfg {
 struct config {
     int srt_latency_ms, connect_timeout_ms, stall_timeout_ms, reconnect_ms;
     char hwaccel[32], hwaccel_device[128];
+    char hevc_decoder[32], h264_decoder[32];  /* FFmpeg decoder names, empty: default */
     int extra_hw_frames;
     char drm_device[64];
     int cameras;              /* inputs used (1..MAX_CAMS) */
