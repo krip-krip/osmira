@@ -103,8 +103,8 @@ Adapter ── the module's language (local HTTP, file, API) ─► Module
 - **osmiracam-player** (C, `modules/osmiracam/player/`, ex-`ptzview`):
   - receives N SRT streams (MPEG-TS, HEVC or H.264, 4 by default, 1 to 16)
     and decodes them all the time in hardware (FFmpeg `+rpt`; HEVC: hwaccel
-    `drm`, `rpi-hevc-dec`; H.264: `h264_v4l2m2m`, ~75 fps of 1080p per Pi 4,
-    ADR 0020; DRM PRIME frames, zero copy);
+    `drm`, `rpi-hevc-dec`; H.264: `h264_v4l2m2m`, at most one H.264 1080p50
+    among 4 streams on a Pi 4, ADR 0020; DRM PRIME frames, zero copy);
   - atomic DRM/KMS display: the chosen source on the primary plane (NV12
     SAND for HEVC, YUV420 for H.264, planes picked again when the format
     changes), tally/UMD/NO SIGNAL overlays on an ARGB plane above, redrawn

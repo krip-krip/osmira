@@ -162,9 +162,10 @@ configuration (retour aux valeurs du fichier au prochain lancement).
 - `h264_decoder` (défaut `h264_v4l2m2m`) et `hevc_decoder` (défaut vide : décodeur
   par défaut de FFmpeg avec `hwaccel`) : décodeur FFmpeg de chaque codec, à changer
   sur une autre carte. Un nom absent retombe sur le décodeur par défaut. Seuls HEVC
-  et H.264 sont acceptés, et seulement si les images sortent en DRM PRIME. Sur Pi 4,
-  le bloc H.264 tient environ 75 i/s de 1080p en tout (1×50p + 1×25p ; 2×50p, c'est
-  trop) et retient 1 à 2 images (~40 ms, contre ~5 ms en HEVC) :
+  et H.264 sont acceptés, et seulement si les images sortent en DRM PRIME. Sur Pi 4 :
+  **4 flux au total, dont au plus un H.264 1080p50** (3 HEVC + 1 H.264 tiennent,
+  4 HEVC + 1 H.264 non) ; seul, le bloc H.264 tient environ 75 i/s de 1080p. Le
+  H.264 retient 1 à 2 images (~40 ms, contre ~5 ms en HEVC) :
   `docs/mesures/2026-12-01-h264-decode-pi4.md`.
 - `rt_priority = 10` (en root) : threads temps réel, si des saccades apparaissent.
 

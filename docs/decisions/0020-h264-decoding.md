@@ -24,10 +24,13 @@ Measurements: [2026-12-01-h264-decode-pi4.md](../mesures/2026-12-01-h264-decode-
 - The display accepts any format a plane takes (NV12 SAND for HEVC, YUV420
   for H.264) and picks the planes again when the format of the shown source
   changes.
-- The H.264 block of a Pi 4 holds about **75 frames/s of 1080p in all**
-  (1×50p + 1×25p, or 3×25p; 2×50p is too much). The Core will limit the
-  number of H.264 decodes per node (`max_h264_decoders`, next PR), on top of
-  `max_decoders`, which still counts every stream (CMA).
+- The H.264 block of a Pi 4 alone holds about **75 frames/s of 1080p**
+  (1×50p + 1×25p, or 3×25p; 2×50p is too much). Next to HEVC streams, one
+  H.264 1080p50 costs about one HEVC stream: 3 HEVC + 1 H.264 hold at 50 fps,
+  4 HEVC + 1 H.264 do not (HEVC falls to ~40 fps, inputs reconnect).
+- The Core limits the H.264 decodes per node (`max_h264_decoders`, **1 by
+  default**, next PR), on top of `max_decoders` (4 on a Pi 4), which counts
+  every stream.
 
 ## Rejected options
 - **Software decoding as a fallback**: CPU of a Pi 4 too weak for several

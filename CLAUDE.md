@@ -131,5 +131,6 @@ docs/                      vision, architecture, decisions/ (ADR), mesures/, roa
 
 Raspberry Pi 4, 1 Go de RAM, Raspberry Pi OS Trixie sans bureau. Mémoire CMA
 limitée : chaque décodeur (HEVC ou H.264) coûte de l'ordre de 85 à 90 Mo de
-CMA. Capacité : 4 flux 1080p50 maximum, dont environ 75 i/s de 1080p en H.264
-(bloc `bcm2835-codec`, ADR 0020 ; au-delà il peut se bloquer). Détails : `docs/environnement-de-test.md` et `docs/mesures/`.
+CMA. Capacité : 4 flux 1080p50 maximum, dont au plus un en H.264 (bloc
+`bcm2835-codec`, ADR 0020 ; surchargé, il peut se bloquer jusqu'à empêcher le
+reboot). Détails : `docs/environnement-de-test.md` et `docs/mesures/`.
