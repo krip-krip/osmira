@@ -157,6 +157,17 @@ together (`409` when full).
 }
 ```
 
+A `mediamtx` instance read through the agent of the node (see
+[Media servers](#media-servers-and-srt-statistics-adr-0010)) has a config of
+its own shape: where its agent reads the MediaMTX API, credentials included.
+
+```json
+{"id": "mtx", "module": "mediamtx", "version": "sha256:40fb…",
+ "config": {"instance": {"id": "mtx", "label": "MediaMTX régie", "outputs": 0},
+            "version": "sha256:40fb…", "api_url": "http://127.0.0.1:9997",
+            "api_username": null, "api_password": null}}
+```
+
 - Only **enabled** instances are listed.
 - Per instance, only the sources with `decode`, sorted by `position`.
 - **`control` block** (driver, address, credentials of the camera): only for
@@ -388,26 +399,51 @@ definition.
 ## Media servers and SRT statistics (ADR 0010)
 
 A media server is an instance of module `mediamtx` (ADR 0019), managed with
-`/api/instances`:
+`/api/instances`. Its API is read in one of two ways, set by `node_id`:
+
+- **direct** (`node_id` empty): the Core calls `api_url` every 5 s;
+- **through an agent** (`node_id` set): the agent of that node (module
+  [`mediamtx`](../modules/mediamtx/README.md)) reads `api_url` as seen from
+  there and sends the answers in its status; the Core parses them the same
+  way. For a Core far away (VPS) or an API kept local to the machine.
 
 ```
+# direct
 curl -X POST localhost:8000/api/instances -H 'Content-Type: application/json' \
   -d '{"id": "mtx", "label": "MediaMTX régie", "module": "mediamtx",
        "settings": {"api_url": "http://192.168.104.253:9997"}}'
+# through the agent of node mtx-pc
+curl -X POST localhost:8000/api/instances -H 'Content-Type: application/json' \
+  -d '{"id": "mtx", "label": "MediaMTX régie", "module": "mediamtx", "node_id": "mtx-pc",
+       "settings": {"srt_address": "192.168.104.253:8890"}}'
 ```
 
 - `settings`: `api_url`, `srt_address`, `api_username`, `api_password`.
   Password write only: absent or `null` keeps it, `""` clears it; reading
   gives `password_set` instead.
-- `srt_address`: host:port the instances call (empty = API host, port
-  8890). Changing it recomputes the URL of the sources that use it (except
-  imposed URLs). `DELETE` refused (`409`) while sources use it.
-- `GET /api/instances/{id}/mediamtx`: what the Core last saw: `reachable`
-  (`null`: not polled yet), `last_ok`, `last_error`, MediaMTX `version`,
-  `paths` (count). `404` for an instance of another module.
-- `GET /api/instances/{id}/mediamtx/paths`: media exposed, read **live** in
-  MediaMTX: `reachable`, `error`, `srt_address_detected`, `paths` (`name`,
-  `ready`, `source_type`, `codec`, `width`, `height`, `readers`, `sources`).
+- `api_url`: required in direct mode; through an agent, empty =
+  `http://127.0.0.1:9997` (MediaMTX on that machine).
+- `srt_address`: host:port the instances call. Direct: empty = API host,
+  port 8890. Through an agent: **required** (the Core cannot guess the
+  address of that machine). Changing it recomputes the URL of the sources
+  that use it (except imposed URLs). `DELETE` refused (`409`) while sources
+  use it.
+- `GET /api/instances/{id}/mediamtx`: `read_by` (`core` | `agent`),
+  `node_id`, `reachable` (`null`: not read yet), `last_ok`, `last_error`,
+  MediaMTX `version`, `paths` (count), `seconds_since` (age of the last
+  data). Through an agent, `last_error` also says why it cannot be read:
+  node never seen or offline, `mediamtx` module not installed on the node,
+  instance failed, MediaMTX unreachable from the agent. `404` for an
+  instance of another module.
+- `GET /api/instances/{id}/mediamtx/paths`: media exposed: `reachable`,
+  `error`, `srt_address_detected`, `paths` (`name`, `ready`, `source_type`,
+  `codec`, `width`, `height`, `readers`, `sources`), `seconds_since`. Direct:
+  read **live** (`seconds_since` null); through an agent: the last report.
+- In the node status, a `mediamtx` instance reports `status.mediamtx`:
+  `reachable`, `error`, and the MediaMTX answers `info`, `config` (`srt`,
+  `srtAddress` only), `paths`, `static_sources`, `srtconns`. The Core turns
+  them into samples and keeps only `reachable`, `error`, `version`, `paths`
+  (count) in the stored status.
 - `GET /api/srt/links`: links seen in the last 15 seconds.
 
 | Field | Meaning |
@@ -475,6 +511,5 @@ curl -X POST localhost:8000/api/tally -H 'content-type: application/json' \
 
 ## Planned
 
-- A `mediamtx` instance on a node, read by its agent (ADR 0019 step 5b).
 - Sites, taking control.
 - Node authentication with a token (hashed in the Core, sent by the agent).

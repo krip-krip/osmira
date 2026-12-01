@@ -168,11 +168,17 @@ Module = Literal["osmiracam", "mediamtx"]
 
 
 class MediaMtxSettings(StrictModel):
-    """Settings of a mediamtx instance: a MediaMTX server (ADR 0010, ADR 0019)."""
+    """Settings of a mediamtx instance: a MediaMTX server (ADR 0010, ADR 0019).
 
-    # MediaMTX API, e.g. http://192.168.104.253:9997
-    api_url: Annotated[str, Field(pattern=r"^https?://", max_length=300)]
-    # host:port where instances read SRT; empty: API host and port 8890.
+    Read directly (no node): the Core calls api_url. Read through an agent
+    (node_id set): the agent of that node calls api_url, as seen from there.
+    """
+
+    # MediaMTX API, e.g. http://192.168.104.253:9997. Required when the Core
+    # reads it; through an agent, empty = http://127.0.0.1:9997.
+    api_url: Annotated[str, Field(pattern=r"^https?://", max_length=300)] | None = None
+    # host:port where instances read SRT. Empty when the Core reads it: API
+    # host and port 8890; required through an agent (the Core cannot guess it).
     srt_address: Annotated[str, Field(pattern=r"^[A-Za-z0-9.\-\[\]]+:\d{1,5}$")] | None = None
     api_username: Annotated[str, Field(max_length=100)] | None = None
     # Write-only. On update: absent or null keeps it, "" clears it.
@@ -205,11 +211,6 @@ class InstanceUpdate(StrictModel):
             if self.settings:
                 raise ValueError("an osmiracam instance takes no settings")
         else:
-            if self.node_id is not None:
-                raise ValueError(
-                    "a mediamtx instance is read by the Core: no node yet "
-                    "(the agent side comes later)"
-                )
             if self.outputs:
                 raise ValueError("outputs: a mediamtx instance has none")
             self.outputs = 0
@@ -222,6 +223,13 @@ class InstanceUpdate(StrictModel):
                         for e in exc.errors()
                     )
                 ) from exc
+            if self.node_id is None and not checked.api_url:
+                raise ValueError("settings api_url: required when the Core reads MediaMTX itself")
+            if self.node_id is not None and not checked.srt_address:
+                raise ValueError(
+                    "settings srt_address: required when an agent reads MediaMTX "
+                    "(the address where instances read SRT, e.g. 192.168.104.253:8890)"
+                )
             self.settings = checked.model_dump()
         return self
 
@@ -615,6 +623,9 @@ class InstanceRuntime(LenientModel):
     player: PlayerStatus = Field(default_factory=PlayerStatus)
     # Gamepad and controlled camera (None: camera control off).
     control: dict[str, Any] | None = None
+    # A mediamtx instance: the MediaMTX API answers as read by the agent
+    # (reachable, error, info, config, paths, static_sources, srtconns).
+    mediamtx: dict[str, Any] | None = None
 
 
 class InstanceReport(LenientModel):
@@ -704,11 +715,21 @@ class InstanceConfig(StrictModel):
     input: ConfigInput
 
 
+class MediaMtxConfig(StrictModel):
+    """What the agent needs to read a MediaMTX server (credentials included)."""
+
+    instance: ConfigInstanceHeader
+    version: str
+    api_url: str
+    api_username: str | None
+    api_password: str | None
+
+
 class NodeConfigInstance(StrictModel):
     id: str
     module: str
     version: str  # the instance configuration's version
-    config: InstanceConfig
+    config: InstanceConfig | MediaMtxConfig
 
 
 class ConfigNodeHeader(StrictModel):
@@ -726,13 +747,20 @@ class NodeConfig(StrictModel):
 
 
 class MediaMtxState(StrictModel):
-    """What the Core last saw of a mediamtx instance it reads itself."""
+    """What the Core last saw of a mediamtx instance, read by itself or by an agent."""
 
-    reachable: bool | None  # None: not polled yet
+    # "core": the Core calls the MediaMTX API; "agent": the agent of node_id
+    # reads it and sends it in its status.
+    read_by: Literal["core", "agent"]
+    node_id: str | None
+    reachable: bool | None  # None: not read yet
     last_ok: str | None
+    # Why it is not reachable: MediaMTX error, node offline, module missing...
     last_error: str | None
     version: str | None
     paths: int
+    # Age of the last data (agent: of the last status), None if never read.
+    seconds_since: float | None = None
 
 
 class SrtLink(StrictModel):
@@ -780,9 +808,12 @@ class ExposedMedia(StrictModel):
     media_instance_id: str
     reachable: bool
     error: str | None
-    # host:port read in the MediaMTX configuration (srtAddress).
+    # host:port read in the MediaMTX configuration (srtAddress); through an
+    # agent, the port with the host of the configured SRT address.
     srt_address_detected: str | None
     paths: list[ExposedPath]
+    # None: read live by the Core; else age of the agent's last report.
+    seconds_since: float | None = None
 
 
 LinkKind = Literal["source_server", "server_instance", "source_instance"]

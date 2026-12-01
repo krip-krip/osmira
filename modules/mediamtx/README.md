@@ -1,0 +1,71 @@
+# mediamtx — MediaMTX read through an agent
+
+Python package `osmira_mediamtx`: the adapter of module `mediamtx` for the
+Osmira agent (ADR 0019). Vocabulary: [glossary](../../docs/glossary.md).
+
+A MediaMTX server is an instance of module `mediamtx`, declared in the Core
+(page **Media servers**). Its API is read every few seconds for SRT
+statistics and exposed paths (ADR 0010), in one of two ways, chosen per
+server in that page:
+
+| Mode | Who reads the MediaMTX API | Who opens the connection | Choose it when |
+|---|---|---|---|
+| **Direct** | the Core | Core → MediaMTX (port 9997) | the Core reaches MediaMTX (same network, NetBird) |
+| **Through an agent** | the agent of the MediaMTX machine (this module) | agent → Core | the Core is far (VPS), or the API must stay local |
+
+Through an agent, at each status (every 5 s) the adapter reads the local API
+(`/v3/info`, `/v3/paths/list`, `/v3/paths/static-sources/get/<path>`,
+`/v3/srtconns/list`, and only `srt` and `srtAddress` from
+`/v3/config/global/get`: the rest may hold credentials) and sends the
+answers as they are in the node status. The Core parses them with the same
+code as in direct mode. Read only: nothing is ever changed in MediaMTX.
+
+The Core sends the API address (default `http://127.0.0.1:9997`) and the
+credentials in the node configuration: nothing to set in `agent.toml`.
+
+## Install on the MediaMTX machine (Windows 11 or Linux)
+
+1. In the Core, **Nodes** page: declare the machine (id = its `node_id`,
+   decoders 0). **Media servers** page: choose *Through an agent*, the node,
+   and the SRT address the instances call (e.g. `192.168.104.253:8890`).
+2. MediaMTX: the API must be on (`api: yes`); it may listen on the machine
+   only (`apiAddress: 127.0.0.1:9997`).
+3. Install [uv](https://docs.astral.sh/uv/) and get the repository. On
+   Windows (PowerShell):
+
+   ```
+   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+   git clone https://github.com/krip-krip/osmira.git
+   cd osmira\modules\mediamtx
+   uv sync
+   copy ..\..\agent\agent.toml.example ..\..\agent\agent.toml
+   ```
+
+   In `agent.toml`: set `core_url` and `node_id` (the id declared in the
+   Core; default: the hostname). The `[osmiracam...]` tables are not used
+   here and can stay.
+4. Run the agent **from this folder** (it installs only the agent and this
+   module; OsmiraCam needs `evdev`, Linux only):
+
+   ```
+   uv run osmira-agent -c ..\..\agent\agent.toml
+   ```
+
+The **Media servers** page then shows "agent of <node>" and the state:
+reachable, or why not (node offline, module not installed on the node,
+MediaMTX unreachable from the agent...). Starting the agent with Windows
+(service) comes later.
+
+On Windows the node figures (CPU, memory...) are not read yet: the agent
+reads them in `/proc` (Linux).
+
+## Development
+
+```
+cd modules/mediamtx
+uv run pytest            # tests with a fake MediaMTX
+uv run ruff check
+uv run ruff format
+```
+
+CI: `.github/workflows/mediamtx.yml`, on Linux and Windows.

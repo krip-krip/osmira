@@ -100,7 +100,7 @@ cadreur" in the interface) on a node, or the MediaMTX server `mtx` (module
 | `id` | text | `cam-op1` | **unique in the whole system** |
 | `label` | text | `Cadreur 1` | |
 | `module` | `osmiracam` \| `mediamtx` | `osmiracam` | cannot change after creation |
-| `node_id` | text or empty | `panelTest` | the node that runs it; empty: an instance the Core reaches itself (only `mediamtx`, required for it for now) |
+| `node_id` | text or empty | `panelTest` | the node that runs it; empty: an instance the Core reaches itself (only `mediamtx`) |
 | `outputs` | integer | `1` | video outputs it uses (destinations of the matrix), taken from the node's: ≥ 1 for `osmiracam`, 0 for `mediamtx` |
 | `enabled` | boolean | `true` | a disabled instance is not sent to its node (nor read by the Core) |
 | `settings` | JSON | | settings of the module: none for `osmiracam`; see below for `mediamtx` |
@@ -111,9 +111,13 @@ decoders there. Only `osmiracam` instances receive sources: rights, matrix,
 gamepad.
 
 Settings of a `mediamtx` instance (a MediaMTX server, ADR 0010): `api_url`,
-`srt_address` (host:port the instances call, ADR 0011; default: API host and
-port 8890), `api_username`, `api_password` (write only). It cannot be
-deleted while sources use it.
+`srt_address` (host:port the instances call, ADR 0011), `api_username`,
+`api_password` (write only). It cannot be deleted while sources use it. It
+is read **directly** by the Core (`node_id` empty: `api_url` required,
+`srt_address` defaults to the API host and port 8890) or **through the
+agent** of its node (`api_url` as seen from there, default
+`http://127.0.0.1:9997`; `srt_address` required). It uses no decoder and no
+output of its node.
 
 ## Right (an instance's right on a source)
 

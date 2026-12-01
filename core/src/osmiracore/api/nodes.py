@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from sqlalchemy.orm import Session, sessionmaker
 
-from osmiracore.api.deps import BusDep, SessionDep, SettingsDep
+from osmiracore.api.deps import BusDep, CollectorDep, SessionDep, SettingsDep
 from osmiracore.schemas import (
     InstanceOut,
     NodeCatalogOut,
@@ -93,9 +93,12 @@ def get_node_config(
 
 
 @router.post("/{node_id}/status", status_code=status.HTTP_204_NO_CONTENT)
-def post_status(node_id: str, data: NodeStatusIn, session: SessionDep) -> None:
-    """Sent by the agent every few seconds: node figures, its instances, its catalog."""
-    heartbeat.record_status(session, node_id, data)
+def post_status(
+    node_id: str, data: NodeStatusIn, session: SessionDep, collector: CollectorDep
+) -> None:
+    """Sent by the agent every few seconds: node figures, its instances, its
+    catalog, and the MediaMTX it reads (SRT statistics)."""
+    heartbeat.record_status(session, node_id, data, collector=collector)
 
 
 @router.get("/{node_id}/status")

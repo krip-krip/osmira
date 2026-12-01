@@ -15,9 +15,38 @@
       {% endif %}
     </label>
     <label>Label <input name="label" value="{{ form.label }}" required maxlength="64" placeholder="MediaMTX régie"></label>
-    <label class="wide">API URL
-      <input name="api_url" value="{{ form.api_url }}" required class="mono" placeholder="http://192.168.104.253:9997">
+  </fieldset>
+
+  <fieldset>
+    <legend>How the Core reads this MediaMTX</legend>
+    <div class="choices wide" role="radiogroup" aria-label="read by">
+      <label class="choice">
+        <input type="radio" name="read_by" value="core" {% if not form.by_agent %}checked{% endif %}>
+        <span><strong>Direct</strong><small>The Core calls the MediaMTX API itself. The Core must reach it (same network, NetBird).</small></span>
+      </label>
+      <label class="choice">
+        <input type="radio" name="read_by" value="agent" {% if form.by_agent %}checked{% endif %}>
+        <span><strong>Through an agent</strong><small>The Osmira agent of the MediaMTX machine reads its local API and sends it to the Core. For a Core far away (VPS) or an API kept local.</small></span>
+      </label>
+    </div>
+    <label class="wide if-core">API URL, as the Core reaches it
+      <input name="api_url" value="{{ form.api_url }}" class="mono" placeholder="http://192.168.104.253:9997">
       <small>The <code>apiAddress</code> of MediaMTX (read only: the Core never changes it).</small>
+    </label>
+    <label class="if-agent">Node
+      {% if nodes %}
+      <select name="node_id">
+        <option value="" {% if not form.node_id %}selected{% endif %}>— choose —</option>
+        {% for n in nodes %}<option value="{{ n.id }}" {% if n.id == form.node_id %}selected{% endif %}>{{ n.label }} ({{ n.id }})</option>{% endfor %}
+      </select>
+      <small>The machine where MediaMTX runs, with the Osmira agent and its <code>mediamtx</code> module.</small>
+      {% else %}
+      <small class="warn">No node yet: <a href="/nodes/new">declare the MediaMTX machine</a> first.</small>
+      {% endif %}
+    </label>
+    <label class="wide if-agent">API URL, as the agent reaches it
+      <input name="agent_api_url" value="{{ form.agent_api_url }}" class="mono" placeholder="empty: http://127.0.0.1:9997 (MediaMTX on that machine)">
+      <small>Read only. The API may stay local to the machine (<code>apiAddress: 127.0.0.1:9997</code>).</small>
     </label>
     {% set message = none %}{% set ok = true %}
     {% include "_srt_address.html" %}

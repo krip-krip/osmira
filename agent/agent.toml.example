@@ -22,6 +22,9 @@ restart_delay_s = 5
 # adapter. A module whose table is missing runs with its defaults.
 # ---------------------------------------------------------------------------
 
+# mediamtx (MediaMTX read through this agent): no table needed, the Core
+# sends the API address and credentials (Media servers page).
+
 # OsmiraCam (camera operator position).
 [osmiracam]
 # Add instance=<id> to the MediaMTX streamid of each SRT connection, so that
@@ -30,7 +33,7 @@ tag_srt_streamid = true
 
 [osmiracam.control]
 # Drive the camera shown on the output chosen in the Core with a gamepad
-# (profile and followed output: Stations page of the Core).
+# (profile and followed output: Instances page of the Core).
 enabled = true
 # A long press on a preset button stores the preset: it OVERWRITES the
 # camera's preset. Set to false on cameras whose presets must not change.

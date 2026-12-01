@@ -2,7 +2,7 @@
 
 The capacities belong to the node: the decoders and the HDMI outputs used
 by all its instances together must fit in it. An instance of module mediamtx
-(a MediaMTX server) has no node for now: the Core reads it itself.
+(a MediaMTX server) is read by the Core (no node) or by the agent of its node.
 """
 
 from typing import Any
@@ -145,7 +145,7 @@ def delete_instance(session: Session, instance_id: str) -> None:
 
 def _settings(data: InstanceUpdate, old: dict[str, Any] | None) -> dict[str, Any]:
     if data.module == mediamtx.MODULE:
-        return mediamtx.stored_settings(data.settings, old)
+        return mediamtx.stored_settings(data.settings, old, data.node_id)
     return dict(data.settings)
 
 

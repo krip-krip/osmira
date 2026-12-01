@@ -47,7 +47,7 @@ Adapter ── the module's language (local HTTP, file, API) ─► Module
   control), **gamepad profiles** and the profile/followed output of each
   instance (ADR 0016), **declarative drivers** (ADR 0018), **catalogs**
   reported by the nodes, **tally and UMD** per source, **media servers**
-  (instances of module `mediamtx`).
+  (instances of module `mediamtx`, read directly or through an agent).
 - Computes the configuration of each node: its enabled instances, each with
   its configuration and version; checks the capacities of each node (its
   instances' decoders and outputs together).
@@ -56,7 +56,9 @@ Adapter ── the module's language (local HTTP, file, API) ─► Module
   too (the last command wins).
 - Supervision: status of each node every 5 s (with what each instance
   reports), node metrics, SRT statistics of both links (source → MediaMTX,
-  MediaMTX → instance) read in the MediaMTX API and kept 7 days (ADR 0010).
+  MediaMTX → instance) read in the MediaMTX API and kept 7 days (ADR 0010):
+  by the Core itself ("direct"), or sent by the agent of the MediaMTX machine
+  ("through an agent", module `mediamtx`) when the Core cannot reach it.
 - SQLite; Docker deployment later.
 
 ### osmira-agent (Python, generic) — `agent/`
@@ -71,6 +73,12 @@ Adapter ── the module's language (local HTTP, file, API) ─► Module
   `state` split per instance; keeps local switches (gamepad) while the Core
   is unreachable.
 - Runs on Linux and Windows (CI on both).
+
+### mediamtx module (Python) — `modules/mediamtx/`
+- Adapter only: on the MediaMTX machine (Linux or Windows), reads the local
+  MediaMTX API at each status and sends the answers as they are (only `srt`
+  and `srtAddress` from its configuration); the Core parses them like in
+  direct mode. Read only. Chosen per server in the Core (Media servers page).
 
 ### OsmiraCam module (Python) — `modules/osmiracam/`
 - **Adapter** (thin): builds the pieces, hands them the configuration and the
