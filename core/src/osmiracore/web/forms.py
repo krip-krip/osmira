@@ -23,6 +23,7 @@ from osmiracore.schemas import (
     SourceCreate,
     SourceUpdate,
 )
+from osmiracore.services import nodes
 from osmiracore.services.mediamtx import MediaMtxServer
 
 M = TypeVar("M", bound=BaseModel)
@@ -207,6 +208,7 @@ class NodeForm(BaseModel):
     id: str = ""
     label: str = ""
     max_decoders: str = "4"
+    max_h264_decoders: str = "1"
     outputs: str = "1"
 
     @classmethod
@@ -215,6 +217,7 @@ class NodeForm(BaseModel):
             id=node.id,
             label=node.label,
             max_decoders=str(node.max_decoders),
+            max_h264_decoders=str(nodes.max_h264(node)),
             outputs=str(node.outputs),
         )
 
@@ -228,6 +231,7 @@ class NodeForm(BaseModel):
         return {
             "label": self.label.strip(),
             "max_decoders": self.max_decoders,
+            "max_h264_decoders": self.max_h264_decoders,
             "outputs": self.outputs,
         }
 

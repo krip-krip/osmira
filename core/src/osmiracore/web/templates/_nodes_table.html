@@ -38,7 +38,10 @@
             <span class="sub">{{ i.module }}{% if not i.enabled %}, disabled{% elif r and st.online %}, {% if r.state == "running" %}running{% else %}<span class="warn" title="{{ r.error or '' }}">{{ r.state }}</span>{% endif %}{% endif %}</span></span>
           {% else %}<a href="/instances/new?node_id={{ n.id }}">add one</a>{% endfor %}
         </td>
-        <td>{{ row.decoding }} / {{ n.max_decoders }}</td>
+        <td>{{ row.decoding }} / {{ n.max_decoders }}
+          {% if row.h264 or row.max_h264 != 1 %}<span class="sub{% if row.h264 > row.max_h264 %} warn{% endif %}"
+            {% if row.h264 > row.max_h264 %}title="more H.264 sources than the node can decode: their codec became known after their decode right was given"{% endif %}>H.264 {{ row.h264 }} / {{ row.max_h264 }}</span>{% endif %}
+        </td>
         <td>{{ row.used_outputs }} / {{ n.outputs }}</td>
         <td class="hardware">
           {% if info %}{% set hw = info.hardware %}{% set sys = info.system %}

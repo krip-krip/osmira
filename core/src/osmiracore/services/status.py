@@ -279,6 +279,7 @@ def received_media(
                         width=cam.width or None,
                         height=cam.height or None,
                         fps=cam.fps,
+                        codec=cam.codec or None,
                         seconds_since=round(max(0.0, since), 1),
                     )
     return found

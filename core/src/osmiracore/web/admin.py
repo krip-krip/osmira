@@ -6,12 +6,13 @@ from fastapi import APIRouter, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
-from osmiracore.api.deps import BusDep, CollectorDep, SessionDep, SettingsDep
+from osmiracore.api.deps import BusDep, CodecsDep, CollectorDep, SessionDep, SettingsDep
 from osmiracore.models import Right
 from osmiracore.schemas import DriverInfo
 from osmiracore.services import catalog, input_profiles, instances, mediamtx, nodes, sources
 from osmiracore.services import status as heartbeat
 from osmiracore.services.errors import ConflictError, InvalidError, NotFoundError
+from osmiracore.services.nodes import CodecOf
 from osmiracore.web.forms import (
     FormError,
     InstanceForm,
@@ -203,21 +204,27 @@ def _source_form(
 
 
 @router.get("/nodes")
-def node_list(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
+def node_list(
+    request: Request, session: SessionDep, settings: SettingsDep, codec_of: CodecsDep
+) -> HTMLResponse:
     return TEMPLATES.TemplateResponse(
-        request, "nodes.html", {"active": "nodes", "rows": _node_rows(session, settings)}
+        request, "nodes.html", {"active": "nodes", "rows": _node_rows(session, settings, codec_of)}
     )
 
 
 @router.get("/nodes/table")
-def node_table(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
+def node_table(
+    request: Request, session: SessionDep, settings: SettingsDep, codec_of: CodecsDep
+) -> HTMLResponse:
     """The table alone: htmx reloads it every few seconds (online status)."""
     return TEMPLATES.TemplateResponse(
-        request, "_nodes_table.html", {"rows": _node_rows(session, settings)}
+        request, "_nodes_table.html", {"rows": _node_rows(session, settings, codec_of)}
     )
 
 
-def _node_rows(session: Session, settings: SettingsDep) -> list[dict[str, object]]:
+def _node_rows(
+    session: Session, settings: SettingsDep, codec_of: CodecOf
+) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
     for node in nodes.list_nodes(session):
         status = heartbeat.node_status(session, node, settings.online_timeout_s)
@@ -227,6 +234,8 @@ def _node_rows(session: Session, settings: SettingsDep) -> list[dict[str, object
                 "node": node,
                 "status": status,
                 "decoding": nodes.count_decode(session, node.id),
+                "h264": nodes.count_decode_h264(session, node.id, codec_of),
+                "max_h264": nodes.max_h264(node),
                 "used_outputs": nodes.used_outputs(session, node.id),
                 "instances": [
                     {"instance": i, "report": reports.get(i.id)}
@@ -266,12 +275,13 @@ def node_update(
     request: Request,
     session: SessionDep,
     bus: BusDep,
+    codec_of: CodecsDep,
     node_id: str,
     form: Annotated[NodeForm, Form()],
 ) -> Response:
     form.id = node_id
     try:
-        nodes.update_node(session, node_id, form.to_update())
+        nodes.update_node(session, node_id, form.to_update(), codec_of)
     except FormErrors as exc:
         session.rollback()
         return _node_form(request, session, form, is_new=False, errors=_messages(exc))
@@ -382,10 +392,14 @@ def instance_new(request: Request, session: SessionDep, node_id: str = "") -> HT
 
 @router.post("/instances/new")
 def instance_create(
-    request: Request, session: SessionDep, bus: BusDep, form: Annotated[InstanceForm, Form()]
+    request: Request,
+    session: SessionDep,
+    bus: BusDep,
+    codec_of: CodecsDep,
+    form: Annotated[InstanceForm, Form()],
 ) -> Response:
     try:
-        instance = instances.create_instance(session, form.to_create())
+        instance = instances.create_instance(session, form.to_create(), codec_of)
         input_profiles.set_instance_control(session, instance.id, form.to_control())
     except FormErrors as exc:
         session.rollback()
@@ -410,12 +424,13 @@ def instance_update(
     request: Request,
     session: SessionDep,
     bus: BusDep,
+    codec_of: CodecsDep,
     instance_id: str,
     form: Annotated[InstanceForm, Form()],
 ) -> Response:
     form.id = instance_id
     try:
-        instances.update_instance(session, instance_id, form.to_update())
+        instances.update_instance(session, instance_id, form.to_update(), codec_of)
         input_profiles.set_instance_control(session, instance_id, form.to_control())
     except FormErrors as exc:
         session.rollback()
@@ -460,8 +475,10 @@ def _instance_form(
 
 
 @router.get("/instances/{instance_id}/rights")
-def rights_page(request: Request, session: SessionDep, instance_id: str) -> HTMLResponse:
-    return _rights(request, session, instance_id, "rights.html")
+def rights_page(
+    request: Request, session: SessionDep, codec_of: CodecsDep, instance_id: str
+) -> HTMLResponse:
+    return _rights(request, session, codec_of, instance_id, "rights.html")
 
 
 @router.post("/instances/{instance_id}/rights/{source_id}")
@@ -469,39 +486,47 @@ def rights_save(
     request: Request,
     session: SessionDep,
     bus: BusDep,
+    codec_of: CodecsDep,
     instance_id: str,
     source_id: str,
     form: Annotated[RightForm, Form()],
 ) -> HTMLResponse:
     """Save one row (htmx): returns the whole table, with a message."""
     try:
-        instances.set_right(session, instance_id, source_id, form.to_right())
+        instances.set_right(session, instance_id, source_id, form.to_right(), codec_of)
     except FormErrors as exc:
         session.rollback()
         return _rights(
             request,
             session,
+            codec_of,
             instance_id,
             "_rights_table.html",
             errors=[f"{source_id}: {m}" for m in _messages(exc)],
             edited={source_id: form},
         )
     bus.sync(session)
-    return _rights(request, session, instance_id, "_rights_table.html", saved=source_id)
+    return _rights(request, session, codec_of, instance_id, "_rights_table.html", saved=source_id)
 
 
 @router.post("/instances/{instance_id}/rights/{source_id}/delete")
 def rights_delete(
-    request: Request, session: SessionDep, bus: BusDep, instance_id: str, source_id: str
+    request: Request,
+    session: SessionDep,
+    bus: BusDep,
+    codec_of: CodecsDep,
+    instance_id: str,
+    source_id: str,
 ) -> HTMLResponse:
     instances.delete_right(session, instance_id, source_id)
     bus.sync(session)
-    return _rights(request, session, instance_id, "_rights_table.html", saved=source_id)
+    return _rights(request, session, codec_of, instance_id, "_rights_table.html", saved=source_id)
 
 
 def _rights(
     request: Request,
     session: Session,
+    codec_of: CodecOf,
     instance_id: str,
     template: str,
     *,
@@ -538,6 +563,10 @@ def _rights(
             "decoding": sum(r.decode for r in existing.values()),
             # The node's decoders are shared by all its instances.
             "node_decoding": nodes.count_decode(session, node.id),
+            # H.264 sources decoded on the node (codec known) and its limit (ADR 0020).
+            "node_h264": nodes.count_decode_h264(session, node.id, codec_of),
+            "max_h264": nodes.max_h264(node),
+            "h264_sources": {r["source"].id for r in rows if codec_of(r["source"]) == nodes.H264},
             "errors": errors or [],
             "saved": saved,
         },

@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from sqlalchemy.orm import Session, sessionmaker
 
-from osmiracore.api.deps import BusDep, CollectorDep, SessionDep, SettingsDep
+from osmiracore.api.deps import BusDep, CodecsDep, CollectorDep, SessionDep, SettingsDep
 from osmiracore.schemas import (
     InstanceOut,
     NodeCatalogOut,
@@ -47,8 +47,10 @@ def get_node(node_id: str, session: SessionDep) -> NodeOut:
 
 
 @router.put("/{node_id}")
-def update_node(node_id: str, data: NodeUpdate, session: SessionDep, bus: BusDep) -> NodeOut:
-    node = nodes.update_node(session, node_id, data)
+def update_node(
+    node_id: str, data: NodeUpdate, session: SessionDep, bus: BusDep, codec_of: CodecsDep
+) -> NodeOut:
+    node = nodes.update_node(session, node_id, data, codec_of)
     bus.sync(session)
     return nodes.to_out(node)
 

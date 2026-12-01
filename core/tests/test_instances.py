@@ -40,10 +40,10 @@ def put_right(client, source_id: str, position: int, **levels):
 def test_node_crud(client):
     assert client.post("/api/nodes", json=NODE).status_code == 201
     assert client.post("/api/nodes", json=NODE).status_code == 409
-    assert client.get("/api/nodes").json() == [NODE]
+    assert client.get("/api/nodes").json() == [{**NODE, "max_h264_decoders": 1}]
 
     updated = client.put("/api/nodes/panelTest", json={"label": "Pi 2"}).json()
-    assert updated == {**NODE, "label": "Pi 2", "outputs": 1}  # defaults
+    assert updated == {**NODE, "label": "Pi 2", "outputs": 1, "max_h264_decoders": 1}  # defaults
 
     assert client.delete("/api/nodes/panelTest").status_code == 204
     assert client.get("/api/nodes/panelTest").status_code == 404

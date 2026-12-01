@@ -20,6 +20,10 @@
       <input name="max_decoders" value="{{ form.max_decoders }}" type="number" min="0">
       <small>Streams decoded permanently, all its instances together: 4 for a Pi 4 in 1080p50.</small>
     </label>
+    <label>Max H.264 decoders
+      <input name="max_h264_decoders" value="{{ form.max_h264_decoders }}" type="number" min="0">
+      <small>Among them, H.264 sources (codec declared, seen by the media server or reported by an instance): 1 for a Pi 4 (one H.264 1080p50 next to three HEVC; more and the Pi drops frames, ADR 0020).</small>
+    </label>
     <label>Video outputs
       <input name="outputs" value="{{ form.outputs }}" type="number" min="0">
       <small>Physical outputs (HDMI), shared by its instances: 2 on a Pi 4.</small>

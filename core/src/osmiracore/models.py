@@ -73,6 +73,27 @@ class Node(Base):
     max_decoders: Mapped[int]
     # Physical video outputs (HDMI), shared by its instances.
     outputs: Mapped[int] = mapped_column(default=1)
+    # Limits added later (no row: defaults); see NodeLimits.
+    limits: Mapped["NodeLimits | None"] = relationship(
+        lazy="joined", cascade="all, delete-orphan", uselist=False
+    )
+
+
+class NodeLimits(Base):
+    """Capacities of a node beyond max_decoders. No row: the defaults.
+
+    A table of its own rather than columns of "nodes": no migrations yet
+    (ADR 0008), existing databases keep working.
+    """
+
+    __tablename__ = "node_limits"
+
+    node_id: Mapped[str] = mapped_column(
+        ForeignKey("nodes.id", ondelete="CASCADE"), primary_key=True
+    )
+    # H.264 sources decoded at once, all instances together (ADR 0020): one
+    # H.264 1080p50 next to three HEVC on a Pi 4.
+    max_h264_decoders: Mapped[int]
 
 
 class Instance(Base):

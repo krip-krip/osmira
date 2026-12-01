@@ -63,7 +63,9 @@ def get_instance(session: Session, instance_id: str) -> Instance:
     return instance
 
 
-def _check_fits(session: Session, data: InstanceUpdate, instance_id: str) -> None:
+def _check_fits(
+    session: Session, data: InstanceUpdate, instance_id: str, codec_of: nodes.CodecOf
+) -> None:
     """The node exists and has room for the instance's outputs and decoders."""
     if data.node_id is None:
         return  # reached by the Core (checked by the schema)
@@ -83,12 +85,24 @@ def _check_fits(session: Session, data: InstanceUpdate, instance_id: str) -> Non
                 f"node '{node.id}' can decode at most {node.max_decoders} sources: "
                 f"instance '{instance_id}' decodes {moving}"
             )
+        moving_h264 = sum(
+            codec_of(s) == nodes.H264
+            for s in nodes.decoded_sources(session, node.id, instance_id=instance_id)
+        )
+        limit = nodes.max_h264(node)
+        if nodes.count_decode_h264(session, node.id, codec_of) + moving_h264 > limit:
+            raise ConflictError(
+                f"node '{node.id}' can decode at most {limit} H.264 sources: "
+                f"instance '{instance_id}' decodes {moving_h264}"
+            )
 
 
-def create_instance(session: Session, data: InstanceCreate) -> Instance:
+def create_instance(
+    session: Session, data: InstanceCreate, codec_of: nodes.CodecOf = nodes.declared_codec
+) -> Instance:
     if session.get(Instance, data.id) is not None:
         raise ConflictError(f"instance '{data.id}' already exists")
-    _check_fits(session, data, data.id)
+    _check_fits(session, data, data.id, codec_of)
     instance = Instance(
         id=data.id,
         label=data.label,
@@ -103,14 +117,19 @@ def create_instance(session: Session, data: InstanceCreate) -> Instance:
     return instance
 
 
-def update_instance(session: Session, instance_id: str, data: InstanceUpdate) -> Instance:
+def update_instance(
+    session: Session,
+    instance_id: str,
+    data: InstanceUpdate,
+    codec_of: nodes.CodecOf = nodes.declared_codec,
+) -> Instance:
     instance = get_instance(session, instance_id)
     if data.module != instance.module:
         raise ConflictError(
             f"instance '{instance_id}' runs module {instance.module}: a module cannot "
             "change, delete the instance and create a new one"
         )
-    _check_fits(session, data, instance_id)
+    _check_fits(session, data, instance_id, codec_of)
     instance.label = data.label
     instance.node_id = data.node_id
     instance.outputs = data.outputs or 0
@@ -155,10 +174,18 @@ def list_rights(session: Session, instance_id: str) -> list[Right]:
     return list(session.scalars(query))
 
 
-def set_right(session: Session, instance_id: str, source_id: str, data: RightIn) -> Right:
+def set_right(
+    session: Session,
+    instance_id: str,
+    source_id: str,
+    data: RightIn,
+    codec_of: nodes.CodecOf = nodes.declared_codec,
+) -> Right:
+    """Create or replace a right. `codec_of`: known codec of a source, for
+    the node's H.264 limit (ADR 0020); the declared codec only by default."""
     """Create or replace the right of an instance on a source."""
     instance = get_instance(session, instance_id)
-    get_source(session, source_id)
+    source = get_source(session, source_id)
     if instance.module not in RECEIVING_MODULES or instance.node_id is None:
         raise ConflictError(
             f"instance '{instance_id}' (module {instance.module}) receives no sources: no rights"
@@ -184,6 +211,16 @@ def set_right(session: Session, instance_id: str, source_id: str, data: RightIn)
                 f"node '{node.id}' can decode at most {node.max_decoders} sources "
                 f"(all its instances together)"
             )
+        if codec_of(source) == nodes.H264:
+            limit = nodes.max_h264(node)
+            h264 = nodes.count_decode_h264(
+                session, node.id, codec_of, excluding=(instance_id, source_id)
+            )
+            if h264 + 1 > limit:
+                raise ConflictError(
+                    f"node '{node.id}' can decode at most {limit} H.264 sources "
+                    f"(all its instances together, ADR 0020)"
+                )
 
     right = session.get(Right, (instance_id, source_id))
     if right is None:

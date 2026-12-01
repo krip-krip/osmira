@@ -66,6 +66,7 @@ only program that talks to the Core.
 | `id` | text | `panelTest` | the `node_id` of its `agent.toml` (hostname by default) |
 | `label` | text | `Pi régie 1` | |
 | `max_decoders` | integer ≥ 0 | `4` | streams decoded permanently, **all its instances together** (ADR 0002) |
+| `max_h264_decoders` | integer ≥ 0 | `1` | among them, H.264 sources (ADR 0020); stored in table `node_limits` (no row: `1`) |
 | `outputs` | integer ≥ 0 | `2` | physical video outputs (HDMI), shared by its instances |
 
 A node that runs instances cannot be deleted. Its capacities cannot be
@@ -132,8 +133,11 @@ One row per instance × source. No row = no right.
 | `control` | boolean | the operator may drive it; implies `view` |
 
 Checked on save: `view` ⇒ `decode`, `control` ⇒ `view`; `decode` rights of
-all the instances of the node ≤ its `max_decoders`; `position` unique per
-instance.
+all the instances of the node ≤ its `max_decoders`, and those of H.264
+sources ≤ its `max_h264_decoders` (codec declared, seen by the media server
+or reported by an instance; unknown codecs do not count, and a codec learnt
+afterwards that exceeds the limit is shown as a warning on the Nodes and
+Rights pages); `position` unique per instance.
 
 Later: displayed source and controlled camera kept apart, taking control and
 arbitration between operators.
