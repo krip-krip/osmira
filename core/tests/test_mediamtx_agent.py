@@ -274,7 +274,11 @@ def test_instance_not_running_yet(agent_mtx):
     status["instances"] = []
     agent_mtx.post("/api/nodes/mtx-pc/status", json=status)
 
-    assert "configuration not applied" in state(agent_mtx)["last_error"]
+    st = state(agent_mtx)
+
+    # Normal for a few seconds after a change: waiting, not unreachable.
+    assert st["reachable"] is None
+    assert "waiting for the agent of node mtx-pc" in st["last_error"]
 
 
 # --- exposed media and pages ------------------------------------------------------------
@@ -371,3 +375,15 @@ def test_after_switching_to_direct_the_agent_data_is_not_shown_as_direct(agent_m
     st = state(agent_mtx)
 
     assert st["read_by"] == "core" and st["reachable"] is None  # until the Core reads it
+
+
+def test_the_table_reloads_itself_and_says_waiting(agent_mtx):
+    status = node_status(None)
+    status["instances"] = []
+    agent_mtx.post("/api/nodes/mtx-pc/status", json=status)
+
+    page = agent_mtx.get("/media-servers").text
+    table = agent_mtx.get("/media-servers/table").text
+
+    assert 'hx-get="/media-servers/table"' in page
+    assert "waiting" in table and "unreachable" not in table

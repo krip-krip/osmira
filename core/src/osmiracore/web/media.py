@@ -28,15 +28,35 @@ def _done() -> RedirectResponse:
 def server_list(
     request: Request, session: SessionDep, collector: CollectorDep, settings: SettingsDep
 ) -> HTMLResponse:
-    rows = []
+    return TEMPLATES.TemplateResponse(
+        request,
+        "media_servers.html",
+        {"active": "media", "servers": _server_rows(session, collector, settings)},
+    )
+
+
+@router.get("/media-servers/table")
+def server_table(
+    request: Request, session: SessionDep, collector: CollectorDep, settings: SettingsDep
+) -> HTMLResponse:
+    """The table alone: htmx reloads it every few seconds (state of each server)."""
+    return TEMPLATES.TemplateResponse(
+        request,
+        "_media_servers_table.html",
+        {"servers": _server_rows(session, collector, settings)},
+    )
+
+
+def _server_rows(
+    session: SessionDep, collector: CollectorDep, settings: SettingsDep
+) -> list[dict[str, object]]:
+    rows: list[dict[str, object]] = []
     for server in mediamtx.list_servers(session):
         state = mediamtx.state_of(
             session, server, collector.states.get(server.id), settings.online_timeout_s
         )
         rows.append({**asdict(server), "state": state})
-    return TEMPLATES.TemplateResponse(
-        request, "media_servers.html", {"active": "media", "servers": rows}
-    )
+    return rows
 
 
 @router.get("/media-servers/new")
