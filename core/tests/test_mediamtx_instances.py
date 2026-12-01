@@ -121,3 +121,16 @@ def test_instance_page_of_a_media_server_leads_to_its_page(client):
 
     assert response.status_code == 303
     assert response.headers["location"] == "/media-servers/mtx"
+
+
+def test_the_instances_page_lists_media_servers_too(client):
+    add_mediamtx(client, "mtx", "MediaMTX", API)
+    add_node_instance(client, {"id": "panelTest", "label": "Pi"})
+
+    table = client.get("/instances/table").text
+
+    assert 'href="/media-servers/mtx"' in table
+    assert "read by the Core" in table
+    assert "not read yet" in table
+    assert "/instances/mtx/rights" not in table
+    assert "/instances/panelTest/rights" in table

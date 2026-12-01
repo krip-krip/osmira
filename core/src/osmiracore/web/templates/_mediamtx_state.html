@@ -1,0 +1,8 @@
+{#- State of a mediamtx instance: s (enabled, node_id) and st (MediaMtxState). -#}
+{% if not s.enabled %}<span class="muted">disabled</span>
+{% elif st.reachable is none %}<span class="muted">{{ "waiting" if st.last_error else "not read yet" }}</span>
+  {% if st.last_error %}<span class="sub muted">{{ st.last_error }}</span>{% endif %}
+{% elif st.reachable %}<span class="dot online" aria-hidden="true"></span> reachable
+{% else %}<span class="dot offline" aria-hidden="true"></span> <span class="warn">unreachable</span>
+  <span class="sub warn">{{ st.last_error }}</span>{% endif %}
+{% if st.last_ok %}<span class="sub">last answer {{ st.last_ok }}{% if s.node_id and st.seconds_since is not none %} · report {{ st.seconds_since|round|int }} s ago{% endif %}</span>{% endif %}
