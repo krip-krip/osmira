@@ -96,7 +96,10 @@ off.
 On the test camera: stream mode **SRT listener**, port 2110, SRT latency
 20 ms, stream 1 in H.264 High 1080p25, 16 Mb/s CBR, one I-frame per second,
 no B-frames. Command-to-picture latency (color bars toggled over HTTP,
-picture decoded on a PC): about **350 ms** in H.264 (measurements file).
+picture decoded on a PC): about **350 ms** in H.264 over SRT, **330 ms** in
+H.265 Main over RTSP, **310 ms** in H.264 over RTSP (measurements file).
+RTSP URL: `rtsp://<user>:<password>@<camera>/media/video1` (stream setting
+RTSP, port 554, authentication on).
 **H.265 is not possible over SRT**: Sony's help guide fixes codec 1 to
 H.264 when the stream setting is RTMP, SRT-Caller or SRT-Listener (hence the
 400 on `codecconfig.cgi?ImageCodec1=h265`); H.265 only with RTSP or NDI|HX.

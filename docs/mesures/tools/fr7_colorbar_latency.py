@@ -5,7 +5,9 @@ Usage, from modules/osmiracam (needs ffmpeg with SRT; httpx2 from the workspace)
   FR7_HOST=192.168.105.111 FR7_USER=admin FR7_PASS=... \
     uv run python ../../docs/mesures/tools/fr7_colorbar_latency.py <label> [cycles]
 Reads the camera's SRT listener (port FR7_SRT_PORT, 2110) as caller, decoded
-by ffmpeg in low-delay mode. Only sends ColorBar=on/off (left off at the end).
+by ffmpeg in low-delay mode; FR7_SRC=<url> reads another source instead, e.g.
+rtsp://user:pass@<camera>/media/video1 (stream setting RTSP; TCP).
+Only sends ColorBar=on/off (left off at the end).
 Results: docs/mesures/2026-12-01-sony-fr7-cgi.md.
 """
 
@@ -21,6 +23,7 @@ import httpx2
 
 HOST = os.environ.get("FR7_HOST", "192.168.105.111")
 SRT_PORT = int(os.environ.get("FR7_SRT_PORT", "2110"))
+SRC = os.environ.get("FR7_SRC", f"srt://{HOST}:{SRT_PORT}?mode=caller&latency=20000")
 W, H = 64, 36
 FRAME = W * H
 LABEL = sys.argv[1] if len(sys.argv) > 1 else "run"
@@ -46,7 +49,8 @@ async def main() -> None:
         "ffmpeg", "-hide_banner", "-loglevel", "error",
         "-fflags", "nobuffer", "-flags", "low_delay", "-threads", "1",
         "-probesize", "32768", "-analyzeduration", "0",
-        "-i", f"srt://{HOST}:{SRT_PORT}?mode=caller&latency=20000",
+        *(["-rtsp_transport", "tcp"] if SRC.startswith("rtsp") else []),
+        "-i", SRC,
         "-vf", f"scale={W}:{H},format=gray", "-fps_mode", "passthrough", "-f", "rawvideo", "-",
     ]  # fmt: skip
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
