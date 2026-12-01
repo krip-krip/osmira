@@ -30,7 +30,7 @@ Règles reprises des ADR existants :
  (modules d'entrée)     (profil du Core)    (cœur, sans matériel)   (un par marque)
 
  DualShock 4 ─┐                                                    ┌─► panasonic_aw ─► AW-UE150
- (USB)        ├─► événements ─► profil ─► actions ─► caméra pilotée┼─► sony_visca ───► FR7
+ (USB)        ├─► événements ─► profil ─► actions ─► caméra pilotée┼─► sony_cgi ─────► FR7
  pupitre ─────┘   génériques              génériques  sûreté, débit└─► fake (tests)
  (plus tard)      Axis, Button,           Speed,
                   DeviceLost              Preset…
@@ -396,6 +396,19 @@ L'architecture prévoit deux usages, à étudier plus tard :
    pilote lit l'état de la caméra (méthode `watch()` à ajouter ; Panasonic :
    notifications d'état en TCP) pour savoir qu'un autre la pilote, et ne se bat
    pas avec lui.
+
+## Notes Sony FR7 (fiche : `drivers/Sony_ILME-FR7.md`)
+
+Pilote : `control/drivers/sony_cgi.py` (`sony_cgi`), par l'API HTTP de
+l'interface web de la caméra (non publiée par Sony). Options :
+`min_interval_ms` (40), `timeout_ms` (1000), `auth` (`digest` | `basic`),
+`pan_tilt_max_speed` (`auto` | `24` | `50`), `preset_speed` (25).
+
+- Digest **et en-tête `Referer`** obligatoires (sinon 403) ; réponse 204.
+- Pan/tilt, zoom, autofocus et presets ; **pas de focus en vitesse**
+  (`Move=near|far` accepté sans effet, à retester avec une image).
+- La caméra n'a pas de chien de garde : sans stop, elle continue de bouger.
+- Mesures : `mesures/2026-12-01-sony-fr7-cgi.md`.
 
 ## Notes Panasonic AW-UE150 (fiche : `drivers/Panasonic_AW-HUE150.md`)
 
