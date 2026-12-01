@@ -4,6 +4,7 @@ Driver: `modules/osmiracam/src/osmiracam/control/drivers/sony_cgi.py`
 (`control.driver = "sony_cgi"`). Tested on an ILME-FR7, firmware **4.00**
 (`SoftVersion`, CGI version 8.0.1.0.0), lens FE PZ 28-135 mm F4 G OSS,
 2026-12-01. Measurements: `docs/mesures/2026-12-01-sony-fr7-cgi.md`.
+Comparison with the other models: `docs/mesures/camera-comparison.md`.
 
 Sony does not publish this HTTP interface for the FR7. Everything below was
 read in the camera's own web app (`/stm6/internal.js`,
