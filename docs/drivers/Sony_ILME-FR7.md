@@ -100,6 +100,13 @@ picture decoded on a PC): about **350 ms** in H.264 over SRT, **330 ms** in
 H.265 Main over RTSP, **310 ms** in H.264 over RTSP (measurements file).
 RTSP URL: `rtsp://<user>:<password>@<camera>/media/video1` (stream setting
 RTSP, port 554, authentication on).
+
+**Lowest latency: 50 fps.** The stream frame rate follows the HDMI output
+format: with the output in 1080i the stream is limited to 25 fps. Setting
+`monitoring.cgi?MonitoringOutputFormat=s1920plva_h1920p` (output 1080p50)
+lets stream 1 run at 50 fps: about **200 ms** command-to-picture over RTSP
+(H.264 or H.265), about 270 ms through MediaMTX. Picture size, bit rate and
+I-frame mode change nothing measurable.
 **H.265 is not possible over SRT**: Sony's help guide fixes codec 1 to
 H.264 when the stream setting is RTMP, SRT-Caller or SRT-Listener (hence the
 400 on `codecconfig.cgi?ImageCodec1=h265`); H.265 only with RTSP or NDI|HX.
