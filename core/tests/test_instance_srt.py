@@ -2,7 +2,7 @@
 each status, added up per link across reconnections, curves and pages."""
 
 import pytest
-from conftest import add_node_instance, flat_status
+from conftest import add_mediamtx, add_node_instance, flat_status
 
 from osmiracore.models import InstanceSample
 from osmiracore.schemas import NodeStatusIn, PlayerSource, PlayerSrt, PlayerStatus
@@ -45,16 +45,14 @@ def status(*cams: tuple[str, int, PlayerSrt | None]) -> NodeStatusIn:
 
 
 def make_setup(client):
-    client.post(
-        "/api/media-servers", json={"id": "mtx", "label": "MediaMTX", "api_url": "http://m:9997"}
-    )
+    add_mediamtx(client, "mtx", "MediaMTX", "http://m:9997")
     add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
     client.post(
         "/api/sources",
         json={
             "id": "cam1",
             "label": "CAM 1",
-            "media": {"via": "media_server", "media_server_id": "mtx", "path": "cam1"},
+            "media": {"via": "media_server", "media_instance_id": "mtx", "path": "cam1"},
         },
     )
     client.post(

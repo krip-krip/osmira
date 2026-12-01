@@ -26,23 +26,28 @@ def link_id(kind: str, *parts: str | None) -> str:
 
 def _srt_link_id(row: SrtSample) -> str:
     if row.link == "source":
-        return link_id("source_server", row.server_id, row.path)
+        return link_id("source_server", row.media_instance_id, row.path)
     instance = row.instance_id or f"?{(row.remote_addr or '').rsplit(':', 1)[0]}"
-    return link_id("server_instance", row.server_id, row.path, instance)
+    return link_id("server_instance", row.media_instance_id, row.path, instance)
 
 
 def _instance_link_id(row: InstanceSample) -> str:
-    if row.via_server_id:
-        return link_id("server_instance", row.via_server_id, row.via_path, row.instance_id)
+    if row.via_instance_id:
+        return link_id("server_instance", row.via_instance_id, row.via_path, row.instance_id)
     return link_id("source_instance", row.source_id, row.instance_id)
 
 
 def _ends(lid: str) -> dict[str, str | None]:
     kind, *parts = lid.split(SEP)
     if kind == "source_server":
-        return {"kind": kind, "server_id": parts[0], "path": parts[1]}
+        return {"kind": kind, "media_instance_id": parts[0], "path": parts[1]}
     if kind == "server_instance":
-        return {"kind": kind, "server_id": parts[0], "path": parts[1], "instance_id": parts[2]}
+        return {
+            "kind": kind,
+            "media_instance_id": parts[0],
+            "path": parts[1],
+            "instance_id": parts[2],
+        }
     return {"kind": kind, "source_id": parts[0], "instance_id": parts[1]}
 
 
@@ -210,7 +215,7 @@ def _summary(lid: str, acc: _Acc, now: float, active_s: float) -> LinkSummary:
         id=lid,
         kind=ends["kind"],  # checked by the schema
         source_id=ends.get("source_id") or acc.source_id,
-        server_id=ends.get("server_id"),
+        media_instance_id=ends.get("media_instance_id"),
         path=ends.get("path"),
         instance_id=ends.get("instance_id"),
         active=now - acc.last <= active_s,

@@ -52,3 +52,14 @@ première, côté émetteur pour la seconde. Les postes passent par un relais
   (`mesures/2026-11-28-srt-dropped-doublons.md`).
 - La base grossit : purge automatique au-delà de la durée de conservation ;
   les sessions de mesure (6c) devront être protégées de cette purge.
+
+## Update — 2026-12-01 (ADR 0019, step 5a)
+The **media server** entity is now an **instance of module `mediamtx`**
+(ADR 0019): same settings (`api_url`, `srt_address`, credentials with a
+write-only password, enabled), kept in the instance's `settings`; managed
+with `/api/instances`, its state at `/api/instances/{id}/mediamtx`. The web
+page "Media servers" stays. Samples name it `media_instance_id`. Reading is
+unchanged: the Core polls the API of the `mediamtx` instances without a
+node, every 5 s, read only. Next (step 5b): a `mediamtx` instance on a node,
+read by that node's agent, which opens the connection to the Core (useful
+when the Core is on a VPS and cannot reach port 9997).

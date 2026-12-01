@@ -1,14 +1,16 @@
-"""Pages to manage media servers (MediaMTX) read for SRT statistics."""
+"""Pages to manage media servers: instances of module mediamtx (ADR 0010,
+ADR 0019), read by the Core for SRT statistics and exposed paths."""
 
+from dataclasses import asdict
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from osmiracore.api.deps import BusDep, CollectorDep, SessionDep
-from osmiracore.models import MediaServer
-from osmiracore.services import media_servers, sources, srt
+from osmiracore.services import instances, mediamtx, sources, srt
 from osmiracore.services.errors import ConflictError, NotFoundError
+from osmiracore.services.mediamtx import MediaMtxServer
 from osmiracore.web.forms import FormError, MediaServerForm
 from osmiracore.web.templating import TEMPLATES
 
@@ -22,9 +24,9 @@ def _done() -> RedirectResponse:
 @router.get("/media-servers")
 def server_list(request: Request, session: SessionDep, collector: CollectorDep) -> HTMLResponse:
     rows = []
-    for server in media_servers.list_servers(session):
+    for server in mediamtx.list_servers(session):
         state = collector.states.get(server.id)
-        rows.append(media_servers.to_out(server, state.public() if state else None))
+        rows.append({**asdict(server), "state": state.public() if state else mediamtx.NOT_POLLED})
     return TEMPLATES.TemplateResponse(
         request, "media_servers.html", {"active": "media", "servers": rows}
     )
@@ -37,22 +39,25 @@ def server_new(request: Request) -> HTMLResponse:
 
 @router.post("/media-servers/new")
 def server_create(
-    request: Request, session: SessionDep, form: Annotated[MediaServerForm, Form()]
+    request: Request, session: SessionDep, bus: BusDep, form: Annotated[MediaServerForm, Form()]
 ) -> Response:
     try:
-        media_servers.create_server(session, form.to_create())
+        instances.create_instance(session, form.to_create())
     except (FormError, ConflictError) as exc:
         session.rollback()
         return _form(request, form, is_new=True, errors=_messages(exc))
+    bus.sync(session)
     return _done()
 
 
 @router.post("/media-servers/detect")
 async def server_detect(request: Request, form: Annotated[MediaServerForm, Form()]) -> HTMLResponse:
     """Detect button: read srtAddress in the MediaMTX configuration (htmx)."""
-    server = MediaServer(
+    server = MediaMtxServer(
         id=form.id or "new",
+        label=form.label,
         api_url=form.api_url.strip().rstrip("/"),
+        srt_address="",
         api_username=form.api_username.strip() or None,
         api_password=form.api_password or None,
     )
@@ -74,7 +79,7 @@ async def server_detect(request: Request, form: Annotated[MediaServerForm, Form(
 @router.get("/media-servers/{server_id}/media")
 async def server_media(request: Request, session: SessionDep, server_id: str) -> HTMLResponse:
     """Media exposed by the server, read live from MediaMTX."""
-    server = media_servers.get_server(session, server_id)
+    server = mediamtx.get_server(session, server_id)
     found = await srt.exposed_media(
         request.app.state.http, server, sources.sources_of_server(session, server_id)
     )
@@ -88,7 +93,7 @@ async def server_path_options(
     request: Request, session: SessionDep, server_id: str
 ) -> HTMLResponse:
     """<datalist> of the exposed paths, for the source form (htmx)."""
-    server = media_servers.get_server(session, server_id)
+    server = mediamtx.get_server(session, server_id)
     found = await srt.exposed_media(
         request.app.state.http, server, sources.sources_of_server(session, server_id)
     )
@@ -97,7 +102,7 @@ async def server_path_options(
 
 @router.get("/media-servers/{server_id}")
 def server_edit(request: Request, session: SessionDep, server_id: str) -> HTMLResponse:
-    server = media_servers.get_server(session, server_id)
+    server = mediamtx.get_server(session, server_id)
     return _form(
         request,
         MediaServerForm.from_server(server),
@@ -116,7 +121,7 @@ def server_update(
 ) -> Response:
     form.id = server_id
     try:
-        media_servers.update_server(session, server_id, form.to_update())
+        instances.update_instance(session, server_id, form.to_update())
     except (FormError, NotFoundError, ConflictError) as exc:
         session.rollback()
         return _form(request, form, is_new=False, errors=_messages(exc))
@@ -125,12 +130,13 @@ def server_update(
 
 
 @router.post("/media-servers/{server_id}/delete")
-def server_delete(request: Request, session: SessionDep, server_id: str) -> Response:
+def server_delete(request: Request, session: SessionDep, bus: BusDep, server_id: str) -> Response:
+    mediamtx.get_instance(session, server_id)
     try:
-        media_servers.delete_server(session, server_id)
+        instances.delete_instance(session, server_id)
     except ConflictError as exc:
         session.rollback()
-        server = media_servers.get_server(session, server_id)
+        server = mediamtx.get_server(session, server_id)
         return _form(
             request,
             MediaServerForm.from_server(server),
@@ -138,6 +144,7 @@ def server_delete(request: Request, session: SessionDep, server_id: str) -> Resp
             password_set=bool(server.api_password),
             errors=[str(exc)],
         )
+    bus.sync(session)
     return _done()
 
 

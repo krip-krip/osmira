@@ -34,11 +34,11 @@
       <tr class="{{ 'ended' if not x.active }}">
         <td>
           <a href="/links/detail?id={{ x.id|urlencode }}&amp;{{ period.query }}">
-          {% if x.kind == "source_server" %}{{ cam(x.source_id) }} → {{ srv(x.server_id) }}
-          {% elif x.kind == "server_instance" %}{{ srv(x.server_id) }} → {{ stn(x.instance_id) }}
+          {% if x.kind == "source_server" %}{{ cam(x.source_id) }} → {{ srv(x.media_instance_id) }}
+          {% elif x.kind == "server_instance" %}{{ srv(x.media_instance_id) }} → {{ stn(x.instance_id) }}
           {% else %}{{ cam(x.source_id) }} → {{ stn(x.instance_id) }}{% endif %}</a>
           {% if x.kind == "source_instance" %}<span class="badge">direct</span>{% endif %}
-          {% if x.path %}<span class="sub mono">{{ x.server_id }}/{{ x.path }}</span>{% endif %}
+          {% if x.path %}<span class="sub mono">{{ x.media_instance_id }}/{{ x.path }}</span>{% endif %}
         </td>
         <td>
           {% if x.active %}<span class="dot online" aria-hidden="true"></span> active

@@ -3,7 +3,7 @@
 import time
 
 import pytest
-from conftest import add_node_instance, flat_status
+from conftest import add_mediamtx, add_node_instance, flat_status
 
 from osmiracore.models import SrtSample
 from osmiracore.schemas import PlayerSource, PlayerStatus
@@ -13,7 +13,7 @@ from osmiracore.services import status as heartbeat
 def srt(ts, link, conn, packets, lost, dropped=0, instance=None) -> SrtSample:
     return SrtSample(
         ts=ts,
-        server_id="mtx",
+        media_instance_id="mtx",
         link=link,
         path="cam1",
         source_id="cam1",
@@ -33,17 +33,14 @@ def srt(ts, link, conn, packets, lost, dropped=0, instance=None) -> SrtSample:
 
 @pytest.fixture
 def setup(client):
-    client.post(
-        "/api/media-servers",
-        json={"id": "mtx", "label": "MediaMTX régie", "api_url": "http://m:9997"},
-    )
+    add_mediamtx(client, "mtx", "MediaMTX régie", "http://m:9997")
     add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
     client.post(
         "/api/sources",
         json={
             "id": "cam1",
             "label": "CAM 1",
-            "media": {"via": "media_server", "media_server_id": "mtx", "path": "cam1"},
+            "media": {"via": "media_server", "media_instance_id": "mtx", "path": "cam1"},
         },
     )
     client.post(

@@ -1,7 +1,8 @@
 """SRT statistics collected from the media servers (ADR 0010).
 
 Every few seconds the collector reads the MediaMTX API of each enabled media
-server and stores one sample per SRT link:
+server the Core reaches itself (instance of module mediamtx without a node,
+ADR 0019) and stores one sample per SRT link:
 
 - source link (source -> media server): the static source of a path pulled
   from the source (MediaMTX caller), or a connection publishing to a path;
@@ -27,8 +28,10 @@ import httpx2
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from osmiracore.models import InstanceSample, MediaServer, NodeMetric, Source, SrtSample
-from osmiracore.schemas import ExposedMedia, ExposedPath, MediaServerState, ServerStream, SrtLink
+from osmiracore.models import InstanceSample, NodeMetric, Source, SrtSample
+from osmiracore.schemas import ExposedMedia, ExposedPath, MediaMtxState, ServerStream, SrtLink
+from osmiracore.services import mediamtx
+from osmiracore.services.mediamtx import MediaMtxServer
 
 log = logging.getLogger(__name__)
 
@@ -85,8 +88,8 @@ class ServerState:
     version: str | None = None
     paths: dict[str, PathInfo] = field(default_factory=dict)
 
-    def public(self) -> MediaServerState:
-        return MediaServerState(
+    def public(self) -> MediaMtxState:
+        return MediaMtxState(
             reachable=self.reachable,
             last_ok=_iso(self.last_ok) if self.last_ok else None,
             last_error=self.last_error,
@@ -161,13 +164,13 @@ class SrtCollector:
 
     def server_stream(self, source: Source) -> ServerStream | None:
         """The source's stream as a media server sees it (codec, size, ready)."""
-        if source.media_server_id and source.media_path:
-            state = self.states.get(source.media_server_id)
+        if source.media_instance_id and source.media_path:
+            state = self.states.get(source.media_instance_id)
             info = state.paths.get(source.media_path) if state else None
             if info is None:
                 return None
             return ServerStream(
-                server_id=source.media_server_id,
+                media_instance_id=source.media_instance_id,
                 path=source.media_path,
                 ready=info.ready,
                 codec=info.codec,
@@ -182,7 +185,7 @@ class SrtCollector:
             info = state.paths.get(path)
             if info is not None and self._server_hosts.get(server_id) == host:
                 return ServerStream(
-                    server_id=server_id,
+                    media_instance_id=server_id,
                     path=path,
                     ready=info.ready,
                     codec=info.codec,
@@ -193,9 +196,9 @@ class SrtCollector:
 
     # --- internals ---------------------------------------------------------------------
 
-    def _load(self) -> tuple[list[MediaServer], list[Source]]:
+    def _load(self) -> tuple[list[MediaMtxServer], list[Source]]:
         with self._session_factory() as session:
-            servers = list(session.scalars(select(MediaServer).where(MediaServer.enabled)))
+            servers = mediamtx.read_by_core(session)
             sources = list(session.scalars(select(Source)))
             session.expunge_all()
         self._server_hosts = {s.id: _host(s.api_url) for s in servers}
@@ -212,11 +215,11 @@ class SrtCollector:
                 self._last_purge = now
             session.commit()
 
-    async def _get(self, server: MediaServer, path: str) -> Any:  # noqa: ANN401  (JSON)
+    async def _get(self, server: MediaMtxServer, path: str) -> Any:  # noqa: ANN401  (JSON)
         return await mediamtx_get(self._http, server, path)
 
     async def _collect_server(
-        self, server: MediaServer, sources: Iterable[Source], state: ServerState, now: float
+        self, server: MediaMtxServer, sources: Iterable[Source], state: ServerState, now: float
     ) -> list[SrtSample]:
         source_of_path = sources_by_path(server, sources)
 
@@ -273,12 +276,12 @@ class SrtCollector:
         return samples
 
 
-def sources_by_path(server: MediaServer, sources: Iterable[Source]) -> dict[str, str]:
+def sources_by_path(server: MediaMtxServer, sources: Iterable[Source]) -> dict[str, str]:
     """MediaMTX path -> source id: sources declared on this server first, then
     sources whose SRT URL points to the server's host (override, older data)."""
     found: dict[str, str] = {}
     for source in sources:
-        if source.media_server_id == server.id and source.media_path:
+        if source.media_instance_id == server.id and source.media_path:
             found.setdefault(source.media_path, source.id)
     host = _host(server.api_url)
     for source in sources:
@@ -288,7 +291,7 @@ def sources_by_path(server: MediaServer, sources: Iterable[Source]) -> dict[str,
     return found
 
 
-async def mediamtx_get(http: httpx2.AsyncClient, server: MediaServer, path: str) -> Any:  # noqa: ANN401
+async def mediamtx_get(http: httpx2.AsyncClient, server: MediaMtxServer, path: str) -> Any:  # noqa: ANN401
     """GET on the MediaMTX API of a server (JSON), with its credentials if any."""
     auth = (server.api_username, server.api_password or "") if server.api_username else None
     response = await http.get(f"{server.api_url}{path}", auth=auth)
@@ -297,19 +300,19 @@ async def mediamtx_get(http: httpx2.AsyncClient, server: MediaServer, path: str)
 
 
 async def exposed_media(
-    http: httpx2.AsyncClient, server: MediaServer, sources: Iterable[Source]
+    http: httpx2.AsyncClient, server: MediaMtxServer, sources: Iterable[Source]
 ) -> ExposedMedia:
     """What the media server exposes right now, read live from its API."""
     users: dict[str, list[str]] = {}
     for source in sources:
-        if source.media_server_id == server.id and source.media_path:
+        if source.media_instance_id == server.id and source.media_path:
             users.setdefault(source.media_path, []).append(source.id)
     try:
         config = await mediamtx_get(http, server, "/v3/config/global/get")
         items = (await mediamtx_get(http, server, "/v3/paths/list?itemsPerPage=1000"))["items"]
     except (httpx2.HTTPError, ValueError, KeyError, TypeError) as exc:
         return ExposedMedia(
-            server_id=server.id,
+            media_instance_id=server.id,
             reachable=False,
             error=f"{type(exc).__name__}: {exc}",
             srt_address_detected=None,
@@ -334,7 +337,11 @@ async def exposed_media(
             )
         )
     return ExposedMedia(
-        server_id=server.id, reachable=True, error=None, srt_address_detected=detected, paths=paths
+        media_instance_id=server.id,
+        reachable=True,
+        error=None,
+        srt_address_detected=detected,
+        paths=paths,
     )
 
 
@@ -368,7 +375,7 @@ def _sample(
     receiving = link == "source"
     return SrtSample(
         ts=now,
-        server_id=server_id,
+        media_instance_id=server_id,
         link=link,
         path=path,
         source_id=source_id,
@@ -403,7 +410,7 @@ def latest_links(session: Session, active_s: float, now: float | None = None) ->
     last: dict[tuple[str, str, str, str | None], SrtSample] = {}
     previous: dict[tuple[str, str, str, str | None], SrtSample] = {}
     for row in rows:
-        key = (row.link, row.server_id, row.path, row.connection_id)
+        key = (row.link, row.media_instance_id, row.path, row.connection_id)
         if key in last:
             previous[key] = last[key]
         last[key] = row
@@ -427,7 +434,7 @@ def _link(row: SrtSample, prev: SrtSample | None, now: float) -> SrtLink:
         dropped = _delta(row.packets_dropped, prev.packets_dropped)
     return SrtLink(
         link=row.link,  # "source" or "instance", checked by the schema
-        server_id=row.server_id,
+        media_instance_id=row.media_instance_id,
         path=row.path,
         source_id=row.source_id,
         instance_id=row.instance_id,

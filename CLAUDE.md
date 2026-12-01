@@ -20,10 +20,9 @@ Glossaire (à respecter partout : code, docs, interface, commits) :
 - Ne jamais utiliser « station » ni « poste » pour un node (une machine).
   « Poste cadreur » n'est qu'un libellé d'interface pour une instance OsmiraCam.
 - Le Core n'est pas un module.
-- Refonte en cours (ADR 0019, une PR par étape) : le code garde ses anciens
-  noms (`MediaServer`) jusqu'à
-  l'étape qui les change (tableau « Legacy names » du glossaire). Ne pas les
-  renommer à la volée.
+- Refonte ADR 0019 (une PR par étape) : `MediaServer` est devenu une
+  instance du module `mediamtx` (étape 5a) ; « Media server » reste un
+  libellé d'interface.
 
 ## Langue et façon de travailler
 

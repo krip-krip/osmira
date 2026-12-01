@@ -4,7 +4,7 @@ import time
 from datetime import UTC, datetime
 
 import pytest
-from conftest import add_node_instance, flat_status
+from conftest import add_mediamtx, add_node_instance, flat_status
 
 from osmiracore.models import InstanceSample, SrtSample
 from osmiracore.schemas import NodeStatusIn, PlayerSource, PlayerStatus
@@ -17,7 +17,7 @@ T0 = 1_000_000.0  # fixed clock for the samples
 def srt(ts, link, path, conn, packets, lost, instance=None, remote=None, **extra) -> SrtSample:
     return SrtSample(
         ts=ts,
-        server_id="mtx",
+        media_instance_id="mtx",
         link=link,
         path=path,
         source_id=None,
@@ -59,16 +59,14 @@ def status(*cams: tuple[str, float, int, int]) -> NodeStatusIn:
 
 @pytest.fixture
 def setup(client):
-    client.post(
-        "/api/media-servers", json={"id": "mtx", "label": "MediaMTX", "api_url": "http://m:9997"}
-    )
+    add_mediamtx(client, "mtx", "MediaMTX", "http://m:9997")
     add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
     client.post(
         "/api/sources",
         json={
             "id": "cam1",
             "label": "CAM 1",
-            "media": {"via": "media_server", "media_server_id": "mtx", "path": "cam1"},
+            "media": {"via": "media_server", "media_instance_id": "mtx", "path": "cam1"},
         },
     )
     client.post(

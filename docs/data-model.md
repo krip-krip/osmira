@@ -18,7 +18,7 @@ Node 1───* Instance 1───* Right *───1 Source 1───1 Sourc
                     1───* Selection (output → source)
                     1───1 InstanceControl ───0..1 InputProfile
 Node 1───1 NodeStatus, NodeCatalog      Node 1───* NodeMetric
-Instance 1───* InstanceSample           MediaServer 1───* Source (via media_server)
+Instance 1───* InstanceSample           Instance (mediamtx) 1───* Source (via media_server)
 ```
 
 ## Source (ADR 0017)
@@ -36,7 +36,7 @@ driven.
 | **media** | | | |
 | `media.type` | `srt` | `srt` | stream type; only SRT for now |
 | `media.via` | `direct` \| `media_server` | `direct` | where the stream comes from: the sender itself (default) or a media server (ADR 0011) |
-| `media.media_server_id`, `media.path` | text | `mtx`, `cam1` | via `media_server` |
+| `media.media_instance_id`, `media.path` | text | `mtx`, `cam1` | via `media_server`: an instance of module `mediamtx` and its path |
 | `media.mode` | `caller` \| `listener` | `caller` | via `direct`: role of the receiving instance |
 | `media.host`, `media.port` | text, integer | `192.168.105.51`, `2020` | via `direct` (host optional in listener) |
 | `media.srt_url` | text | `srt://192.168.104.253:8890?mode=caller&streamid=read:cam1` | **effective** URL: computed, or imposed (override); no `latency=` |
@@ -91,21 +91,29 @@ Later: `site_id`, access token (hashed in the Core, sent by the agent).
 
 ## Instance (ADR 0019)
 
-A running copy of a module on a node, e.g. the OsmiraCam instance `cam-op1`
-("poste cadreur" in the interface).
+A running copy of a module, e.g. the OsmiraCam instance `cam-op1` ("poste
+cadreur" in the interface) on a node, or the MediaMTX server `mtx` (module
+`mediamtx`, "media server" in the interface).
 
 | Field | Type | Example | Notes |
 |---|---|---|---|
 | `id` | text | `cam-op1` | **unique in the whole system** |
 | `label` | text | `Cadreur 1` | |
-| `module` | `osmiracam` | `osmiracam` | more modules come with their adapters |
-| `node_id` | text | `panelTest` | the node that runs it |
-| `outputs` | integer ≥ 1 | `1` | video outputs it uses (destinations of the matrix), taken from the node's |
-| `enabled` | boolean | `true` | a disabled instance is not sent to its node |
+| `module` | `osmiracam` \| `mediamtx` | `osmiracam` | cannot change after creation |
+| `node_id` | text or empty | `panelTest` | the node that runs it; empty: an instance the Core reaches itself (only `mediamtx`, required for it for now) |
+| `outputs` | integer | `1` | video outputs it uses (destinations of the matrix), taken from the node's: ≥ 1 for `osmiracam`, 0 for `mediamtx` |
+| `enabled` | boolean | `true` | a disabled instance is not sent to its node (nor read by the Core) |
+| `settings` | JSON | | settings of the module: none for `osmiracam`; see below for `mediamtx` |
 
 The sum of the `outputs` of the instances of a node must fit in the node's
 `outputs`; moving an instance to another node checks its outputs and its
-decoders there.
+decoders there. Only `osmiracam` instances receive sources: rights, matrix,
+gamepad.
+
+Settings of a `mediamtx` instance (a MediaMTX server, ADR 0010): `api_url`,
+`srt_address` (host:port the instances call, ADR 0011; default: API host and
+port 8890), `api_username`, `api_password` (write only). It cannot be
+deleted while sources use it.
 
 ## Right (an instance's right on a source)
 
@@ -176,14 +184,10 @@ Set by the Tally page or a module (switcher) through `POST /api/tally` and
 source. Not part of the versioned configuration. Several sources may be on
 PGM.
 
-## MediaServer and SrtSample (ADR 0010)
+## SrtSample (ADR 0010)
 
-- **MediaServer**: `id`, `label`, `api_url`, `srt_address` (host:port the
-  instances call, ADR 0011), `api_username`, `api_password` (write only),
-  `enabled`. Cannot be deleted while sources use it. Becomes an instance of
-  module `mediamtx` at step 5 of ADR 0019.
 - **SrtSample**: one reading per link every 5 s, kept 7 days: `ts`,
-  `server_id`, `link` (`source` | `instance`), `path`, `source_id`,
+  `media_instance_id` (the `mediamtx` instance), `link` (`source` | `instance`), `path`, `source_id`,
   `instance_id`, `connection_id`, `remote_addr`, `rtt_ms`, `mbps`,
   `link_capacity_mbps`, `packets`, `packets_lost`, `packets_retrans`,
   `packets_dropped`, `buffer_ms`. No foreign keys: history outlives deleted
@@ -193,7 +197,7 @@ PGM.
 
 One row per received source in each node status (every 5 s), plus one per
 instance for its node's figures (`source_id` empty: temperature, free CMA).
-Fields: `ts`, `instance_id`, `source_id`, `via_server_id` and `via_path` (how
+Fields: `ts`, `instance_id`, `source_id`, `via_instance_id` and `via_path` (how
 the source arrived then; empty = direct), `state`, `fps`, `mbps`, `width`,
 `height`, `connects`, `decode_errors` (cumulative since the player started),
 SRT seen by the instance (ADR 0013, cumulative since the connection):

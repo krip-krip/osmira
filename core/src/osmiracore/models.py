@@ -17,10 +17,11 @@ class Source(Base):
     # Media block: how an instance receives the stream.
     # Type of stream; only "srt" for now (ADR 0017).
     media_type: Mapped[str] = mapped_column(default="srt")
-    # Via: "media_server" (path of a MediaMTX) or "direct" (from the source).
+    # Via: "media_server" (path of a MediaMTX, an instance of module mediamtx)
+    # or "direct" (from the source).
     media_via: Mapped[str] = mapped_column(default="direct")
-    media_server_id: Mapped[str | None] = mapped_column(
-        ForeignKey("media_servers.id", ondelete="RESTRICT")
+    media_instance_id: Mapped[str | None] = mapped_column(
+        ForeignKey("instances.id", ondelete="RESTRICT")
     )
     media_path: Mapped[str | None]
     # Direct: "caller" (the instance calls the source) or "listener" (the source
@@ -28,7 +29,7 @@ class Source(Base):
     direct_mode: Mapped[str | None]
     direct_host: Mapped[str | None]
     direct_port: Mapped[int | None]
-    media_server: Mapped["MediaServer | None"] = relationship(lazy="joined")
+    media_instance: Mapped["Instance | None"] = relationship(lazy="joined")
     # URL imposed by the user instead of the computed one (None: computed).
     srt_url_override: Mapped[str | None]
     # Effective URL sent to the instances: the override, or the computed URL.
@@ -84,11 +85,14 @@ class Instance(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     label: Mapped[str]
     module: Mapped[str] = mapped_column(default="osmiracam")
-    node_id: Mapped[str] = mapped_column(ForeignKey("nodes.id", ondelete="RESTRICT"))
+    # None: an instance the Core reaches itself (module mediamtx).
+    node_id: Mapped[str | None] = mapped_column(ForeignKey("nodes.id", ondelete="RESTRICT"))
     # Video outputs it uses (destinations of the matrix), within the node's.
     outputs: Mapped[int] = mapped_column(default=1)
-    # A disabled instance is not sent to its node.
+    # A disabled instance is not sent to its node (nor read by the Core).
     enabled: Mapped[bool] = mapped_column(default=True)
+    # Settings of the module (schemas.MediaMtxSettings for mediamtx), secrets included.
+    settings: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
 
 class Right(Base):
@@ -179,27 +183,12 @@ class NodeCatalog(Base):
     payload: Mapped[dict[str, Any]] = mapped_column(JSON)  # schemas.Catalog
 
 
-class MediaServer(Base):
-    """A MediaMTX server whose API the Core reads for SRT statistics (ADR 0010)."""
-
-    __tablename__ = "media_servers"
-
-    id: Mapped[str] = mapped_column(String(32), primary_key=True)
-    label: Mapped[str]
-    # MediaMTX API, e.g. http://192.168.104.253:9997
-    api_url: Mapped[str]
-    # Where instances read SRT streams, host:port, e.g. 192.168.104.253:8890.
-    srt_address: Mapped[str]
-    api_username: Mapped[str | None]
-    api_password: Mapped[str | None]
-    enabled: Mapped[bool] = mapped_column(default=True)
-
-
 class SrtSample(Base):
     """One reading of one SRT link, every few seconds (ADR 0010).
 
     link = "source": source -> media server (the server receives);
     link = "instance": media server -> instance (the server sends).
+    The media server is an instance of module mediamtx (media_instance_id).
     Counters are cumulative since the connection started, as MediaMTX gives
     them; rates over an interval come from two consecutive samples.
     """
@@ -213,7 +202,7 @@ class SrtSample(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     ts: Mapped[float]  # Core clock, seconds since the epoch (UTC)
-    server_id: Mapped[str]
+    media_instance_id: Mapped[str]
     link: Mapped[str]
     path: Mapped[str]
     # Not foreign keys: samples outlive the sources and instances they describe.
@@ -254,7 +243,7 @@ class InstanceSample(Base):
     instance_id: Mapped[str]
     source_id: Mapped[str | None]
     # How the source reached the instance at that time (None, None: direct).
-    via_server_id: Mapped[str | None]
+    via_instance_id: Mapped[str | None]
     via_path: Mapped[str | None]
     state: Mapped[str | None]
     fps: Mapped[float | None]

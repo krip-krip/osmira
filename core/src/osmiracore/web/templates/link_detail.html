@@ -17,8 +17,8 @@
 {% else %}
 {% set x = link %}
 <h1>
-  {% if x.kind == "source_server" %}{{ cam(x.source_id) }} → {{ srv(x.server_id) }}
-  {% elif x.kind == "server_instance" %}{{ srv(x.server_id) }} → {{ x.instance_id }} <span class="muted">({{ cam(x.source_id) }})</span>
+  {% if x.kind == "source_server" %}{{ cam(x.source_id) }} → {{ srv(x.media_instance_id) }}
+  {% elif x.kind == "server_instance" %}{{ srv(x.media_instance_id) }} → {{ x.instance_id }} <span class="muted">({{ cam(x.source_id) }})</span>
   {% else %}{{ cam(x.source_id) }} → {{ x.instance_id }} <span class="badge">direct</span>{% endif %}
 </h1>
 {% include "_period.html" %}
