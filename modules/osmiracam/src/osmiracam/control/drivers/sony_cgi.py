@@ -7,9 +7,14 @@ camera's web app and in its /home/l4/capability.json).
 - ptzf.cgi: PanTiltMove=<direction>,<pan speed>,<tilt speed> (direction left,
   up-right... or stop; speeds 1..24, or 1..50 with the "extended" speed step),
   ZoomMove=tele|wide,<0..32766>, FocusMode=auto|manual;
-- no focus speed: Move=near|far,<speed> is taken (204) but the lens does not
-  move (firmware 4.00, tried in the dark); AbsoluteFocus=<0000..ffff> works.
-  To try again with a picture (docs/drivers/Sony_ILME-FR7.md);
+- focus speed emulated with AbsoluteFocus=<0000..ffff> (0000 far, ffff near),
+  the only focus control of the camera's web app: Move=near|far,<speed> is
+  taken (204) but the lens does not move (firmware 4.00, tried with a
+  picture). While the focus speed is held, a small step is sent at every
+  repeat of the base (about 4 per second, the camera answers in ~0.23 s);
+  the position is read at the start of each press, as the autofocus may have
+  moved it. In autofocus the press is ignored (the operator switches to
+  manual first: the driver never changes the focus mode by itself);
 - presetposition.cgi: PresetCall=<n>,<speed 1..25>, PresetSet=<n>,<name>,on;
 - inquiry.cgi?inq=ptzf: PanTiltSpeedStep (normal / extended) among others.
 """
@@ -32,6 +37,7 @@ log = logging.getLogger(__name__)
 
 PRESETS = 100
 ZOOM_MAX = 32766
+FOCUS_MAX = 0xFFFF  # AbsoluteFocus: 0000 = far, ffff = near
 # Highest pan/tilt speed per speed step (inquiry PanTiltSpeedStep).
 SPEED_STEP_MAX = {"normal": 24, "extended": 50}
 PRESET_SPEED_MAX = 25
@@ -58,7 +64,9 @@ def pan_tilt_param(pan: float, tilt: float, maximum: int) -> str:
 class SonyCGI(CameraDriver):
     name = "sony_cgi"
     label = "Sony FR7 (HTTP CGI)"
-    capabilities = Capabilities(pan_tilt=True, zoom=True, autofocus=True, presets=PRESETS)
+    capabilities = Capabilities(
+        pan_tilt=True, zoom=True, focus=True, autofocus=True, presets=PRESETS
+    )
     options = (
         OptionSpec("min_interval_ms", "int", "Minimum gap between commands (ms)", default=40),
         OptionSpec("timeout_ms", "int", "Answer timeout (ms)", default=1000),
@@ -77,8 +85,16 @@ class SonyCGI(CameraDriver):
             choices=("auto", "24", "50"),
         ),
         OptionSpec("preset_speed", "int", "Preset recall speed (1 to 25)", default=25),
+        OptionSpec(
+            "focus_max_step",
+            "int",
+            "Focus step at full speed (AbsoluteFocus units, range 0 to 65535)",
+            default=5120,
+        ),
     )
     min_interval_s = 0.04
+    # Each AbsoluteFocus takes ~0.23 s to be answered: repeats follow at that pace.
+    focus_repeat_s = 0.1
 
     def __init__(
         self, params: ControlParams, transport: httpx2.AsyncBaseTransport | None = None
@@ -92,6 +108,10 @@ class SonyCGI(CameraDriver):
         self._fixed_max = int(fixed) if fixed.isdigit() else None
         self._max_speed: int | None = self._fixed_max
         self.preset_speed = max(1, min(PRESET_SPEED_MAX, int(options.get("preset_speed", 25))))
+        self.focus_max_step = max(1, min(FOCUS_MAX, int(options.get("focus_max_step", 5120))))
+        # Focus position during a press (None: read it at the next press).
+        self._focus: int | None = None
+        self._focus_ignored = False  # this press came in autofocus
         auth: httpx2.Auth | None = None
         if params.username:
             password = params.password or ""
@@ -179,6 +199,32 @@ class SonyCGI(CameraDriver):
         value = "stop,0" if size == 0 else f"{'tele' if speed > 0 else 'wide'},{size}"
         await self._command("ptzf.cgi", "ZoomMove", value)
 
+    async def _send_focus(self, speed: float) -> None:
+        if speed == 0:  # released: nothing moves, nothing to send
+            self._focus = None
+            self._focus_ignored = False
+            return
+        if self._focus_ignored:
+            return
+        if self._focus is None:
+            state = await self._inquiry("ptzf")
+            if state.get("FocusMode", "manual") != "manual":
+                self._focus_ignored = True
+                log.warning(
+                    "%s: focus ignored, the camera is in autofocus (switch it to manual)",
+                    self.params.host,
+                )
+                return
+            self._focus = _focus_position(state)
+            await self._paced()
+        step = magnitude(speed, self.focus_max_step)
+        # Generic focus > 0 = far = lower AbsoluteFocus.
+        target = max(0, min(FOCUS_MAX, self._focus - step if speed > 0 else self._focus + step))
+        if target == self._focus:
+            return  # at the end of the range
+        await self._command("ptzf.cgi", "AbsoluteFocus", f"{target:04x}")
+        self._focus = target
+
     async def _send_preset_recall(self, number: int) -> None:
         _check_preset(number)
         await self._command("presetposition.cgi", "PresetCall", f"{number},{self.preset_speed}")
@@ -198,6 +244,18 @@ class SonyCGI(CameraDriver):
     async def close(self, timeout: float = 2.0, stop: bool = True) -> None:
         await super().close(timeout, stop)
         await self._http.aclose()
+
+
+def _focus_position(state: dict[str, str]) -> int:
+    """Focus position from inquiry ptzf: AbsoluteFocus, else the 4th field of AbsolutePTZF."""
+    value = state.get("AbsoluteFocus")
+    if value is None:
+        fields = state.get("AbsolutePTZF", "").split(",")
+        value = fields[3] if len(fields) == 4 else None
+    try:
+        return int(value or "", 16)
+    except ValueError:
+        raise CameraError(f"focus position unreadable ({value!r})") from None
 
 
 def _check_preset(number: int) -> None:

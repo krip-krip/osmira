@@ -41,6 +41,7 @@ support site:
 | Zoom speed | `ptzf.cgi?ZoomMove=tele\|wide,<speed>` | 0–32766 |
 | Zoom stop | `ptzf.cgi?ZoomMove=stop,0` | |
 | Focus mode | `ptzf.cgi?FocusMode=auto\|manual` | |
+| Focus speed (emulated) | `ptzf.cgi?AbsoluteFocus=<hex>` | 0000 far … ffff near; manual focus only; see below |
 | Recall preset | `presetposition.cgi?PresetCall=<n>,<speed>` | n 1–100, speed 1–25 (option `preset_speed`, 25) |
 | Store preset | `presetposition.cgi?PresetSet=<n>,<name>,on` | blocked unless `allow_preset_store`; **never sent to the test camera** |
 | Speed step | `inquiry.cgi?inq=ptzf` → `PanTiltSpeedStep=normal\|extended` | read once when the driver starts (200–400 ms) |
@@ -54,15 +55,37 @@ and agent exit is `PanTiltMove=stop,0,0` then `ZoomMove=stop,0`.
 The web app sends every stop twice; the driver sends it once and the common
 base retries it until the camera answers.
 
-### Not in the driver: focus speed
+### Focus speed: emulated with `AbsoluteFocus` steps
 
 `ptzf.cgi?Move=near|far,<0..127>` (and `Move=stop,focus`) is **taken (204)
 but the lens does not move**, in manual focus, whatever the speed or with
-`,image1` (tried in the dark, 2026-12-01: the reported `AbsoluteFocus` did
-not change, while it follows `AbsoluteFocus=<hex>`). The web app itself has
-no focus speed control. So the driver announces **no focus** (autofocus
-on/off only). To try again with a picture; otherwise: focus speed emulated
-with `AbsoluteFocus` steps, or VISCA (`8x 01 04 08 2p/3p FF`).
+`,image1`: tried in the dark, then again with a picture (2026-12-01), the
+reported `AbsoluteFocus` never changed. The camera's own live viewer drives
+the focus with a **position slider** (`AbsoluteFocus`), which works.
+
+So the driver emulates a focus speed (generic focus > 0 = far = lower
+value):
+
+- at the start of each press it reads `FocusMode` and `AbsoluteFocus`
+  (`inq=ptzf`): the autofocus, the web app or a preset may have moved it;
+- while the speed is held, the common base calls the driver again every
+  `focus_repeat_s` (0.1 s); each call sends `AbsoluteFocus` = position ±
+  step, step = |speed| × `focus_max_step` (option, 5120 by default; the DS4
+  profile limits focus to 0.4, hence steps of 2048, about 3 % of the
+  range), kept within 0000–ffff;
+- each `AbsoluteFocus` is answered in about **0.23 s**, whatever the step,
+  so steps go at about 4 per second. Chosen on the bench with the DS4:
+  steps of 256 and 512 were not sensitive enough, 1024 still slow, 2048
+  (default 5120 × 0.4) right: small jumps, but a usable speed;
+- release: nothing to send (each step goes to a fixed position, nothing
+  keeps moving); the stop does not touch the focus;
+- in **autofocus** the press is ignored, with a warning in the agent's log:
+  the operator switches to manual first (L3 on the DS4). The driver never
+  changes the focus mode by itself;
+- while the focus is held, a pan/tilt or zoom change still goes first, but
+  it may wait for the focus step on its way (up to ~0.25 s).
+
+A real focus speed exists in VISCA (`8x 01 04 08 2p/3p FF`): a later driver.
 
 ## 3. Other useful requests (not in the driver)
 
@@ -72,7 +95,7 @@ with `AbsoluteFocus` steps, or VISCA (`8x 01 04 08 2p/3p FF`).
 | Positions | `inquiry.cgi?inq=ptzf` → `AbsolutePTZF=<pan>,<tilt>,<zoom>,<focus>` | pan/tilt 5 hex digits (two's complement on 20 bits), zoom and focus 4 |
 | Moving or not | `PtzfStatus=<pan>,<tilt>,<zoom>,<focus>` | `idle` / `moving` |
 | Absolute pan/tilt | `ptzf.cgi?AbsolutePanTilt=<pan>,<tilt>,<speed 1..50>` | **the HTTP answer only comes at the end of the move** |
-| Absolute focus | `ptzf.cgi?AbsoluteFocus=<0000..ffff>` | works in manual focus (0000 far … ffff near) |
+| Absolute focus | `ptzf.cgi?AbsoluteFocus=<0000..ffff>` | works in manual focus (0000 far … ffff near); used by the driver for the focus speed |
 | Preset list | `inquiry.cgi?inq=presetposition` | `PresetNum=100`, `PresetName` |
 | Color bars | `camera.cgi?ColorBar=on\|off` | used for the latency measurement |
 | Stream settings | `inquiry.cgi?inq=codecconfig`, `inq=stream`, `inq=srt` | see §5 |
@@ -129,4 +152,4 @@ driver.
 `control.driver = "sony_cgi"`, host = camera address, username/password =
 an administrator account of the camera, options as needed
 (`min_interval_ms` 40, `timeout_ms` 1000, `auth` digest,
-`pan_tilt_max_speed` auto, `preset_speed` 25).
+`pan_tilt_max_speed` auto, `preset_speed` 25, `focus_max_step` 5120).

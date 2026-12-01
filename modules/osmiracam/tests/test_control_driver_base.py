@@ -119,3 +119,65 @@ async def test_close_sends_a_stop():
     await driver.close(timeout=1)
 
     assert driver.commands("pan_tilt")[-1] == (0.0, 0.0)
+
+
+class RepeatingFocus(FakeCamera):
+    """A camera whose focus only takes positions: the base repeats the held speed."""
+
+    focus_repeat_s = 0.03
+
+
+async def test_focus_is_sent_once_without_repeat(camera):
+    camera.set_speeds({Axis.FOCUS: 0.5})
+    await settle(camera)
+
+    assert camera.commands("focus") == [(0.5,)]
+
+
+async def test_held_focus_is_repeated_until_released():
+    driver = RepeatingFocus(ControlParams(driver="fake"))
+    driver.start()
+    driver.set_speeds({Axis.FOCUS: -0.4})
+    await settle(driver, 0.2)
+    driver.set_speeds({Axis.FOCUS: 0.0})
+    await settle(driver, 0.1)
+    held = len(driver.sent) - 1
+    await settle(driver, 0.1)
+    await driver.close(timeout=1, stop=False)
+
+    focus = driver.commands("focus")
+    assert focus[-1] == (0.0,)
+    assert focus[:-1] == [(-0.4,)] * held
+    assert 4 <= held <= 8  # every 30 ms for 200 ms
+    assert len(driver.commands("focus")) == held + 1  # nothing after the release
+
+
+async def test_pan_tilt_is_not_delayed_by_a_held_focus():
+    driver = RepeatingFocus(ControlParams(driver="fake"))
+    driver.start()
+    driver.set_speeds({Axis.FOCUS: 1.0})
+    await settle(driver, 0.05)
+    asked = asyncio.get_running_loop().time()
+    driver.set_speeds({Axis.PAN: 0.5})
+    await settle(driver, 0.1)
+    after = [s.command for s in driver.sent]
+    await driver.close(timeout=1)
+
+    pan = next(s for s in driver.sent if s.command == "pan_tilt")
+    assert pan.args == (0.5, 0.0)
+    assert pan.at - asked < 2 * RepeatingFocus.min_interval_s + 0.01
+    assert "focus" in after[after.index("pan_tilt") :]  # the focus went on after it
+
+
+async def test_stop_ends_a_held_focus():
+    driver = RepeatingFocus(ControlParams(driver="fake"))
+    driver.start()
+    driver.set_speeds({Axis.FOCUS: 1.0})
+    await settle(driver, 0.05)
+    assert await driver.stop(timeout=1)
+    count = len(driver.commands("focus"))
+    await settle(driver, 0.1)
+    await driver.close(timeout=1, stop=False)
+
+    assert driver.commands("focus")[-1] == (0.0,)  # the stop of the base
+    assert len(driver.commands("focus")) == count

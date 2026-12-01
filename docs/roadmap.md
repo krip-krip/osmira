@@ -131,7 +131,10 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 
 ## Ensuite
 - [x] Pilote Sony FR7 en HTTP (`sony_cgi`, `drivers/Sony_ILME-FR7.md`) ;
-  focus en vitesse à retester avec une image.
+  focus en vitesse imité par pas `AbsoluteFocus` (`Move` sans effet même
+  avec une image).
+- [x] FR7 comme source (RTSP H.265 Main tiré par MediaMTX, 25 i/s : sortie
+  de la caméra laissée en 1080i50) et pilotée à la DS4 sur panelTest.
 - [ ] Pilote Canon (déclaratif si son API HTTP le permet) ; pilote VISCA over
   IP (multi-marques, focus en vitesse sur la FR7).
 - [ ] Pupitre du fabricant (AW-RP150…) : comme entrée d'Osmira ou en cohabitation.
