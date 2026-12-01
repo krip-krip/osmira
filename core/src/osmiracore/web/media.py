@@ -1,5 +1,6 @@
 """Pages to manage media servers: instances of module mediamtx (ADR 0010,
-ADR 0019), read by the Core for SRT statistics and exposed paths."""
+ADR 0019), read for SRT statistics and exposed paths either by the Core
+("direct") or by the agent of the MediaMTX machine ("through an agent")."""
 
 from dataclasses import asdict
 from typing import Annotated
@@ -7,8 +8,9 @@ from typing import Annotated
 from fastapi import APIRouter, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from osmiracore.api.deps import BusDep, CollectorDep, SessionDep
-from osmiracore.services import instances, mediamtx, sources, srt
+from osmiracore.api.deps import BusDep, CollectorDep, SessionDep, SettingsDep
+from osmiracore.models import NodeStatus
+from osmiracore.services import instances, mediamtx, nodes, sources, srt
 from osmiracore.services.errors import ConflictError, NotFoundError
 from osmiracore.services.mediamtx import MediaMtxServer
 from osmiracore.web.forms import FormError, MediaServerForm
@@ -22,19 +24,23 @@ def _done() -> RedirectResponse:
 
 
 @router.get("/media-servers")
-def server_list(request: Request, session: SessionDep, collector: CollectorDep) -> HTMLResponse:
+def server_list(
+    request: Request, session: SessionDep, collector: CollectorDep, settings: SettingsDep
+) -> HTMLResponse:
     rows = []
     for server in mediamtx.list_servers(session):
-        state = collector.states.get(server.id)
-        rows.append({**asdict(server), "state": state.public() if state else mediamtx.NOT_POLLED})
+        state = mediamtx.state_of(
+            session, server, collector.states.get(server.id), settings.online_timeout_s
+        )
+        rows.append({**asdict(server), "state": state})
     return TEMPLATES.TemplateResponse(
         request, "media_servers.html", {"active": "media", "servers": rows}
     )
 
 
 @router.get("/media-servers/new")
-def server_new(request: Request) -> HTMLResponse:
-    return _form(request, MediaServerForm(enabled=True), is_new=True)
+def server_new(request: Request, session: SessionDep) -> HTMLResponse:
+    return _form(request, session, MediaServerForm(enabled=True), is_new=True)
 
 
 @router.post("/media-servers/new")
@@ -45,14 +51,26 @@ def server_create(
         instances.create_instance(session, form.to_create())
     except (FormError, ConflictError) as exc:
         session.rollback()
-        return _form(request, form, is_new=True, errors=_messages(exc))
+        return _form(request, session, form, is_new=True, errors=_messages(exc))
     bus.sync(session)
     return _done()
 
 
 @router.post("/media-servers/detect")
-async def server_detect(request: Request, form: Annotated[MediaServerForm, Form()]) -> HTMLResponse:
-    """Detect button: read srtAddress in the MediaMTX configuration (htmx)."""
+async def server_detect(
+    request: Request,
+    session: SessionDep,
+    collector: CollectorDep,
+    form: Annotated[MediaServerForm, Form()],
+) -> HTMLResponse:
+    """Detect button: read srtAddress in the MediaMTX configuration (htmx).
+    Through an agent: the port from its last report, the host among the
+    addresses its node reports."""
+    if form.by_agent:
+        message, ok = _detect_by_agent(session, collector, form)
+        return TEMPLATES.TemplateResponse(
+            request, "_srt_address.html", {"form": form, "message": message, "ok": ok}
+        )
     server = MediaMtxServer(
         id=form.id or "new",
         label=form.label,
@@ -76,12 +94,44 @@ async def server_detect(request: Request, form: Annotated[MediaServerForm, Form(
     )
 
 
+def _detect_by_agent(
+    session: SessionDep, collector: CollectorDep, form: MediaServerForm
+) -> tuple[str, bool]:
+    state = collector.states.get(form.id) if form.id else None
+    if state is None or state.read_at is None or not state.reachable:
+        return (
+            "not detected: no report from the agent yet (save, start the agent, then try again)",
+            False,
+        )
+    listen = str(state.raw_config.get("srtAddress") or "")
+    port = listen.rsplit(":", 1)[-1] if ":" in listen else ""
+    if not state.raw_config.get("srt", True) or not port:
+        return "not detected: SRT disabled in MediaMTX", False
+    row = session.get(NodeStatus, form.node_id)
+    addresses = [
+        a
+        for a in (row.payload.get("addresses") or [] if row else [])
+        if ":" not in a and not a.startswith("127.")
+    ]
+    if not addresses:
+        return f"MediaMTX listens on port {port}: type the address of node {form.node_id}", False
+    form.srt_address = f"{addresses[0]}:{port}"
+    others = ", ".join(addresses[1:])
+    hint = f" (other addresses of the node: {others})" if others else ""
+    return f"port {port} from MediaMTX, address of node {form.node_id}{hint}", True
+
+
 @router.get("/media-servers/{server_id}/media")
-async def server_media(request: Request, session: SessionDep, server_id: str) -> HTMLResponse:
-    """Media exposed by the server, read live from MediaMTX."""
+async def server_media(
+    request: Request, session: SessionDep, collector: CollectorDep, server_id: str
+) -> HTMLResponse:
+    """Media exposed by the server: read live, or the agent's last report."""
     server = mediamtx.get_server(session, server_id)
     found = await srt.exposed_media(
-        request.app.state.http, server, sources.sources_of_server(session, server_id)
+        request.app.state.http,
+        server,
+        sources.sources_of_server(session, server_id),
+        collector.states.get(server_id),
     )
     return TEMPLATES.TemplateResponse(
         request, "media_exposed.html", {"active": "media", "server": server, "found": found}
@@ -90,12 +140,15 @@ async def server_media(request: Request, session: SessionDep, server_id: str) ->
 
 @router.get("/media-servers/{server_id}/path-options")
 async def server_path_options(
-    request: Request, session: SessionDep, server_id: str
+    request: Request, session: SessionDep, collector: CollectorDep, server_id: str
 ) -> HTMLResponse:
     """<datalist> of the exposed paths, for the source form (htmx)."""
     server = mediamtx.get_server(session, server_id)
     found = await srt.exposed_media(
-        request.app.state.http, server, sources.sources_of_server(session, server_id)
+        request.app.state.http,
+        server,
+        sources.sources_of_server(session, server_id),
+        collector.states.get(server_id),
     )
     return TEMPLATES.TemplateResponse(request, "_path_options.html", {"found": found})
 
@@ -105,6 +158,7 @@ def server_edit(request: Request, session: SessionDep, server_id: str) -> HTMLRe
     server = mediamtx.get_server(session, server_id)
     return _form(
         request,
+        session,
         MediaServerForm.from_server(server),
         is_new=False,
         password_set=bool(server.api_password),
@@ -124,7 +178,7 @@ def server_update(
         instances.update_instance(session, server_id, form.to_update())
     except (FormError, NotFoundError, ConflictError) as exc:
         session.rollback()
-        return _form(request, form, is_new=False, errors=_messages(exc))
+        return _form(request, session, form, is_new=False, errors=_messages(exc))
     bus.sync(session)  # a new SRT address changes the URL of its sources
     return _done()
 
@@ -139,6 +193,7 @@ def server_delete(request: Request, session: SessionDep, bus: BusDep, server_id:
         server = mediamtx.get_server(session, server_id)
         return _form(
             request,
+            session,
             MediaServerForm.from_server(server),
             is_new=False,
             password_set=bool(server.api_password),
@@ -154,6 +209,7 @@ def _messages(exc: Exception) -> list[str]:
 
 def _form(
     request: Request,
+    session: SessionDep,
     form: MediaServerForm,
     *,
     is_new: bool,
@@ -166,6 +222,7 @@ def _form(
         {
             "active": "media",
             "form": form,
+            "nodes": nodes.list_nodes(session),
             "is_new": is_new,
             "password_set": password_set,
             "errors": errors or [],

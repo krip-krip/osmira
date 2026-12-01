@@ -1,0 +1,36 @@
+# Lint and test the mediamtx module (Python) with the agent, against a fake
+# MediaMTX API. On Linux and Windows: the MediaMTX machine may be either.
+name: mediamtx
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  mediamtx:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: modules/mediamtx
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install dependencies (locked)
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check
+
+      - name: Check formatting
+        run: uv run ruff format --check
+
+      - name: Tests
+        run: uv run pytest

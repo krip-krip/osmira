@@ -1,8 +1,11 @@
 """SRT statistics collected from the media servers (ADR 0010).
 
-Every few seconds the collector reads the MediaMTX API of each enabled media
-server the Core reaches itself (instance of module mediamtx without a node,
-ADR 0019) and stores one sample per SRT link:
+Media servers are instances of module mediamtx (ADR 0019), read in one of two
+ways: every few seconds the collector reads the MediaMTX API of each enabled
+server the Core reaches itself (no node, "direct"); for a server on a node,
+the agent of that node reads its local API and sends the answers in each
+status ("through an agent", see ingest_report). The same code parses both
+(parse_report) and stores one sample per SRT link:
 
 - source link (source -> media server): the static source of a path pulled
   from the source (MediaMTX caller), or a connection publishing to a path;
@@ -82,19 +85,29 @@ class PathInfo:
 
 @dataclass
 class ServerState:
+    # "core" (read directly) or "agent" (sent by the agent of node_id).
+    read_by: str = "core"
     reachable: bool | None = None
     last_ok: float | None = None
     last_error: str | None = None
     version: str | None = None
     paths: dict[str, PathInfo] = field(default_factory=dict)
+    # Last answers, for the exposed media of a server read through an agent.
+    read_at: float | None = None
+    raw_paths: list[dict[str, Any]] = field(default_factory=list)
+    raw_config: dict[str, Any] = field(default_factory=dict)
 
-    def public(self) -> MediaMtxState:
+    def public(self, server: MediaMtxServer, now: float | None = None) -> MediaMtxState:
+        now = time.time() if now is None else now
         return MediaMtxState(
+            read_by=server.read_by,  # type: ignore[arg-type]
+            node_id=server.node_id,
             reachable=self.reachable,
             last_ok=_iso(self.last_ok) if self.last_ok else None,
             last_error=self.last_error,
             version=self.version,
             paths=len(self.paths),
+            seconds_since=round(max(0.0, now - self.read_at), 1) if self.read_at else None,
         )
 
 
@@ -145,22 +158,52 @@ class SrtCollector:
         servers, sources = await asyncio.to_thread(self._load)
         samples: list[SrtSample] = []
         for server in servers:
-            state = self.states.setdefault(server.id, ServerState())
-            try:
-                samples += await self._collect_server(server, sources, state, now)
-            except (httpx2.HTTPError, ValueError, KeyError, TypeError) as exc:
-                if state.reachable is not False or state.last_error != str(exc):
-                    log.warning("media server %s: %s", server.id, exc)
-                state.reachable = False
-                state.last_error = f"{type(exc).__name__}: {exc}"
-            else:
-                state.reachable = True
-                state.last_ok = now
-                state.last_error = None
-        for server_id in set(self.states) - {s.id for s in servers}:
-            del self.states[server_id]  # deleted or disabled
+            raw = await fetch_report(self._http, server)
+            samples += self._apply(server, raw, sources_by_path(server, sources), now)
+        read = {s.id for s in servers}
+        for server_id, state in list(self.states.items()):
+            if state.read_by == "core" and server_id not in read:
+                del self.states[server_id]  # deleted, disabled, or now read by an agent
         await asyncio.to_thread(self._store, samples, now)
         return len(samples)
+
+    def ingest_report(
+        self, session: Session, server: MediaMtxServer, raw: dict[str, Any], now: float
+    ) -> None:
+        """A server read through an agent: what the agent sent in its status
+        (osmira_mediamtx.reader). Samples go into `session`, committed by the caller."""
+        sources = list(session.scalars(select(Source)))
+        self._server_hosts[server.id] = match_host(server)
+        session.add_all(self._apply(server, raw, sources_by_path(server, sources), now))
+
+    def _apply(
+        self,
+        server: MediaMtxServer,
+        raw: dict[str, Any],
+        source_of_path: dict[str, str],
+        now: float,
+    ) -> list[SrtSample]:
+        """Update the server's state from one report; returns its samples."""
+        state = self.states.setdefault(server.id, ServerState())
+        state.read_by = server.read_by
+        state.read_at = now
+        error = raw.get("error") if not raw.get("reachable") else None
+        samples: list[SrtSample] = []
+        if error is None:
+            try:
+                version, paths, samples = parse_report(server.id, raw, source_of_path, now)
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                error = f"unexpected answer: {type(exc).__name__}: {exc}"
+            else:
+                state.version, state.paths = version, paths
+                state.raw_paths = list(raw.get("paths") or [])
+                state.raw_config = dict(raw.get("config") or {})
+                state.reachable, state.last_ok, state.last_error = True, now, None
+                return samples
+        if state.reachable is not False or state.last_error != error:
+            log.warning("media server %s: %s", server.id, error)
+        state.reachable, state.last_error = False, str(error or "unreachable")
+        return []
 
     def server_stream(self, source: Source) -> ServerStream | None:
         """The source's stream as a media server sees it (codec, size, ready)."""
@@ -201,7 +244,7 @@ class SrtCollector:
             servers = mediamtx.read_by_core(session)
             sources = list(session.scalars(select(Source)))
             session.expunge_all()
-        self._server_hosts = {s.id: _host(s.api_url) for s in servers}
+        self._server_hosts.update({s.id: match_host(s) for s in servers})
         return servers, sources
 
     def _store(self, samples: list[SrtSample], now: float) -> None:
@@ -215,65 +258,92 @@ class SrtCollector:
                 self._last_purge = now
             session.commit()
 
-    async def _get(self, server: MediaMtxServer, path: str) -> Any:  # noqa: ANN401  (JSON)
-        return await mediamtx_get(self._http, server, path)
 
-    async def _collect_server(
-        self, server: MediaMtxServer, sources: Iterable[Source], state: ServerState, now: float
-    ) -> list[SrtSample]:
-        source_of_path = sources_by_path(server, sources)
+# --- reading and parsing a MediaMTX -----------------------------------------------------
 
-        info = await self._get(server, "/v3/info")
-        state.version = info.get("version")
-        paths = (await self._get(server, "/v3/paths/list?itemsPerPage=1000"))["items"]
-        state.paths = {p["name"]: _path_info(p) for p in paths}
 
-        samples: list[SrtSample] = []
+async def fetch_report(http: httpx2.AsyncClient, server: MediaMtxServer) -> dict[str, Any]:
+    """Read the MediaMTX API of a server (direct reading), in the same shape as
+    the agent sends it (osmira_mediamtx.reader): reachable, error, info,
+    config (srt, srtAddress only), paths, static_sources, srtconns."""
+    try:
+        info = await mediamtx_get(http, server, "/v3/info")
+        paths = (await mediamtx_get(http, server, "/v3/paths/list?itemsPerPage=1000"))["items"]
+        static: dict[str, Any] = {}
         for p in paths:
-            source = p.get("source") or {}
-            if source.get("type") != "srtSource":
+            if (p.get("source") or {}).get("type") != "srtSource":
                 continue
             try:
-                static = await self._get(server, f"/v3/paths/static-sources/get/{quote(p['name'])}")
+                static[p["name"]] = await mediamtx_get(
+                    http, server, f"/v3/paths/static-sources/get/{quote(p['name'])}"
+                )
             except httpx2.HTTPStatusError:
                 continue  # older MediaMTX without this endpoint, or source just gone
-            stats = static.get("typeSpecific") or {}
-            samples.append(
-                _sample(
-                    now,
-                    server.id,
-                    "source",
-                    p["name"],
-                    source_of_path.get(p["name"]),
-                    None,
-                    f"source:{static.get('created', '')}",
-                    stats.get("remoteAddr"),
-                    stats,
-                )
-            )
+        conns = (await mediamtx_get(http, server, "/v3/srtconns/list?itemsPerPage=1000"))["items"]
+    except (httpx2.HTTPError, ValueError, KeyError, TypeError) as exc:
+        return {"reachable": False, "error": f"{type(exc).__name__}: {exc}"}
+    return {
+        "reachable": True,
+        "error": None,
+        "info": info,
+        "paths": paths,
+        "static_sources": static,
+        "srtconns": conns,
+    }
 
-        conns = (await self._get(server, "/v3/srtconns/list?itemsPerPage=1000"))["items"]
-        for conn in conns:
-            if conn.get("state") == "read":
-                link, instance = "instance", instance_from_query(conn.get("query"))
-            elif conn.get("state") == "publish":
-                link, instance = "source", None
-            else:
-                continue
-            samples.append(
-                _sample(
-                    now,
-                    server.id,
-                    link,
-                    conn.get("path", ""),
-                    source_of_path.get(conn.get("path", "")),
-                    instance,
-                    conn.get("id"),
-                    conn.get("remoteAddr"),
-                    conn,
-                )
+
+def parse_report(
+    server_id: str, raw: dict[str, Any], source_of_path: dict[str, str], now: float
+) -> tuple[str | None, dict[str, PathInfo], list[SrtSample]]:
+    """MediaMTX version, paths and one sample per SRT link, from one report."""
+    version = (raw.get("info") or {}).get("version")
+    paths = list(raw.get("paths") or [])
+    samples: list[SrtSample] = []
+    for name, static in (raw.get("static_sources") or {}).items():
+        stats = static.get("typeSpecific") or {}
+        samples.append(
+            _sample(
+                now,
+                server_id,
+                "source",
+                name,
+                source_of_path.get(name),
+                None,
+                f"source:{static.get('created', '')}",
+                stats.get("remoteAddr"),
+                stats,
             )
-        return samples
+        )
+    for conn in raw.get("srtconns") or []:
+        if conn.get("state") == "read":
+            link, instance = "instance", instance_from_query(conn.get("query"))
+        elif conn.get("state") == "publish":
+            link, instance = "source", None
+        else:
+            continue
+        samples.append(
+            _sample(
+                now,
+                server_id,
+                link,
+                conn.get("path", ""),
+                source_of_path.get(conn.get("path", "")),
+                instance,
+                conn.get("id"),
+                conn.get("remoteAddr"),
+                conn,
+            )
+        )
+    return version, {p["name"]: _path_info(p) for p in paths}, samples
+
+
+def match_host(server: MediaMtxServer) -> str:
+    """Host that source SRT URLs use for this server: the API host when the
+    Core reads it (as before), the SRT address host through an agent (its
+    API is local to that machine)."""
+    if server.node_id is None:
+        return _host(server.api_url)
+    return server.srt_address.rsplit(":", 1)[0].strip("[]")
 
 
 def sources_by_path(server: MediaMtxServer, sources: Iterable[Source]) -> dict[str, str]:
@@ -283,7 +353,7 @@ def sources_by_path(server: MediaMtxServer, sources: Iterable[Source]) -> dict[s
     for source in sources:
         if source.media_instance_id == server.id and source.media_path:
             found.setdefault(source.media_path, source.id)
-    host = _host(server.api_url)
+    host = match_host(server)
     for source in sources:
         url_path = stream_path(source.media_srt_url)
         if url_path is not None and url_path[0] == host:
@@ -300,27 +370,36 @@ async def mediamtx_get(http: httpx2.AsyncClient, server: MediaMtxServer, path: s
 
 
 async def exposed_media(
-    http: httpx2.AsyncClient, server: MediaMtxServer, sources: Iterable[Source]
+    http: httpx2.AsyncClient,
+    server: MediaMtxServer,
+    sources: Iterable[Source],
+    state: ServerState | None = None,
+    now: float | None = None,
 ) -> ExposedMedia:
-    """What the media server exposes right now, read live from its API."""
+    """What the media server exposes: read live from its API when the Core
+    reads it, else the last report of its agent (`state`, a few seconds old)."""
     users: dict[str, list[str]] = {}
     for source in sources:
         if source.media_instance_id == server.id and source.media_path:
             users.setdefault(source.media_path, []).append(source.id)
-    try:
-        config = await mediamtx_get(http, server, "/v3/config/global/get")
-        items = (await mediamtx_get(http, server, "/v3/paths/list?itemsPerPage=1000"))["items"]
-    except (httpx2.HTTPError, ValueError, KeyError, TypeError) as exc:
-        return ExposedMedia(
-            media_instance_id=server.id,
-            reachable=False,
-            error=f"{type(exc).__name__}: {exc}",
-            srt_address_detected=None,
-            paths=[],
-        )
+    seconds_since = None
+    if server.node_id is not None:
+        if state is None or state.read_at is None:
+            return _not_exposed(server, f"no report from the agent of node {server.node_id} yet")
+        if not state.reachable:
+            return _not_exposed(server, state.last_error)
+        now = time.time() if now is None else now
+        seconds_since = round(max(0.0, now - state.read_at), 1)
+        config, items = state.raw_config, state.raw_paths
+    else:
+        try:
+            config = await mediamtx_get(http, server, "/v3/config/global/get")
+            items = (await mediamtx_get(http, server, "/v3/paths/list?itemsPerPage=1000"))["items"]
+        except (httpx2.HTTPError, ValueError, KeyError, TypeError) as exc:
+            return _not_exposed(server, f"{type(exc).__name__}: {exc}")
     srt = str(config.get("srtAddress") or "")
     port = srt.rsplit(":", 1)[-1] if ":" in srt else ""
-    detected = f"{_host(server.api_url)}:{port}" if config.get("srt", True) and port else None
+    detected = f"{match_host(server)}:{port}" if config.get("srt", True) and port else None
     paths = []
     for item in sorted(items, key=lambda i: i.get("name", "")):
         info = _path_info(item)
@@ -342,6 +421,17 @@ async def exposed_media(
         error=None,
         srt_address_detected=detected,
         paths=paths,
+        seconds_since=seconds_since,
+    )
+
+
+def _not_exposed(server: MediaMtxServer, error: str | None) -> ExposedMedia:
+    return ExposedMedia(
+        media_instance_id=server.id,
+        reachable=False,
+        error=error,
+        srt_address_detected=None,
+        paths=[],
     )
 
 

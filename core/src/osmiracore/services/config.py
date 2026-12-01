@@ -17,12 +17,13 @@ from osmiracore.schemas import (
     ConfigProfile,
     ConfigSource,
     InstanceConfig,
+    MediaMtxConfig,
     NodeConfig,
     NodeConfigInstance,
     ProfileData,
     RightLevels,
 )
-from osmiracore.services import input_profiles, instances, nodes
+from osmiracore.services import input_profiles, instances, mediamtx, nodes
 
 
 def build_node_config(session: Session, node_id: str) -> NodeConfig:
@@ -33,7 +34,7 @@ def build_node_config(session: Session, node_id: str) -> NodeConfig:
         NodeConfigInstance(
             id=instance.id,
             module=instance.module,
-            version=(built := build_instance_config(session, instance.id)).version,
+            version=(built := build_module_config(session, instance.id)).version,
             config=built,
         )
         for instance in nodes.node_instances(session, node_id, enabled_only=True)
@@ -44,6 +45,32 @@ def build_node_config(session: Session, node_id: str) -> NodeConfig:
         "instances": [{"id": i.id, "module": i.module, "version": i.version} for i in items],
     }
     return NodeConfig(node=header, version=fingerprint(content), instances=items)
+
+
+def build_module_config(session: Session, instance_id: str) -> InstanceConfig | MediaMtxConfig:
+    """The configuration of an instance, in the shape of its module."""
+    if instances.get_instance(session, instance_id).module == mediamtx.MODULE:
+        return build_mediamtx_config(session, instance_id)
+    return build_instance_config(session, instance_id)
+
+
+def build_mediamtx_config(session: Session, instance_id: str) -> MediaMtxConfig:
+    """Where the agent reads the MediaMTX API, with the credentials."""
+    server = mediamtx.get_server(session, instance_id)
+    header = ConfigInstanceHeader(id=server.id, label=server.label, outputs=0)
+    content = {
+        "instance": header.model_dump(),
+        "api_url": server.api_url,
+        "api_username": server.api_username,
+        "api_password": server.api_password,
+    }
+    return MediaMtxConfig(
+        instance=header,
+        version=fingerprint(content),
+        api_url=server.api_url,
+        api_username=server.api_username,
+        api_password=server.api_password,
+    )
 
 
 def build_instance_config(session: Session, instance_id: str) -> InstanceConfig:

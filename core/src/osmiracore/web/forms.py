@@ -307,12 +307,17 @@ class RightForm(BaseModel):
 
 
 class MediaServerForm(BaseModel):
-    """A MediaMTX server: an instance of module mediamtx and its settings."""
+    """A MediaMTX server: an instance of module mediamtx and its settings.
+    read_by "core": the Core calls api_url; "agent": the agent of node_id
+    calls agent_api_url (as seen from that node)."""
 
     id: str = ""
     label: str = ""
+    read_by: str = "core"
+    node_id: str = ""
     api_url: str = ""
-    srt_address: str = ""  # empty: API host, port 8890
+    agent_api_url: str = ""  # empty: http://127.0.0.1:9997
+    srt_address: str = ""  # empty: API host, port 8890 (required through an agent)
     api_username: str = ""
     api_password: str = ""  # empty on edit: keep the stored password
     clear_password: bool = False
@@ -320,14 +325,22 @@ class MediaServerForm(BaseModel):
 
     @classmethod
     def from_server(cls, server: MediaMtxServer) -> "MediaServerForm":
+        agent = server.node_id is not None
         return cls(
             id=server.id,
             label=server.label,
-            api_url=server.api_url,
+            read_by=server.read_by,
+            node_id=server.node_id or "",
+            api_url="" if agent else server.api_url,
+            agent_api_url=server.api_url if agent else "",
             srt_address=server.srt_address,
             api_username=server.api_username or "",
             enabled=server.enabled,
         )
+
+    @property
+    def by_agent(self) -> bool:
+        return self.read_by == "agent"
 
     def to_update(self) -> InstanceUpdate:
         return _validate(InstanceUpdate, self._body())
@@ -337,12 +350,16 @@ class MediaServerForm(BaseModel):
 
     def _body(self) -> dict[str, Any]:
         password = "" if self.clear_password else (self.api_password or None)
+        if self.by_agent and not self.node_id:
+            raise FormError(["Node: choose the node whose agent reads this MediaMTX"])
+        api_url = self.agent_api_url if self.by_agent else self.api_url
         return {
             "label": self.label.strip(),
             "module": "mediamtx",
+            "node_id": self.node_id if self.by_agent else None,
             "enabled": self.enabled,
             "settings": {
-                "api_url": self.api_url.strip(),
+                "api_url": api_url.strip() or None,
                 "srt_address": self.srt_address.strip() or None,
                 "api_username": self.api_username.strip() or None,
                 "api_password": password,

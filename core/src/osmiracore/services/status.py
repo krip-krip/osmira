@@ -2,7 +2,8 @@
 
 The agent of a node reports the node's figures and what each of its
 instances reports (for OsmiraCam: the player, the streams it receives, the
-camera control).
+camera control; for a MediaMTX read through the agent: the API answers,
+turned into SRT samples here and not kept in the status).
 """
 
 import time
@@ -22,21 +23,29 @@ from osmiracore.schemas import (
     PlayerSrt,
     ReceivedMedia,
 )
-from osmiracore.services import catalog, config, nodes
+from osmiracore.services import catalog, config, mediamtx, nodes
+from osmiracore.services.srt import SrtCollector
 
 # Key under which the agent reports the agent process itself (metrics.processes).
 AGENT_PROCESS = "agent"
 
 
 def record_status(
-    session: Session, node_id: str, data: NodeStatusIn, now: float | None = None
+    session: Session,
+    node_id: str,
+    data: NodeStatusIn,
+    now: float | None = None,
+    collector: SrtCollector | None = None,
 ) -> None:
     nodes.get_node(session, node_id)  # 404 for an unknown node
+    received_at = time.time() if now is None else now
+    # MediaMTX read by the agent: parsed into samples, only a summary kept.
+    _ingest_mediamtx(session, node_id, data, received_at, collector)
     row = session.get(NodeStatus, node_id)
     if row is None:
         row = NodeStatus(node_id=node_id)
         session.add(row)
-    row.received_at = time.time() if now is None else now
+    row.received_at = received_at
     # The catalog has a table of its own (kept when a status comes without).
     row.payload = data.model_dump(exclude={"catalog"})
     if data.catalog is not None:
@@ -45,6 +54,36 @@ def record_status(
     if data.metrics:
         _store_metrics(session, node_id, data.metrics, row.received_at)
     session.commit()
+
+
+def _ingest_mediamtx(
+    session: Session,
+    node_id: str,
+    data: NodeStatusIn,
+    ts: float,
+    collector: SrtCollector | None,
+) -> None:
+    """Hand the MediaMTX answers of this node's mediamtx instances to the
+    collector, then replace them by a summary (they are large, every 5 s)."""
+    for report in data.instances:
+        raw = report.status.mediamtx
+        if raw is None:
+            continue
+        instance = session.get(Instance, report.id)
+        if (
+            collector is not None
+            and instance is not None
+            and instance.module == mediamtx.MODULE
+            and instance.node_id == node_id
+            and instance.enabled
+        ):
+            collector.ingest_report(session, mediamtx.server_of(instance), raw, ts)
+        report.status.mediamtx = {
+            "reachable": raw.get("reachable"),
+            "error": raw.get("error"),
+            "version": (raw.get("info") or {}).get("version"),
+            "paths": len(raw.get("paths") or []),
+        }
 
 
 def _store_samples(session: Session, data: NodeStatusIn, ts: float) -> None:

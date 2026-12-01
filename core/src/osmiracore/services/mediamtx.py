@@ -1,25 +1,32 @@
 """Instances of module mediamtx: MediaMTX servers (ADR 0010, ADR 0019).
 
-Their settings (schemas.MediaMtxSettings) live in the instance. The Core reads
-the API of those it reaches itself (no node) for SRT statistics and exposed
-paths; instances read the sources' streams at their SRT address.
+Their settings (schemas.MediaMtxSettings) live in the instance. Two ways to
+read the MediaMTX API, for SRT statistics and exposed paths:
+- **direct** (no node): the Core calls the API itself (services.srt);
+- **through an agent** (node_id set): the agent of that node reads the local
+  API and sends the answers in its status; the Core parses them the same way.
+Instances read the sources' streams at the SRT address in both cases.
 """
 
+import time
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import Instance
+from osmiracore.models import Instance, NodeStatus
 from osmiracore.schemas import MediaMtxState
 from osmiracore.services.errors import NotFoundError
 
+if TYPE_CHECKING:
+    from osmiracore.services.srt import ServerState
+
 MODULE = "mediamtx"
 DEFAULT_SRT_PORT = 8890
-
-NOT_POLLED = MediaMtxState(reachable=None, last_ok=None, last_error=None, version=None, paths=0)
+# API address an agent reads when none is given (MediaMTX on the same machine).
+LOCAL_API_URL = "http://127.0.0.1:9997"
 
 
 @dataclass(frozen=True)
@@ -33,7 +40,12 @@ class MediaMtxServer:
     api_username: str | None = None
     api_password: str | None = None
     enabled: bool = True
+    # None: read by the Core ("direct"); else read by the agent of this node.
     node_id: str | None = None
+
+    @property
+    def read_by(self) -> str:
+        return "core" if self.node_id is None else "agent"
 
 
 def server_of(instance: Instance) -> MediaMtxServer:
@@ -50,11 +62,16 @@ def server_of(instance: Instance) -> MediaMtxServer:
     )
 
 
-def stored_settings(new: dict[str, Any], old: dict[str, Any] | None) -> dict[str, Any]:
+def stored_settings(
+    new: dict[str, Any], old: dict[str, Any] | None, node_id: str | None
+) -> dict[str, Any]:
     """Settings to store, from validated MediaMtxSettings: the API URL without
-    its trailing slash, the default SRT address (API host, port 8890), and the
-    stored password kept when none is sent ("" clears it)."""
-    api_url = str(new["api_url"]).rstrip("/")
+    its trailing slash (through an agent, default: MediaMTX on that machine),
+    the default SRT address when the Core reads it (API host, port 8890; the
+    schema requires one through an agent), and the stored password kept when
+    none is sent ("" clears it)."""
+    default_url = LOCAL_API_URL if node_id is not None else ""
+    api_url = str(new.get("api_url") or default_url).rstrip("/")
     password = new.get("api_password")
     if password is None:
         password = (old or {}).get("api_password")
@@ -71,6 +88,58 @@ def public_settings(settings: dict[str, Any]) -> dict[str, Any]:
     public = {k: v for k, v in settings.items() if k != "api_password"}
     public["password_set"] = bool(settings.get("api_password"))
     return public
+
+
+def not_read(server: MediaMtxServer, error: str | None = None) -> MediaMtxState:
+    return MediaMtxState(
+        read_by=server.read_by,  # type: ignore[arg-type]
+        node_id=server.node_id,
+        reachable=None,
+        last_ok=None,
+        last_error=error,
+        version=None,
+        paths=0,
+    )
+
+
+def state_of(
+    session: Session,
+    server: MediaMtxServer,
+    seen: "ServerState | None",
+    online_timeout_s: float,
+    now: float | None = None,
+) -> MediaMtxState:
+    """What the user needs to know about a server. Direct: what the Core read.
+    Through an agent: first whether the node reports and runs the module,
+    then what the agent read."""
+    now = time.time() if now is None else now
+    if not server.enabled:
+        return not_read(server)
+    state = seen.public(server, now) if seen is not None else not_read(server)
+    if server.node_id is None:
+        return state
+    node = server.node_id
+    row = session.get(NodeStatus, node)
+    if row is None:
+        return not_read(server, f"node {node} has never sent a status (is its agent running?)")
+    age = now - row.received_at
+    problem = None
+    if age > online_timeout_s:
+        problem = f"node {node} offline (last status {age:.0f} s ago)"
+    else:
+        reports = row.payload.get("instances") or []
+        report = next((i for i in reports if i.get("id") == server.id), None)
+        if report is None:
+            problem = f"not in the status of node {node} yet (configuration not applied?)"
+        elif report.get("state") == "missing":
+            problem = f"the mediamtx module is not installed on node {node}"
+        elif report.get("state") == "failed":
+            problem = f"failed on node {node}: {report.get('error')}"
+        elif report.get("state") != "running":
+            problem = f"{report.get('state')} on node {node}"
+    if problem is not None:
+        return state.model_copy(update={"reachable": False, "last_error": problem})
+    return state
 
 
 def list_servers(session: Session) -> list[MediaMtxServer]:

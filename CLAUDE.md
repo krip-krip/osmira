@@ -21,8 +21,9 @@ Glossaire (à respecter partout : code, docs, interface, commits) :
   « Poste cadreur » n'est qu'un libellé d'interface pour une instance OsmiraCam.
 - Le Core n'est pas un module.
 - Refonte ADR 0019 (une PR par étape) : `MediaServer` est devenu une
-  instance du module `mediamtx` (étape 5a) ; « Media server » reste un
-  libellé d'interface.
+  instance du module `mediamtx` (étape 5a), lue en direct par le Core ou par
+  l'agent de sa machine (étape 5b) ; « Media server » reste un libellé
+  d'interface.
 
 ## Langue et façon de travailler
 
@@ -79,6 +80,8 @@ modules/osmiracam/         module OsmiraCam (Python, osmiracam) : adapter, insta
                            pilotage (manette, pilotes caméras), outil osmiracam-ptz
 modules/osmiracam/player/  osmiracam-player (C : FFmpeg +rpt, DRM/KMS, cairo, libmicrohttpd)
 modules/osmiracam/udev/    règle udev des LED de la manette
+modules/mediamtx/          module mediamtx (Python, osmira_mediamtx) : adapter qui lit
+                           l'API MediaMTX locale pour le Core (mode « through an agent »)
 docs/                      vision, architecture, decisions/ (ADR), mesures/, roadmap
 ```
 
@@ -108,7 +111,9 @@ docs/                      vision, architecture, decisions/ (ADR), mesures/, roa
   avec l'agent). Lancement depuis `modules/osmiracam` :
   `uv run osmira-agent -c ../../agent/agent.toml` (voir les READMEs).
   CI : `.github/workflows/agent.yml` (jobs `agent` et `agent-windows`),
-  `.github/workflows/osmiracam.yml` (job `osmiracam`).
+  `.github/workflows/osmiracam.yml` (job `osmiracam`),
+  `.github/workflows/mediamtx.yml` (job `mediamtx`, Linux et Windows ;
+  lancer l'agent depuis `modules/mediamtx` sur la machine MediaMTX).
 
 ## Conventions
 

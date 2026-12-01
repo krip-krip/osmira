@@ -60,6 +60,21 @@ write-only password, enabled), kept in the instance's `settings`; managed
 with `/api/instances`, its state at `/api/instances/{id}/mediamtx`. The web
 page "Media servers" stays. Samples name it `media_instance_id`. Reading is
 unchanged: the Core polls the API of the `mediamtx` instances without a
-node, every 5 s, read only. Next (step 5b): a `mediamtx` instance on a node,
-read by that node's agent, which opens the connection to the Core (useful
-when the Core is on a VPS and cannot reach port 9997).
+node, every 5 s, read only.
+
+## Update — 2026-12-01 (ADR 0019, step 5b): two ways to read MediaMTX
+Chosen per server in the Media servers page, both kept:
+- **direct** (`node_id` empty): as above, the Core calls the API;
+- **through an agent** (`node_id` set): the agent of the MediaMTX machine
+  (module `mediamtx`, Linux or Windows) reads the local API at each status
+  and sends the answers as they are; the Core parses them with the same
+  code. The agent opens the connection: the Core may be on a VPS, and the
+  API may listen on 127.0.0.1 only. Only `srt` and `srtAddress` leave the
+  machine from the MediaMTX configuration (the rest may hold credentials).
+  The SRT address the instances call must then be given (the Core cannot
+  guess it). The page says which mode is used and, through an agent, why a
+  server cannot be read (node offline, module not installed, MediaMTX
+  unreachable from the agent). "Exposed media" shows the last report (a few
+  seconds old) instead of a live read.
+- Rejected: parsing the answers in the module (two parsers to keep in step
+  with MediaMTX versions); sending the whole MediaMTX configuration.

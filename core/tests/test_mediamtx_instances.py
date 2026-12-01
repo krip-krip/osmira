@@ -5,7 +5,7 @@ from conftest import add_mediamtx, add_node_instance
 API = "http://192.168.104.253:9997"
 
 
-def test_a_mediamtx_instance_has_no_node_no_output_and_settings(client):
+def test_a_mediamtx_instance_read_by_the_core_has_no_node(client):
     response = add_mediamtx(client, "mtx", "MediaMTX", API + "/", api_password="secret")
 
     assert response.status_code == 201
@@ -36,14 +36,20 @@ def test_mediamtx_settings_are_checked(client):
     assert "settings api_url" in str(bad_url.json())
 
 
-def test_a_mediamtx_instance_refuses_a_node_and_outputs(client):
-    add_node_instance(client, {"id": "panelTest", "label": "Pi"})
-    base = {"id": "mtx", "label": "MediaMTX", "module": "mediamtx", "settings": {"api_url": API}}
+def test_a_mediamtx_instance_has_no_outputs_and_takes_no_decoder(client):
+    add_node_instance(client, {"id": "panelTest", "label": "Pi", "max_decoders": 1})
+    base = {"id": "mtx", "label": "MediaMTX", "module": "mediamtx"}
+    settings = {"srt_address": "192.168.104.253:8890"}
 
-    on_node = client.post("/api/instances", json={**base, "node_id": "panelTest"})
-    with_outputs = client.post("/api/instances", json={**base, "outputs": 1})
+    with_outputs = client.post(
+        "/api/instances", json={**base, "node_id": "panelTest", "outputs": 1, "settings": settings}
+    )
+    on_node = client.post(
+        "/api/instances", json={**base, "node_id": "panelTest", "settings": settings}
+    )
 
-    assert on_node.status_code == with_outputs.status_code == 422
+    assert with_outputs.status_code == 422
+    assert on_node.status_code == 201 and on_node.json()["outputs"] == 0
 
 
 def test_an_osmiracam_instance_needs_a_node_and_no_settings(client):

@@ -44,7 +44,9 @@ Installing the module next to the agent is enough. The agent never imports a
 module (a test checks it). The table of `agent.toml` named after the module
 (`[osmiracam]`...) is handed to its adapter as is.
 
-Modules today: [OsmiraCam](../modules/osmiracam/README.md).
+Modules today: [OsmiraCam](../modules/osmiracam/README.md) (camera operator
+position, Linux) and [mediamtx](../modules/mediamtx/README.md) (MediaMTX read
+through the agent of its machine, Linux or Windows).
 
 ## Install and run
 
@@ -59,8 +61,11 @@ cd ~/osmira/agent && cp agent.toml.example agent.toml   # then set core_url
 cd ~/osmira/modules/osmiracam && uv run osmira-agent -c ../../agent/agent.toml
 ```
 
+On the MediaMTX machine, run it from `modules/mediamtx` instead (see its
+README; works on Windows).
+
 Ctrl+C (or SIGTERM) stops the agent: every instance is stopped and left
-safe first. Also works on Windows (no module for it yet).
+safe first. Also works on Windows.
 
 ## Development
 

@@ -9,6 +9,7 @@ resolution-markers = [
 [manifest]
 members = [
     "osmira-agent",
+    "osmira-mediamtx",
     "osmiracam",
 ]
 
@@ -122,6 +123,33 @@ dev = [
 
 [package.metadata]
 requires-dist = [{ name = "httpx2", specifier = ">=2.16.2" }]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "ruff", specifier = ">=0.17.6" },
+]
+
+[[package]]
+name = "osmira-mediamtx"
+version = "0.1.0"
+source = { editable = "modules/mediamtx" }
+dependencies = [
+    { name = "httpx2" },
+    { name = "osmira-agent" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx2", specifier = ">=2.16.2" },
+    { name = "osmira-agent", editable = "agent" },
+]
 
 [package.metadata.requires-dev]
 dev = [

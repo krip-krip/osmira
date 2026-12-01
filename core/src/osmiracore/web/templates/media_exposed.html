@@ -6,14 +6,16 @@
   <h1>{{ server.label }}: exposed media</h1>
   <a class="button" href="/media-servers/{{ server.id }}/media">Refresh</a>
 </div>
-<p class="hint">Read live from <code>{{ server.api_url }}</code>. Instances read these paths at
+<p class="hint">{% if server.node_id %}Last report of the agent of node <a href="/nodes/{{ server.node_id }}">{{ server.node_id }}</a>{% if found.seconds_since is not none %}, {{ found.seconds_since|round|int }} s ago{% endif %}
+  (it reads <code>{{ server.api_url }}</code> on that machine).{% else %}Read live by the Core from <code>{{ server.api_url }}</code>.{% endif %}
+  Instances read these paths at
   <code>srt://{{ server.srt_address }}</code>.
   {% if found.srt_address_detected and found.srt_address_detected != server.srt_address %}
     <span class="warn">MediaMTX announces SRT on {{ found.srt_address_detected }}.</span>
   {% endif %}
 </p>
 {% if not found.reachable %}
-  <p class="error" role="alert">{{ server.id }} unreachable: {{ found.error }}</p>
+  <p class="error" role="alert">{{ server.id }} {{ "not readable" if server.node_id else "unreachable" }}: {{ found.error }}</p>
 {% elif not found.paths %}
   <p class="empty">No path on this server.</p>
 {% else %}
