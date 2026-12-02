@@ -70,6 +70,40 @@ Glossaire (à respecter partout : code, docs, interface, commits) :
 - Avant de reproposer une piste, vérifier qu'elle n'a pas été écartée dans
   `docs/decisions/`.
 
+## Interface web du Core : système de design « Osmira Graphite »
+
+Référence : `docs/design-system/` — `README.md` (principes, couleurs, typo,
+contenu ; **à lire en premier**), `tokens.json`/`tokens.css` (tous les
+tokens), `components.css` (composants `os-…`, sans framework), `fonts.css`,
+`components/<Nom>/README.md` (règles d'usage) et `preview.html` (rendu de
+référence). Le Core en sert des copies (`core/src/osmiracore/web/static/`,
+polices dans `static/fonts/`) : modifier la référence puis recopier ;
+`tests/test_design_system.py` échoue tant qu'elles diffèrent.
+
+1. **Interface entièrement en anglais.** Les échanges restent en français.
+2. Aucune couleur, taille ou police en dur dans l'interface : seulement les
+   variables de `tokens.css` et les classes de `components.css`. S'il manque
+   quelque chose, proposer un nouveau token ou composant (ajouté dans
+   `docs/design-system/` puis copié) au lieu de le contourner.
+3. Vocabulaire du glossaire : Node, Instance, Agent, Module, Adapter,
+   Source, Output. Jamais « station ».
+4. Navigation, dans cet ordre : Overview, Routing, Sources, Nodes, Tally and
+   UMD, Drivers ; puis, séparés en bas : Metrics, Core setup, API. **Pas de
+   page Instances** : la page Nodes affiche chaque node avec ses instances
+   (composant `NodeGroup`).
+5. Le Core ne reçoit pas de vidéo : aucune vignette ni zone vidéo. Les
+   sorties s'affichent sous forme de données (`OutputTile`).
+6. Champs de formulaire : jamais d'exemple pré-rempli ni de placeholder ;
+   l'aide passe par le bouton « ? » (`os-info` et `os-popover`). Les valeurs
+   en lecture seule utilisent `os-field--readonly`.
+7. Tally ON AIR (badge plein) et erreurs (badge teinté avec icône) ne
+   doivent jamais se ressembler.
+8. Aucune ressource depuis Internet (CDN, polices) : l'interface doit
+   marcher hors ligne.
+
+Migration en cours, une page par PR : `style.css` met encore en forme les
+pages pas encore passées au système de design.
+
 ## Organisation du dépôt
 
 ```

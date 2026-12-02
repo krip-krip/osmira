@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MetricCard</title>
+<link rel="stylesheet" href="../../../../core/src/osmiracore/web/static/fonts.css">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+</head>
+<body style="margin:0;background:var(--bg-0)">
+<div class="os-root" style="padding:20px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+<div class="os-metric">
+<div class="os-metric__head"><span>CPU</span><span>4 cores</span></div>
+<div class="os-metric__value">38 %</div>
+<div class="os-metric__track"><div class="os-metric__bar" style="width:38%"></div></div>
+</div>
+<div class="os-metric">
+<div class="os-metric__head"><span>Temperature</span><span style="color:var(--warning-text)">Limit 70 °C</span></div>
+<div class="os-metric__value">64 °C</div>
+<div class="os-metric__track"><div class="os-metric__bar os-metric__bar--warning" style="width:76%"></div></div>
+</div>
+<div class="os-metric">
+<div class="os-metric__head"><span>Decoders</span><span>max 4</span></div>
+<div class="os-metric__value">3 / 4</div>
+<div class="os-metric__track"><div class="os-metric__bar" style="width:75%"></div></div>
+</div>
+</div>
+</body>
+</html>
