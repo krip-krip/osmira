@@ -94,7 +94,7 @@ def test_edit_page_never_shows_the_password(client):
     page = client.get("/sources/cam1").text
 
     assert "secret" not in page
-    assert "unchanged (set)" in page
+    assert "A password is stored. Leave empty to keep it." in page
     assert 'value="192.168.105.51"' in page
 
 
@@ -278,3 +278,21 @@ def test_rights_change_reaches_the_instance(setup):
         save_right(setup, "cam1", position="1", decode="on", view="on")
 
         assert next(lines) == "event: config_changed"
+
+
+def test_source_forms_have_no_placeholder_and_help_behind_a_button(client):
+    client.post("/sources/new", data=SOURCE_FORM)
+
+    for url in ("/sources/new", "/sources/cam1", "/sources/new?via=media_server"):
+        page = client.get(url).text
+        assert "placeholder" not in page, url
+        assert 'class="os-info"' in page and 'class="os-popover"' in page and "hidden" in page
+
+
+def test_source_id_is_read_only_once_created(client):
+    client.post("/sources/new", data=SOURCE_FORM)
+
+    page = client.get("/sources/cam1").text
+
+    assert 'class="os-field os-field--readonly"' in page
+    assert 'id="id" value="cam1" readonly' in page and 'name="id"' not in page

@@ -95,25 +95,26 @@ fieldset {
   background: var(--panel);
 }
 legend { color: var(--muted); padding: 0 0.4rem; font-size: 0.9rem; }
-label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; }
+/* Old forms only: controls of the design system (os-field, os-check, os-choice) keep its rules. */
+label:not(:is(.os-field, .os-check, .os-choice) *):not(.os-check, .os-choice) { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; }
 label.wide { grid-column: 1 / -1; }
 label small { color: var(--muted); font-size: 0.8rem; }
 .check { display: flex; align-items: center; gap: 0.4rem; color: var(--muted); }
-input, select, textarea {
+:is(input, select, textarea):not(:is(.os-field, .os-check, .os-choice) *) {
   font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem 0.55rem;
 }
-input:disabled { color: var(--muted); }
-input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
+input:disabled:not(:is(.os-field, .os-check, .os-choice) *) { color: var(--muted); }
+:is(input, select, textarea):focus-visible:not(:is(.os-field, .os-check, .os-choice) *) { outline: 2px solid var(--accent); outline-offset: 1px; }
+input[type="checkbox"]:not(:is(.os-field, .os-check, .os-choice) *) { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
 
 .buttons { display: flex; gap: 0.6rem; align-items: center; }
-button, .button {
+button:not(.os-btn, .os-info), .button {
   font: inherit; font-size: 0.9rem; cursor: pointer; text-decoration: none; display: inline-block;
   padding: 0.4rem 0.9rem; border-radius: 6px; border: 1px solid var(--line);
   background: var(--panel); color: var(--text);
 }
-button:hover, .button:hover { border-color: var(--accent); }
+button:not(.os-btn, .os-info):hover, .button:hover { border-color: var(--accent); }
 .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .danger { color: var(--error); }
 .danger:hover { border-color: var(--error); }
@@ -234,7 +235,7 @@ form.umd { display: flex; gap: 4px; margin: 0; }
 form.umd input[type="text"] { width: 14rem; }
 
 /* Source form: the Control fields only for a controllable source (a camera). */
-fieldset.control:has(input[name="controllable"]:not(:checked)) .control-fields { display: none; }
+.source-camera:has(input[name="controllable"]:not(:checked)) .control-fields { display: none; }
 
 /* Driver definition: a code editor feel, wide enough for JSON. */
 textarea.code { width: 100%; font-size: 0.85rem; line-height: 1.35; tab-size: 2; white-space: pre; }
@@ -242,3 +243,6 @@ textarea.code { width: 100%; font-size: 0.85rem; line-height: 1.35; tab-size: 2;
 /* Media server form: show only the fields of the chosen reading mode. */
 .form:has(input[name="read_by"][value="core"]:checked) .if-agent,
 .form:has(input[name="read_by"][value="agent"]:checked) .if-core { display: none; }
+
+/* Pages not moved yet: space under the shared error alert (_errors.html). */
+.os-alert + form, .os-alert + .form { margin-top: var(--space-4); }

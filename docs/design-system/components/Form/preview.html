@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Form</title>
+<link rel="stylesheet" href="../../../../core/src/osmiracore/web/static/fonts.css">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+</head>
+<body style="margin:0;background:var(--bg-0)">
+<div class="os-root os-stack" style="padding:20px;max-width:900px">
+<div class="os-alert os-alert--danger" role="alert"><svg class="os-alert__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><div>Path cam9 is not on mtx: check the name or choose another path.</div></div>
+<section class="os-panel">
+<div class="os-panel__header"><h2 class="os-panel__title">Via</h2></div>
+<div class="os-panel__body os-stack">
+<div class="os-choices" role="radiogroup" aria-label="Via">
+<label class="os-choice"><input type="radio" name="via" checked><span><span class="os-choice__title">Via a media server</span><span class="os-choice__desc">A path of a MediaMTX the instances read from.</span></span></label>
+<label class="os-choice"><input type="radio" name="via"><span><span class="os-choice__title">Direct from the sender</span><span class="os-choice__desc">SRT between the sender and the instance.</span></span></label>
+</div>
+<div class="os-fields">
+<div class="os-field"><div class="os-field__labelrow"><label for="s1">Media server</label></div><select id="s1"><option>MediaMTX (mtx)</option></select></div>
+<div class="os-field"><div class="os-field__labelrow"><label for="p1">Path</label><button type="button" class="os-info" aria-label="Help for Path" aria-expanded="false">?</button></div><input id="p1" value="cam1"></div>
+<div class="os-field"><div class="os-field__labelrow"><label for="w1">Width</label></div><input id="w1" type="number"><span class="os-field__help">Empty: auto, taken from the stream.</span></div>
+<div class="os-field os-field--wide"><div class="os-field__labelrow"><label for="o1">Override URL</label></div><div class="os-field__row"><input id="o1" class="os-mono" value="srt://10.0.0.2:8890?streamid=read:cam1"><button type="button" class="os-btn os-btn--secondary">Use computed URL</button></div></div>
+<div class="os-field os-field--wide"><div class="os-field__labelrow"><label for="t1">Driver options (JSON)</label></div><textarea id="t1" rows="2" class="os-mono"></textarea></div>
+</div>
+<div class="os-alert os-alert--warning"><div>Override active: instances use this URL, not the computed one.</div></div>
+<label class="os-check"><input type="checkbox" checked> Controllable (PTZ camera)</label>
+</div>
+</section>
+<div class="os-form__actions"><button type="button" class="os-btn os-btn--primary">Save</button><a class="os-btn os-btn--secondary" href="#">Cancel</a></div>
+</div>
+</body>
+</html>
