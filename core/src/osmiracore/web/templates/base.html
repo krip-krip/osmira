@@ -15,7 +15,7 @@
   {% block head %}{% endblock %}
 </head>
 {#- Sidebar section of each page ("active"), as in docs/design-system/components/Navigation. -#}
-{%- set section = {"matrix": "routing", "instances": "nodes", "media": "nodes",
+{%- set section = {"instances": "nodes", "media": "nodes",
                    "profiles": "drivers", "links": "metrics"}.get(active, active) -%}
 {%- macro item(key, href, text) -%}
   <a class="os-nav__item" href="{{ href }}"{% if section == key %} aria-current="page"{% endif %}>{{ text }}</a>
@@ -25,7 +25,7 @@
     <div class="os-app__brand">OsmiraCore</div>
     <nav class="os-nav" aria-label="Main">
       {{ item("overview", "/", "Overview") }}
-      {{ item("routing", "/matrix", "Routing") }}
+      {{ item("routing", "/routing", "Routing") }}
       {{ item("sources", "/sources", "Sources") }}
       {{ item("nodes", "/nodes", "Nodes") }}
       {{ item("tally", "/tally", "Tally and UMD") }}

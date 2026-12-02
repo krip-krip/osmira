@@ -223,10 +223,10 @@ def test_matrix_shows_what_each_output_reports(two_outputs):
         (True, "HDMI-A-1 1920x1080@50", "cam1"),
         (False, None, "cam2"),
     ]
-    grid = two_outputs.get("/matrix/grid").text
-    assert "▣ HDMI-A-1 1920x1080@50" in grid
-    assert "no screen" in grid
-    assert "showing cam1" in grid  # chosen cam2, the screen still shows cam1
+    grid = two_outputs.get("/routing/grid").text
+    assert "HDMI-A-1 1920x1080@50" in grid
+    assert "No screen" in grid
+    assert "Showing cam1" in grid  # chosen cam2, the screen still shows cam1
 
 
 def test_offline_instance_reports_nothing(two_outputs):
