@@ -13,23 +13,32 @@
   <script src="{{ static_url("htmx.min.js") }}" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body>
-  <header class="top">
-    <span class="brand">OsmiraCore</span>
-    <nav>
-      <a href="/matrix" {% if active == "matrix" %}class="active"{% endif %}>Matrix</a>
-      <a href="/tally" {% if active == "tally" %}class="active"{% endif %}>Tally</a>
-      <a href="/sources" {% if active == "sources" %}class="active"{% endif %}>Sources</a>
-      <a href="/nodes" {% if active == "nodes" %}class="active"{% endif %}>Nodes</a>
-      <a href="/instances" {% if active == "instances" %}class="active"{% endif %}>Instances</a>
-      <a href="/drivers" {% if active == "drivers" %}class="active"{% endif %}>Drivers</a>
-      <a href="/profiles" {% if active == "profiles" %}class="active"{% endif %}>Profiles</a>
-      <a href="/media-servers" {% if active == "media" %}class="active"{% endif %}>Media servers</a>
-      <a href="/links" {% if active == "links" %}class="active"{% endif %}>Links</a>
-      <a href="/docs">API</a>
+{#- Sidebar section of each page ("active"), as in docs/design-system/components/Navigation. -#}
+{%- set section = {"matrix": "routing", "instances": "nodes", "media": "nodes",
+                   "profiles": "drivers", "links": "metrics"}.get(active, active) -%}
+{%- macro item(key, href, text) -%}
+  <a class="os-nav__item" href="{{ href }}"{% if section == key %} aria-current="page"{% endif %}>{{ text }}</a>
+{%- endmacro %}
+<body class="os-root os-app">
+  <aside class="os-app__nav">
+    <div class="os-app__brand">OsmiraCore</div>
+    <nav class="os-nav" aria-label="Main">
+      {{ item("overview", "/", "Overview") }}
+      {{ item("routing", "/matrix", "Routing") }}
+      {{ item("sources", "/sources", "Sources") }}
+      {{ item("nodes", "/nodes", "Nodes") }}
+      {{ item("tally", "/tally", "Tally and UMD") }}
+      {{ item("drivers", "/drivers", "Drivers") }}
+      <div class="os-nav__spacer"></div>
+      <div class="os-nav__group">
+        {{ item("metrics", "/links", "Metrics") }}
+        {{ item("setup", "/setup", "Core setup") }}
+        {{ item("api", "/docs", "API") }}
+      </div>
     </nav>
-  </header>
-  <main>
+    <div class="os-app__status">Core {{ core_version }}</div>
+  </aside>
+  <main class="os-app__main">
     {% block content %}{% endblock %}
   </main>
 </body>

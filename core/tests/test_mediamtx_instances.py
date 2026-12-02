@@ -123,14 +123,16 @@ def test_instance_page_of_a_media_server_leads_to_its_page(client):
     assert response.headers["location"] == "/media-servers/mtx"
 
 
-def test_the_instances_page_lists_media_servers_too(client):
+def test_media_servers_read_by_the_core_are_direct_instances(client):
     add_mediamtx(client, "mtx", "MediaMTX", API)
     add_node_instance(client, {"id": "panelTest", "label": "Pi"})
 
-    table = client.get("/instances/table").text
+    direct = client.get("/nodes/groups").text.split('aria-label="Direct instances"')[1]
 
-    assert 'href="/media-servers/mtx"' in table
-    assert "read by the Core" in table
-    assert "not read yet" in table
-    assert "/instances/mtx/rights" not in table
-    assert "/instances/panelTest/rights" in table
+    assert 'href="/media-servers/mtx"' in direct and "Not read yet" in direct
+
+
+def test_the_old_list_pages_lead_to_nodes(client):
+    for url in ("/instances", "/media-servers"):
+        response = client.get(url, follow_redirects=False)
+        assert response.status_code == 303 and response.headers["location"] == "/nodes"

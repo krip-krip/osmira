@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse
 
 from osmiracore.api.deps import BusDep, SessionDep, SettingsDep
 from osmiracore.services import selection
@@ -17,16 +17,31 @@ router = APIRouter(include_in_schema=False)
 
 
 @router.get("/")
-def home() -> RedirectResponse:
-    return RedirectResponse("/matrix")
+def overview(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
+    """Overview: the routing grid until the Overview page has its own content."""
+    return _matrix_page(request, session, settings, "overview")
 
 
 @router.get("/matrix")
 def matrix_page(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
+    return _matrix_page(request, session, settings, "matrix")
+
+
+def _matrix_page(
+    request: Request, session: SessionDep, settings: SettingsDep, active: str
+) -> HTMLResponse:
     return TEMPLATES.TemplateResponse(
         request,
         "matrix.html",
-        {"active": "matrix", "matrix": _matrix(session, settings), "error": None},
+        {"active": active, "matrix": _matrix(session, settings), "error": None},
+    )
+
+
+@router.get("/setup")
+def setup_page(request: Request, settings: SettingsDep) -> HTMLResponse:
+    """Core setup, read only for now: how this Core runs."""
+    return TEMPLATES.TemplateResponse(
+        request, "setup.html", {"active": "setup", "settings": settings}
     )
 
 

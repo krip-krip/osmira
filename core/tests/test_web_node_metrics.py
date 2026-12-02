@@ -55,7 +55,7 @@ def test_cards_and_alerts(setup):
 
 
 def test_link_from_the_nodes_page(setup):
-    assert 'href="/nodes/panelTest/metrics"' in setup.get("/nodes/table").text
+    assert 'href="/nodes/panelTest/metrics"' in setup.get("/nodes/groups").text
 
 
 def test_unknown_instance_is_404(client):

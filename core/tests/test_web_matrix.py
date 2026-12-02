@@ -25,11 +25,31 @@ def select(client, source_id: str, output: int = 1):
     return client.post("/matrix/select", data=form)
 
 
-def test_home_redirects_to_matrix(client):
-    response = client.get("/", follow_redirects=False)
+def test_overview_shows_the_routing_grid_for_now(client):
+    page = client.get("/").text
 
-    assert response.status_code == 307
-    assert response.headers["location"] == "/matrix"
+    assert 'hx-get="/matrix/grid"' in page
+    assert '<a class="os-nav__item" href="/" aria-current="page">Overview</a>' in page
+
+
+def test_sidebar_follows_the_design_system_order(client):
+    page = client.get("/matrix").text
+    items = ["Overview", "Routing", "Sources", "Nodes", "Tally and UMD", "Drivers"]
+    items += ["Metrics", "Core setup", "API"]
+
+    positions = [page.index(f">{item}</a>") for item in items]
+
+    assert positions == sorted(positions)
+    assert 'href="/matrix" aria-current="page">Routing</a>' in page
+    assert ">Instances</a>" not in page and ">Media servers</a>" not in page
+
+
+def test_core_setup_shows_the_settings_read_only(client):
+    page = client.get("/setup").text
+
+    assert 'aria-current="page">Core setup</a>' in page
+    assert "OSMIRACORE_ONLINE_TIMEOUT_S" in page and "15.0 s" in page
+    assert "os-field--readonly" in page and "placeholder" not in page
 
 
 def test_static_files_are_served(client):

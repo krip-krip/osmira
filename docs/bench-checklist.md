@@ -13,7 +13,7 @@ Rules on the real cameras: **never store or delete a preset** (no
 - [x] The Core runs on a **new database** since ADR 0019 step 4 (the old
       one: `core/osmiracore-old-20261130.db`): create the node `panelTest`
       (Nodes page: 4 decoders, 2 HDMI outputs), its OsmiraCam instance
-      `cam-op1` (Instances page), the real sources (cam1–cam4 via `mtx`,
+      `cam-op1` ("Add instance" on its node, Nodes page), the real sources (cam1–cam4 via `mtx`,
       test1–test4 test patterns) and the rights of `cam-op1`. Done (2026-11-30, `mesures/2026-11-30-bench-adr0019.md`)
       without test patterns (test1/test2 are fake sources with no stream).
 - [x] Deploy `main` on panelTest (2026-11-30, `mesures/2026-11-30-bench-adr0019.md`). ADR 0019 steps 2–3 moved the folders
@@ -47,7 +47,7 @@ Rules on the real cameras: **never store or delete a preset** (no
       pictures. That proves the agent can still start with no Core.
 - [x] Start the Core: the agent fetches the new config (`sources`), and its
       status is accepted (Core log: `POST /api/nodes/panelTest/status 204`,
-      no 422). Nodes page: panelTest online; Instances page: cam-op1 running.
+      no 422). Nodes page: panelTest online, cam-op1 running.
 - [x] Matrix switch from the Core: the picture changes (`select` event with
       `source_id`).
 - [x] Tally page: PGM / PVW → red / green border on screen and on the DS4

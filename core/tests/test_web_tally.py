@@ -25,7 +25,7 @@ def test_empty_page_explains_what_to_do(client):
 def test_page_lists_sources_and_their_instances(setup):
     page = setup.get("/tally").text
 
-    assert 'href="/tally" class="active"' in page
+    assert 'href="/tally" aria-current="page"' in page
     assert "CAM 1" in page and "CAM 2" in page
     assert "panelTest" in page
     assert 'hx-get="/tally/table"' in page

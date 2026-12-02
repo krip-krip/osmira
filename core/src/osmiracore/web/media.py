@@ -3,13 +3,12 @@ ADR 0019), read for SRT statistics and exposed paths either by the Core
 ("direct") or by the agent of the MediaMTX machine ("through an agent")."""
 
 import ipaddress
-from dataclasses import asdict
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from osmiracore.api.deps import BusDep, CollectorDep, SessionDep, SettingsDep
+from osmiracore.api.deps import BusDep, CollectorDep, SessionDep
 from osmiracore.models import NodeStatus
 from osmiracore.services import instances, mediamtx, nodes, sources, srt
 from osmiracore.services.errors import ConflictError, NotFoundError
@@ -21,42 +20,13 @@ router = APIRouter(include_in_schema=False)
 
 
 def _done() -> RedirectResponse:
-    return RedirectResponse("/media-servers", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse("/nodes", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/media-servers")
-def server_list(
-    request: Request, session: SessionDep, collector: CollectorDep, settings: SettingsDep
-) -> HTMLResponse:
-    return TEMPLATES.TemplateResponse(
-        request,
-        "media_servers.html",
-        {"active": "media", "servers": _server_rows(session, collector, settings)},
-    )
-
-
-@router.get("/media-servers/table")
-def server_table(
-    request: Request, session: SessionDep, collector: CollectorDep, settings: SettingsDep
-) -> HTMLResponse:
-    """The table alone: htmx reloads it every few seconds (state of each server)."""
-    return TEMPLATES.TemplateResponse(
-        request,
-        "_media_servers_table.html",
-        {"servers": _server_rows(session, collector, settings)},
-    )
-
-
-def _server_rows(
-    session: SessionDep, collector: CollectorDep, settings: SettingsDep
-) -> list[dict[str, object]]:
-    rows: list[dict[str, object]] = []
-    for server in mediamtx.list_servers(session):
-        state = mediamtx.state_of(
-            session, server, collector.states.get(server.id), settings.online_timeout_s
-        )
-        rows.append({**asdict(server), "state": state})
-    return rows
+def server_list() -> RedirectResponse:
+    """No Media servers page: mediamtx instances are on the Nodes page."""
+    return _done()
 
 
 @router.get("/media-servers/new")

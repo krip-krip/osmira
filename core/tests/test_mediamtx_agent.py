@@ -297,14 +297,16 @@ def test_exposed_paths_come_from_the_last_report(agent_mtx):
     assert found["seconds_since"] is not None
 
 
-def test_the_list_says_who_reads_each_server(agent_mtx):
+def test_the_nodes_page_says_who_reads_each_server(agent_mtx):
     add_mediamtx(agent_mtx, "direct", "Direct one", "http://10.0.0.2:9997")
     agent_mtx.post("/api/nodes/mtx-pc/status", json=node_status(raw_report()))
 
-    page = agent_mtx.get("/media-servers").text
+    page = agent_mtx.get("/nodes").text
+    node, direct = page.split('aria-label="Direct instances"')
 
-    assert "agent of" in page and "mtx-pc" in page
-    assert "direct" in page and "reachable" in page
+    assert 'aria-label="Node mtx-pc"' in node and 'href="/media-servers/mtx"' in node
+    assert "Reachable" in node and "Agent" in node
+    assert 'href="/media-servers/direct"' in direct and "Not read yet" in direct
 
 
 def test_create_through_an_agent_from_the_form(client):
@@ -382,8 +384,8 @@ def test_the_table_reloads_itself_and_says_waiting(agent_mtx):
     status["instances"] = []
     agent_mtx.post("/api/nodes/mtx-pc/status", json=status)
 
-    page = agent_mtx.get("/media-servers").text
-    table = agent_mtx.get("/media-servers/table").text
+    page = agent_mtx.get("/nodes").text
+    groups = agent_mtx.get("/nodes/groups").text
 
-    assert 'hx-get="/media-servers/table"' in page
-    assert "waiting" in table and "unreachable" not in table
+    assert 'hx-get="/nodes/groups"' in page
+    assert "Waiting" in groups and "Unreachable" not in groups

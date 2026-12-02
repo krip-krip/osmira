@@ -9,3 +9,4 @@ A labelled single-line input.
 - **Read-only values** (`os-field--readonly`, `readonly` attribute): no field box at all, the value shown as plain secondary text, a lock and "Read-only" next to the label, and a helper line saying where the value comes from. It must never look like an input you could click into.
 - Focus shows an `accent` border with an `accent-subtle` ring.
 - IDs and addresses may use the mono family.
+- Lay several fields out in `os-fields`: a grid of 260px minimum columns with a `space-4` gap.

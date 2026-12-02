@@ -5,6 +5,8 @@ from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
+from osmiracore import __version__
+
 TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -77,3 +79,5 @@ def option_default(value: object) -> str:
 
 
 TEMPLATES.env.filters["option_default"] = option_default
+
+TEMPLATES.env.globals["core_version"] = __version__

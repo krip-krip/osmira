@@ -21,6 +21,7 @@ from osmiracore.web.forms import (
     SourceForm,
     preview_source,
 )
+from osmiracore.web.node_groups import node_groups
 from osmiracore.web.templating import TEMPLATES
 
 router = APIRouter(include_in_schema=False)
@@ -205,45 +206,31 @@ def _source_form(
 
 @router.get("/nodes")
 def node_list(
-    request: Request, session: SessionDep, settings: SettingsDep, codec_of: CodecsDep
+    request: Request,
+    session: SessionDep,
+    settings: SettingsDep,
+    codec_of: CodecsDep,
+    collector: CollectorDep,
 ) -> HTMLResponse:
+    groups, direct = node_groups(session, settings, codec_of, collector)
     return TEMPLATES.TemplateResponse(
-        request, "nodes.html", {"active": "nodes", "rows": _node_rows(session, settings, codec_of)}
+        request, "nodes.html", {"active": "nodes", "groups": groups, "direct": direct}
     )
 
 
-@router.get("/nodes/table")
-def node_table(
-    request: Request, session: SessionDep, settings: SettingsDep, codec_of: CodecsDep
+@router.get("/nodes/groups")
+def node_group_list(
+    request: Request,
+    session: SessionDep,
+    settings: SettingsDep,
+    codec_of: CodecsDep,
+    collector: CollectorDep,
 ) -> HTMLResponse:
-    """The table alone: htmx reloads it every few seconds (online status)."""
+    """The node groups alone: htmx reloads them every few seconds."""
+    groups, direct = node_groups(session, settings, codec_of, collector)
     return TEMPLATES.TemplateResponse(
-        request, "_nodes_table.html", {"rows": _node_rows(session, settings, codec_of)}
+        request, "_node_groups.html", {"groups": groups, "direct": direct}
     )
-
-
-def _node_rows(
-    session: Session, settings: SettingsDep, codec_of: CodecOf
-) -> list[dict[str, object]]:
-    rows: list[dict[str, object]] = []
-    for node in nodes.list_nodes(session):
-        status = heartbeat.node_status(session, node, settings.online_timeout_s)
-        reports = {r.id: r for r in status.status.instances} if status.status else {}
-        rows.append(
-            {
-                "node": node,
-                "status": status,
-                "decoding": nodes.count_decode(session, node.id),
-                "h264": nodes.count_decode_h264(session, node.id, codec_of),
-                "max_h264": nodes.max_h264(node),
-                "used_outputs": nodes.used_outputs(session, node.id),
-                "instances": [
-                    {"instance": i, "report": reports.get(i.id)}
-                    for i in nodes.node_instances(session, node.id)
-                ],
-            }
-        )
-    return rows
 
 
 @router.get("/nodes/new")
@@ -334,53 +321,9 @@ def _node_form(
 
 
 @router.get("/instances")
-def instance_list(
-    request: Request, session: SessionDep, collector: CollectorDep, settings: SettingsDep
-) -> HTMLResponse:
-    return TEMPLATES.TemplateResponse(
-        request,
-        "instances.html",
-        {"active": "instances", "rows": _instance_rows(session, collector, settings)},
-    )
-
-
-@router.get("/instances/table")
-def instance_table(
-    request: Request, session: SessionDep, collector: CollectorDep, settings: SettingsDep
-) -> HTMLResponse:
-    """The table alone: htmx reloads it every few seconds (what is shown)."""
-    return TEMPLATES.TemplateResponse(
-        request, "_instances_table.html", {"rows": _instance_rows(session, collector, settings)}
-    )
-
-
-def _instance_rows(
-    session: Session, collector: CollectorDep, settings: SettingsDep
-) -> list[dict[str, object]]:
-    """Every instance, of every module. A mediamtx instance shows the state of
-    its server (as on the Media servers page) instead of rights and player."""
-    reports = heartbeat.instance_reports(session, settings.online_timeout_s)
-    online = heartbeat.online_node_ids(session, settings.online_timeout_s)
-    rows: list[dict[str, object]] = []
-    for instance in instances.list_instances(session):
-        if instance.module == mediamtx.MODULE:
-            server = mediamtx.server_of(instance)
-            state = mediamtx.state_of(
-                session, server, collector.states.get(server.id), settings.online_timeout_s
-            )
-            rows.append({"instance": instance, "media_state": state})
-            continue
-        rights = instances.list_rights(session, instance.id)
-        rows.append(
-            {
-                "instance": instance,
-                "decoding": sum(r.decode for r in rights),
-                "viewable": sum(r.view for r in rights),
-                "node_online": instance.node_id in online,
-                "report": reports.get(instance.id),
-            }
-        )
-    return rows
+def instance_list() -> RedirectResponse:
+    """No Instances page: the Nodes page shows each node with its instances."""
+    return _done("/nodes")
 
 
 @router.get("/instances/new")
@@ -436,14 +379,14 @@ def instance_update(
         session.rollback()
         return _instance_form(request, session, form, is_new=False, errors=_messages(exc))
     bus.sync(session)
-    return _done("/instances")
+    return _done("/nodes")
 
 
 @router.post("/instances/{instance_id}/delete")
 def instance_delete(session: SessionDep, bus: BusDep, instance_id: str) -> RedirectResponse:
     instances.delete_instance(session, instance_id)
     bus.sync(session)
-    return _done("/instances")
+    return _done("/nodes")
 
 
 def _instance_form(

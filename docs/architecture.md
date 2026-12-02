@@ -78,7 +78,7 @@ Adapter ── the module's language (local HTTP, file, API) ─► Module
 - Adapter only: on the MediaMTX machine (Linux or Windows), reads the local
   MediaMTX API at each status and sends the answers as they are (only `srt`
   and `srtAddress` from its configuration); the Core parses them like in
-  direct mode. Read only. Chosen per server in the Core (Media servers page).
+  direct mode. Read only. Chosen per server in the Core (media server form, from the Nodes page).
 
 ### OsmiraCam module (Python) — `modules/osmiracam/`
 - **Adapter** (thin): builds the pieces, hands them the configuration and the
