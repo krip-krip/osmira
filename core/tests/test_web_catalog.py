@@ -29,9 +29,9 @@ def test_menu_without_any_catalog(client):
 def test_option_fields_follow_the_driver(reported):
     form = {**SOURCE_FORM, "driver": "panasonic_aw"}
     page = reported.post("/sources/driver-options", data=form).text
-    assert 'name="opt_min_interval_ms"' in page and 'placeholder="40"' in page
-    assert '<option value="basic"' in page and "default (digest)" in page
-    assert "default (no)" in page  # bool option
+    assert 'name="opt_min_interval_ms"' in page and "Empty: driver default (40)" in page
+    assert '<option value="basic"' in page and "Driver default (digest)" in page
+    assert "Driver default (no)" in page  # bool option
     assert 'name="options"' not in page  # no JSON for a described driver
 
     page = reported.post("/sources/driver-options", data={**form, "driver": "fake"}).text

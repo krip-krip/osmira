@@ -28,3 +28,26 @@
 {% if value == "pgm" %}<span class="os-tally os-tally--program">ON AIR</span>
 {%- elif value == "pvw" %}<span class="os-tally os-tally--preview">{{ "PVW" if short else "PREVIEW" }}</span>{% endif %}
 {%- endmacro %}
+
+{#- "?" next to a label: help text and an optional example, opened by ui.js. -#}
+{% macro help_button(id, label, text, example=none) -%}
+<button type="button" class="os-info" aria-label="Help for {{ label }}" aria-expanded="false" aria-controls="{{ id }}-help">?</button>
+<div class="os-popover" id="{{ id }}-help" role="tooltip" hidden>{{ text }}{% if example %}<span class="os-popover__ex">Example: <code>{{ example }}</code></span>{% endif %}</div>
+{%- endmacro %}
+
+{#- TextField around the control given by {% call %}: label, optional "?", help line. -#}
+{% macro field(id, label, help=none, info=none, example=none, wide=false, error=false) -%}
+<div class="os-field{% if wide %} os-field--wide{% endif %}{% if error %} os-field--error{% endif %}">
+  <div class="os-field__labelrow"><label for="{{ id }}">{{ label }}</label>{% if info %}{{ help_button(id, label, info, example) }}{% endif %}</div>
+  {{ caller() }}
+  {%- if help %}<span class="os-field__help">{{ help }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{#- Alert: kind = danger (with icon, role alert) | warning; content from {% call %}. -#}
+{% macro alert(kind) -%}
+<div class="os-alert os-alert--{{ kind }}"{% if kind == "danger" %} role="alert"{% endif %}>
+  {%- if kind == "danger" %}<svg class="os-alert__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>{% endif %}
+  <div>{{ caller() }}</div>
+</div>
+{%- endmacro %}

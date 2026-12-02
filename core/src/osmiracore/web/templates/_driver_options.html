@@ -1,43 +1,45 @@
 {#- Options of the chosen driver, redrawn by htmx when the driver changes.
     Fields come from the driver description the instances reported (catalog). -#}
-<div id="driver-options" class="contents">
+{% import "_ui.html" as ui %}
+<div id="driver-options" class="os-fields os-field--wide">
   {% if form.driver == "none" %}
   {% elif driver and driver.declarative %}
-    <p class="note">Driver written in the Core: everything is in
-      <a href="/drivers/{{ driver.name }}">its definition</a> (no option here).</p>
+    <div class="os-field__help os-field--wide">Driver written in the Core: everything is in
+      <a href="/drivers/{{ driver.name }}">its definition</a> (no option here).</div>
   {% elif driver %}
     {% for o in driver.options %}
       {% set value = form.option_text(o.name) %}
       {% set default = o.default|option_default %}
-      <label>{{ o.label or o.name }}
-        {% if o.type == "choice" %}
-          <select name="opt_{{ o.name }}">
-            <option value="" {% if not value %}selected{% endif %}>default{% if default != "" %} ({{ default }}){% endif %}</option>
-            {% for c in o.choices %}<option value="{{ c }}" {% if value == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
-          </select>
-        {% elif o.type == "bool" %}
-          <select name="opt_{{ o.name }}">
-            <option value="" {% if not value %}selected{% endif %}>default{% if default != "" %} ({{ default }}){% endif %}</option>
-            <option value="true" {% if value == "true" %}selected{% endif %}>yes</option>
-            <option value="false" {% if value == "false" %}selected{% endif %}>no</option>
+      {% set id = "opt_" ~ o.name %}
+      {% call ui.field(id, o.label or o.name,
+                       help=("Empty: driver default (" ~ default ~ ")") if default != "" else "Empty: driver default.",
+                       info="Option " ~ o.name ~ " of the " ~ driver.name ~ " driver.") %}
+        {% if o.type in ("choice", "bool") %}
+          <select id="{{ id }}" name="{{ id }}">
+            <option value="" {% if not value %}selected{% endif %}>Driver default{% if default != "" %} ({{ default }}){% endif %}</option>
+            {% if o.type == "choice" %}
+              {% for c in o.choices %}<option value="{{ c }}" {% if value == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+            {% else %}
+              <option value="true" {% if value == "true" %}selected{% endif %}>Yes</option>
+              <option value="false" {% if value == "false" %}selected{% endif %}>No</option>
+            {% endif %}
           </select>
         {% else %}
-          <input name="opt_{{ o.name }}" value="{{ value }}"
-                 {% if o.type == "int" %}type="number" step="1"{% elif o.type == "float" %}type="number" step="any"{% endif %}
-                 placeholder="{{ 'default' if default == '' else default }}">
+          <input id="{{ id }}" name="{{ id }}" value="{{ value }}"
+                 {% if o.type == "int" %}type="number" step="1"{% elif o.type == "float" %}type="number" step="any"{% endif %}>
         {% endif %}
-        <small class="mono">{{ o.name }}</small>
-      </label>
+      {% endcall %}
     {% else %}
-      <p class="note">This driver has no option.</p>
+      <div class="os-field__help os-field--wide">This driver has no option.</div>
     {% endfor %}
-    <p class="note">
-      Empty fields use the driver default. Known by: {{ driver.nodes|join(", ") }}.
+    <div class="os-field__help os-field--wide">
+      Known by: {{ driver.nodes|join(", ") }}.
       {% if driver.capabilities %}Can do: {{ driver.capabilities|dictsort|selectattr(1)|map("first")|join(", ")|replace("_", " ") }}.{% endif %}
-    </p>
+    </div>
   {% else %}
-    <label class="wide">Driver options (JSON) <textarea name="options" rows="2" class="mono">{{ form.options }}</textarea>
-      <small>No instance reported this driver: its options cannot be described, type them as JSON.</small>
-    </label>
+    {% call ui.field("options", "Driver options (JSON)", wide=true,
+                     help="No instance reported this driver: its options cannot be described, type them as JSON.") %}
+      <textarea id="options" name="options" rows="2" class="os-mono">{{ form.options }}</textarea>
+    {% endcall %}
   {% endif %}
 </div>

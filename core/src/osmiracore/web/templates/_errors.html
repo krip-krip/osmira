@@ -1,7 +1,8 @@
+{% import "_ui.html" as ui %}
 {% if errors %}
-<div class="error" role="alert">
+{% call ui.alert("danger") %}
   {% if errors|length == 1 %}{{ errors[0] }}{% else %}
   <ul>{% for message in errors %}<li>{{ message }}</li>{% endfor %}</ul>
   {% endif %}
-</div>
+{% endcall %}
 {% endif %}

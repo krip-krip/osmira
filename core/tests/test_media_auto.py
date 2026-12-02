@@ -108,7 +108,7 @@ def test_form_blank_fields_mean_auto(setup):
 
 def test_sources_page_shows_auto_received_and_warnings(setup):
     page = setup.get("/sources").text
-    assert ">auto<" in page
+    assert ">Auto<" in page
 
     declare(setup, fps=25)
     report(setup, player_source(50.0))
@@ -116,7 +116,7 @@ def test_sources_page_shows_auto_received_and_warnings(setup):
 
     assert "1920x1080 · 50.0 fps" in page
     assert "via panelTest" in page
-    assert "⚠ declared 25 fps, received 50.0 fps" in page
+    assert 'os-badge--warning">declared 25 fps, received 50.0 fps<' in page
 
 
 def test_outdated_database_is_refused_with_a_clear_message(tmp_path):
