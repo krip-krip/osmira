@@ -1,12 +1,12 @@
-"""Matrix page. Thin layer over services, like the REST API."""
+"""Routing page (the matrix, ADR 0009). Thin layer over services, like the REST API."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Form, Request, status
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from osmiracore.api.deps import BusDep, SessionDep, SettingsDep
-from osmiracore.services import selection
+from osmiracore.services import selection, tally
 from osmiracore.services import status as heartbeat
 from osmiracore.services.errors import ConflictError, NotFoundError
 from osmiracore.web.templating import STATIC_DIR, TEMPLATES
@@ -22,9 +22,15 @@ def overview(request: Request, session: SessionDep, settings: SettingsDep) -> HT
     return _matrix_page(request, session, settings, "overview")
 
 
+@router.get("/routing")
+def routing_page(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
+    return _matrix_page(request, session, settings, "routing")
+
+
 @router.get("/matrix")
-def matrix_page(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
-    return _matrix_page(request, session, settings, "matrix")
+def matrix_page() -> RedirectResponse:
+    """Former name of the Routing page."""
+    return RedirectResponse("/routing", status_code=status.HTTP_301_MOVED_PERMANENTLY)
 
 
 def _matrix_page(
@@ -32,8 +38,8 @@ def _matrix_page(
 ) -> HTMLResponse:
     return TEMPLATES.TemplateResponse(
         request,
-        "matrix.html",
-        {"active": active, "matrix": _matrix(session, settings), "error": None},
+        "routing.html",
+        {"active": active, "error": None, **_grid_context(session, settings)},
     )
 
 
@@ -45,13 +51,13 @@ def setup_page(request: Request, settings: SettingsDep) -> HTMLResponse:
     )
 
 
-@router.get("/matrix/grid")
+@router.get("/routing/grid")
 def matrix_grid(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
     """The grid alone: htmx reloads it every few seconds."""
     return _grid(request, session, settings)
 
 
-@router.post("/matrix/select")
+@router.post("/routing/select")
 def matrix_select(
     request: Request,
     session: SessionDep,
@@ -82,5 +88,11 @@ def _grid(
     request: Request, session: SessionDep, settings: SettingsDep, error: str | None = None
 ) -> HTMLResponse:
     return TEMPLATES.TemplateResponse(
-        request, "_matrix_grid.html", {"matrix": _matrix(session, settings), "error": error}
+        request, "_routing_grid.html", {"error": error, **_grid_context(session, settings)}
     )
+
+
+def _grid_context(session: SessionDep, settings: SettingsDep) -> dict[str, object]:
+    """The matrix and the tally of every source (badges in the row and column heads)."""
+    tallies = {s.source_id: s.tally for s in tally.list_states(session)}
+    return {"matrix": _matrix(session, settings), "tallies": tallies}

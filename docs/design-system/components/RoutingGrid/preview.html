@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoutingGrid</title>
+<link rel="stylesheet" href="../../../../core/src/osmiracore/web/static/fonts.css">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+</head>
+<body style="margin:0;background:var(--bg-0)">
+<div class="os-root os-stack" style="padding:20px">
+<section class="os-panel"><div class="os-panel__body os-stack">
+<div class="os-table__scroll">
+<table class="os-routing">
+<thead><tr>
+<th class="os-routing__corner">Source \ Output</th>
+<th><div class="os-routing__head"><span class="os-routing__id"><span class="os-dot os-dot--success"></span>cam-op1 <span class="os-tally os-tally--program">ON AIR</span></span><span class="os-routing__meta">Out 1 · Op 1</span><span class="os-routing__meta">HDMI-A-1 1920x1080@50</span></div></th>
+<th><div class="os-routing__head"><span class="os-routing__id"><span class="os-dot os-dot--success"></span>cam-op1</span><span class="os-routing__meta">Out 2 · Op 1</span><span class="os-routing__meta os-routing__meta--warning">No screen</span></div></th>
+<th><div class="os-routing__head"><span class="os-routing__id"><span class="os-dot"></span>cam-op2</span><span class="os-routing__meta">Out 1 · Op 2</span></div></th>
+</tr></thead>
+<tbody>
+<tr><th><span class="os-routing__name">CAM 1 <span class="os-tally os-tally--program">ON AIR</span></span><span class="os-routing__meta os-mono">cam1</span></th><td><button class="os-route os-route--shown" title="shown"></button></td><td><button class="os-route os-route--ready"></button></td><td><button class="os-route os-route--idle"></button></td></tr>
+<tr><th><span class="os-routing__name">CAM 2 <span class="os-tally os-tally--preview">PVW</span></span><span class="os-routing__meta os-mono">cam2</span></th><td><button class="os-route os-route--ready"></button></td><td><button class="os-route os-route--pending"></button></td><td><button class="os-route os-route--pending"></button></td></tr>
+<tr><th><span class="os-routing__name">FR7</span><span class="os-routing__meta os-mono">fr7</span></th><td><button class="os-route os-route--no_signal"></button></td><td><button class="os-route os-route--shown"></button></td><td><span class="os-route os-route--forbidden"></span></td></tr>
+</tbody>
+</table>
+</div>
+<ul class="os-routing__legend">
+<li><span class="os-route os-route--shown"></span>Shown</li><li><span class="os-route os-route--pending"></span>Asked, not shown yet</li><li><span class="os-route os-route--ready"></span>Decoded, immediate switch</li><li><span class="os-route os-route--no_signal"></span>Decoded, no signal</li><li><span class="os-route os-route--idle"></span>Allowed, not decoded</li><li><span class="os-route os-route--forbidden"></span>No view right</li>
+</ul>
+</div></section>
+</div>
+</body>
+</html>
