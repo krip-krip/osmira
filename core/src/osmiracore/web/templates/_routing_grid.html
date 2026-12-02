@@ -1,0 +1,91 @@
+{% import "_ui.html" as ui %}
+{%- set STATE_TEXT = {
+  "shown": "Shown",
+  "pending": "Asked, not shown yet",
+  "ready": "Decoded, immediate switch",
+  "no_signal": "Decoded, no signal",
+  "idle": "Allowed, not decoded",
+  "forbidden": "No view right",
+} -%}
+{#- Reloaded every second: switches made elsewhere (API, gamepad) and the
+    instances' acknowledgements show up quickly. While a switch waits for
+    the acknowledgement of an online instance (orange cell), every 300 ms:
+    the instance answers in about 0.2 s, the page should not add a second to
+    it. An offline instance cannot answer: 1 s.
+    A cell reacts on press (pointerdown), not on click: a click is lost when
+    the grid is replaced between press and release. Keyboard: click with
+    detail 0. htmx reads a filter name `x` as `event.x ? event.x :
+    window.x`: a value 0 is lost, hence `buttons==1` and `!detail`. While a click is sent, the polls wait (hx-sync on #grid), so an
+    older grid cannot come back over the answer.
+    Sources are rows, destinations (instance outputs) are columns. -#}
+{%- set ns = namespace(pending=false) -%}
+{%- for dest in matrix.destinations if dest.online and "pending" in dest.cells.values() -%}
+  {%- set ns.pending = true -%}
+{%- endfor -%}
+<div id="grid" class="os-stack" hx-get="/routing/grid" hx-trigger="every {{ '300ms' if ns.pending else '1s' }}" hx-swap="outerHTML">
+  {% if error %}{% call ui.alert("danger") %}{{ error }}{% endcall %}{% endif %}
+  {% if not matrix.sources or not matrix.destinations %}
+    <div>
+      {% if not matrix.sources %}No source yet: <a href="/sources/new">add one</a>. {% endif %}
+      {% if not matrix.destinations %}No instance output yet: add an instance on the <a href="/nodes">Nodes</a> page.{% endif %}
+    </div>
+  {% else %}
+  <div class="os-table__scroll">
+    <table class="os-routing">
+      <thead>
+        <tr>
+          <th class="os-routing__corner">Source \ Output</th>
+          {% for dest in matrix.destinations %}
+            <th title="{{ dest.instance_label }}">
+              <div class="os-routing__head">
+                <span class="os-routing__id"><span class="os-dot{% if dest.online %} os-dot--success{% endif %}"
+                      title="{{ 'online' if dest.online else 'offline' }}"></span>{{ dest.instance_id }}
+                  {%- if dest.online and dest.shown %} {{ ui.tally(tallies.get(dest.shown), short=true) }}{% endif %}</span>
+                <span class="os-routing__meta">Out {{ dest.output }} · {{ dest.instance_label }}</span>
+                {% if dest.online and dest.connected is false %}
+                  <span class="os-routing__meta os-routing__meta--warning" title="no screen found when the player started; the choice is kept">No screen</span>
+                {% elif dest.online and dest.screen %}
+                  <span class="os-routing__meta os-mono" title="screen of this output">{{ dest.screen }}</span>
+                {% endif %}
+                {% if dest.online and dest.connected is not false and dest.shown and dest.selected and dest.shown != dest.selected %}
+                  <span class="os-routing__meta os-routing__meta--warning" title="source actually on this output">Showing {{ dest.shown }}</span>
+                {% endif %}
+              </div>
+            </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for source in matrix.sources %}
+        <tr>
+          <th scope="row">
+            <span class="os-routing__name">{{ source.label }} {{ ui.tally(tallies.get(source.source_id), short=true) }}</span>
+            <span class="os-routing__meta os-mono">{{ source.source_id }}</span>
+          </th>
+          {% for dest in matrix.destinations %}
+            {% set state = dest.cells.get(source.source_id, "forbidden") %}
+            {% set what = source.label ~ " → " ~ dest.instance_id ~ " out " ~ dest.output ~ ": " ~ STATE_TEXT[state] %}
+            <td>
+              {% if state != "forbidden" %}
+                <button class="os-route os-route--{{ state }}" title="{{ what }}" aria-label="{{ what }}"
+                        hx-post="/routing/select" hx-target="#grid" hx-swap="outerHTML"
+                        hx-trigger="pointerdown[buttons==1], click[!detail]" hx-sync="#grid:replace"
+                        hx-vals='{"instance_id": "{{ dest.instance_id }}", "output": "{{ dest.output }}", "source_id": "{{ source.source_id }}"}'
+                        aria-pressed="{{ 'true' if state == 'shown' else 'false' }}"></button>
+              {% else %}
+                <span class="os-route os-route--forbidden" title="{{ what }}" aria-label="{{ what }}"></span>
+              {% endif %}
+            </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <ul class="os-routing__legend" aria-label="Legend">
+    {% for state in ("shown", "pending", "ready", "no_signal", "idle", "forbidden") %}
+      <li><span class="os-route os-route--{{ state }}"></span>{{ STATE_TEXT[state] }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
