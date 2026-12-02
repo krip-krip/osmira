@@ -1,91 +1,117 @@
 {% extends "base.html" %}
-{% block title %}{{ "New source" if is_new else form.id }}{% endblock %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ "Add source" if is_new else form.id }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/sources">Sources</a> /</p>
-<h1>{{ "New source" if is_new else "Source " ~ form.id }}</h1>
+<a class="os-btn os-btn--ghost os-btn--sm" href="/sources">← Sources</a>
+<header class="os-page-header">
+  <div>
+    <h1 class="os-page-header__title">{{ "Add source" if is_new else form.label or form.id }}</h1>
+    <p class="os-page-header__desc">A stream received by the instances: a camera, an encoder, a test pattern. A source with a driver is a camera the instances can drive.</p>
+  </div>
+</header>
+<div class="os-stack">
 {% include "_errors.html" %}
-<form method="post" class="form">
+<form method="post" class="os-stack">
   {% include "_source_via.html" %}
 
-  <fieldset>
-    <legend>Source</legend>
-    <label>Id
+  <section class="os-panel">
+    <div class="os-panel__header"><h2 class="os-panel__title">Source</h2></div>
+    <div class="os-panel__body os-fields">
       {% if is_new %}
-        <input name="id" value="{{ form.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" placeholder="cam1">
-        <small>Letters, digits, - and _. Cannot be changed later.</small>
+        {% call ui.field("id", "ID", help="Cannot be changed later.",
+                         info="Unique name of the source in the system: letters, digits, - and _ (32 at most).",
+                         example="cam1") %}
+          <input id="id" name="id" value="{{ form.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" class="os-mono" autocomplete="off">
+        {% endcall %}
       {% else %}
-        <input value="{{ form.id }}" disabled>
+        {{ ui.readonly_field("id", "ID", form.id, "Set at creation, cannot be changed.", mono=true) }}
       {% endif %}
-    </label>
-    <label>Label <input name="label" value="{{ form.label }}" required maxlength="64" placeholder="CAM 1"></label>
-  </fieldset>
-
-  <fieldset>
-    <legend>Stream</legend>
-    <label>Type
-      <select name="type" disabled><option selected>SRT</option></select>
-      <small>Only SRT for now.</small>
-    </label>
-    <label>SRT latency (ms) <input name="latency_ms" value="{{ form.latency_ms }}" type="number" min="0" max="10000"></label>
-    <label>Codec
-      <select name="codec">
-        <option value="" {% if not form.codec %}selected{% endif %}>Auto</option>
-        {% for codec in ("hevc", "h264") %}<option value="{{ codec }}" {% if form.codec == codec %}selected{% endif %}>{{ codec|upper }}</option>{% endfor %}
-      </select>
-    </label>
-    <label>Width <input name="width" value="{{ form.width }}" type="number" min="1" placeholder="auto"></label>
-    <label>Height <input name="height" value="{{ form.height }}" type="number" min="1" placeholder="auto"></label>
-    <label>Frame rate <input name="fps" value="{{ form.fps }}" type="number" min="1" max="120" placeholder="auto"></label>
-    <p class="note wide">
-      Codec, size and frame rate are optional: leave them on <em>auto</em> and the
-      Sources page shows what the instances actually receive. A declared value
-      becomes an expectation: a different stream is flagged.
-    </p>
-  </fieldset>
-
-  <fieldset class="control">
-    <legend>Camera</legend>
-    <label class="check wide">
-      <input type="checkbox" name="controllable" value="true" {% if form.controllable %}checked{% endif %}>
-      Controllable (PTZ camera): the instances with the <em>control</em> right drive it
-    </label>
-    <div class="contents control-fields">
-    <label>Driver
-      <select name="driver" hx-post="/sources/driver-options" hx-include="closest form"
-              hx-target="#driver-options" hx-swap="outerHTML">
-        <option value="none" {% if form.driver == "none" %}selected{% endif %}>none (no PTZ control)</option>
-        {% for d in drivers.values() %}
-          <option value="{{ d.name }}" {% if form.driver == d.name %}selected{% endif %}>{{ d.label or d.name }} · {{ d.name }}{% if d.declarative %} (Core){% endif %}</option>
-        {% endfor %}
-        {% if form.driver != "none" and form.driver not in drivers %}
-          <option value="{{ form.driver }}" selected>{{ form.driver }} (not reported by any instance)</option>
-        {% endif %}
-      </select>
-      <small>Drivers written in the Core (<a href="/drivers">Drivers</a> page) and drivers built into the agents that reported them.</small>
-    </label>
-    <label>Host <input name="host" value="{{ form.host }}" placeholder="192.168.105.51"></label>
-    <label>Port <input name="port" value="{{ form.port }}" type="number" min="1" max="65535" placeholder="driver default"></label>
-    <label>Username <input name="username" value="{{ form.username }}" autocomplete="off"></label>
-    <label>Password
-      <input name="password" type="password" autocomplete="new-password"
-             placeholder="{{ 'unchanged (set)' if password_set else 'not set' }}">
-      {% if password_set %}<span class="check"><input type="checkbox" name="clear_password"> clear the stored password</span>{% endif %}
-      <small>Never displayed. Leave empty to keep the current one.</small>
-    </label>
-    {% include "_driver_options.html" %}
+      {% call ui.field("label", "Label", info="Name shown in the interface and, by default, under the picture (UMD).",
+                       example="CAM 1") %}
+        <input id="label" name="label" value="{{ form.label }}" required maxlength="64">
+      {% endcall %}
     </div>
-  </fieldset>
+  </section>
 
-  <div class="buttons">
-    <button type="submit" class="primary">{{ "Create" if is_new else "Save" }}</button>
-    <a class="button" href="/sources">Cancel</a>
+  <section class="os-panel">
+    <div class="os-panel__header"><h2 class="os-panel__title">Stream</h2><span class="os-panel__meta">What the instances should receive</span></div>
+    <div class="os-panel__body os-fields">
+      {{ ui.readonly_field("type", "Type", "SRT", "The only stream type for now.") }}
+      {% call ui.field("latency_ms", "SRT latency (ms)",
+                       info="Buffer the receiver keeps to recover lost packets. Lower is faster, higher survives a worse network.") %}
+        <input id="latency_ms" name="latency_ms" value="{{ form.latency_ms }}" type="number" min="0" max="10000">
+      {% endcall %}
+      {% call ui.field("codec", "Codec", help="Auto: taken from the stream.") %}
+        <select id="codec" name="codec">
+          <option value="" {% if not form.codec %}selected{% endif %}>Auto</option>
+          {% for codec in ("hevc", "h264") %}<option value="{{ codec }}" {% if form.codec == codec %}selected{% endif %}>{{ codec|upper }}</option>{% endfor %}
+        </select>
+      {% endcall %}
+      {% for name, label, attrs in (("width", "Width", 'min="1"'), ("height", "Height", 'min="1"'), ("fps", "Frame rate", 'min="1" max="120"')) %}
+        {% call ui.field(name, label, help="Empty: auto, taken from the stream.",
+                         info="Optional. A declared value becomes an expectation: the Sources page flags a stream that differs.") %}
+          <input id="{{ name }}" name="{{ name }}" value="{{ form[name] }}" type="number" {{ attrs|safe }}>
+        {% endcall %}
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="os-panel source-camera">
+    <div class="os-panel__header"><h2 class="os-panel__title">Camera</h2><span class="os-panel__meta">PTZ control, straight from the node to the camera</span></div>
+    <div class="os-panel__body os-stack">
+      <label class="os-check"><input type="checkbox" name="controllable" value="true" {% if form.controllable %}checked{% endif %}>
+        <span>Controllable (PTZ camera): the instances with the <em>control</em> right drive it</span></label>
+      <div class="os-fields control-fields">
+        {% call ui.field("driver", "Driver", wide=true,
+                         help="Drivers written in the Core (Drivers page) and drivers built into the agents that reported them.") %}
+          <select id="driver" name="driver" hx-post="/sources/driver-options" hx-include="closest form"
+                  hx-target="#driver-options" hx-swap="outerHTML">
+            <option value="none" {% if form.driver == "none" %}selected{% endif %}>None (no PTZ control)</option>
+            {% for d in drivers.values() %}
+              <option value="{{ d.name }}" {% if form.driver == d.name %}selected{% endif %}>{{ d.label or d.name }} · {{ d.name }}{% if d.declarative %} (Core){% endif %}</option>
+            {% endfor %}
+            {% if form.driver != "none" and form.driver not in drivers %}
+              <option value="{{ form.driver }}" selected>{{ form.driver }} (not reported by any instance)</option>
+            {% endif %}
+          </select>
+        {% endcall %}
+        {% call ui.field("host", "Host", info="Address of the camera on the camera network, reached by the node itself.", example="192.168.105.51") %}
+          <input id="host" name="host" value="{{ form.host }}" class="os-mono" autocomplete="off">
+        {% endcall %}
+        {% call ui.field("port", "Port", help="Empty: the driver's default port.") %}
+          <input id="port" name="port" value="{{ form.port }}" type="number" min="1" max="65535">
+        {% endcall %}
+        {% call ui.field("username", "Username") %}
+          <input id="username" name="username" value="{{ form.username }}" autocomplete="off">
+        {% endcall %}
+        {% call ui.field("password", "Password",
+                         help="A password is stored. Leave empty to keep it." if password_set else "No password stored.",
+                         info="Never displayed. Kept in the Core database only.") %}
+          <input id="password" name="password" type="password" autocomplete="new-password">
+        {% endcall %}
+        {% if password_set %}
+          <label class="os-check os-field--wide"><input type="checkbox" name="clear_password"> <span>Clear the stored password</span></label>
+        {% endif %}
+        {% include "_driver_options.html" %}
+      </div>
+    </div>
+  </section>
+
+  <div class="os-form__actions">
+    <button type="submit" class="os-btn os-btn--primary">{{ "Create" if is_new else "Save" }}</button>
+    <a class="os-btn os-btn--secondary" href="/sources">Cancel</a>
   </div>
 </form>
 
 {% if not is_new %}
-<form method="post" action="/sources/{{ form.id }}/delete" class="danger-zone"
-      onsubmit="return confirm('Delete source {{ form.id }}? Its instance rights and matrix selections go with it.')">
-  <button type="submit" class="danger">Delete this source</button>
-</form>
+<section class="os-panel">
+  <div class="os-panel__header"><h2 class="os-panel__title">Delete this source</h2></div>
+  <form method="post" action="/sources/{{ form.id }}/delete" class="os-panel__body os-stack"
+        onsubmit="return confirm('Delete source {{ form.id }}? Its instance rights and matrix selections go with it.')">
+    <div class="os-field__help">Its instance rights and matrix selections go with it.</div>
+    <div><button type="submit" class="os-btn os-btn--danger">Delete source</button></div>
+  </form>
+</section>
 {% endif %}
+</div>
 {% endblock %}

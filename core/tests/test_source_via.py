@@ -267,7 +267,7 @@ def test_via_block_shows_the_computed_url(client, mtx):
     assert "srt://:9000?mode=listener" in listener.text
     assert "Only one" in listener.text  # listener caveat
     assert "Override active" in overridden.text
-    assert "— incomplete settings —" in overridden.text
+    assert "Incomplete settings: no URL yet." in overridden.text
 
 
 def test_create_a_source_via_media_server_from_the_form(client, mtx):
