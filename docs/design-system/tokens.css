@@ -1,0 +1,61 @@
+/* Osmira Graphite — generated from tokens.json */
+:root {
+  --bg-0: #131518;
+  --bg-1: #17191C;
+  --surface-1: #1F2226;
+  --surface-2: #272A2F;
+  --surface-3: #2F3238;
+  --border: #2C3036;
+  --border-strong: #40454D;
+  --text-primary: #E6E8EB;
+  --text-secondary: #9AA0A8;
+  --text-muted: #8D939C;
+  --text-disabled: #4A4F56;
+  --accent: #5B8DEF;
+  --accent-hover: #739EF2;
+  --accent-pressed: #4A7BDC;
+  --on-accent: #0E1A33;
+  --accent-text: #82A8F3;
+  --accent-subtle: #5B8DEF24;
+  --tally-program: #D4393F;
+  --on-tally-program: #FFFFFF;
+  --tally-preview: #46A758;
+  --on-tally-preview: #0B2410;
+  --success: #46A758;
+  --success-bg: #46A75829;
+  --success-text: #6CC77E;
+  --warning: #E2A336;
+  --warning-bg: #E2A33629;
+  --warning-text: #EDB95A;
+  --danger: #E5484D;
+  --danger-bg: #E5484D24;
+  --danger-text: #FF8589;
+  --info: #4CC3D9;
+  --info-bg: #4CC3D924;
+  --info-text: #6FD0E2;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --control-height: 36px;
+  --control-height-sm: 28px;
+  --sidebar-width: 232px;
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+.page-title { font-family: var(--font-sans); font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.3px; }
+.section-title { font-family: var(--font-sans); font-size: 17px; line-height: 24px; font-weight: 600; }
+.panel-title { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 600; }
+.body { font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 400; }
+.body-strong { font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; }
+.label { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
+.overline { font-family: var(--font-sans); font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.4px; }
+.metric { font-family: var(--font-sans); font-size: 22px; line-height: 28px; font-weight: 600; }
+.timecode { font-family: var(--font-mono); font-size: 24px; line-height: 28px; font-weight: 500; letter-spacing: 0.5px; }
+.code { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 400; }

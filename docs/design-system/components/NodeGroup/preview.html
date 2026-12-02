@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NodeGroup</title>
+<link rel="stylesheet" href="../../../../core/src/osmiracore/web/static/fonts.css">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+</head>
+<body style="margin:0;background:var(--bg-0)">
+<div class="os-root" style="padding:20px;display:flex;flex-direction:column;gap:12px">
+
+<section class="os-node" aria-label="Node panelTest">
+<div class="os-node__head">
+<div class="os-node__id"><span class="os-dot os-dot--success" aria-hidden="true"></span><div><div class="os-node__name">panelTest</div><div class="os-node__platform">Raspberry Pi 4 · Linux</div></div></div>
+<div class="os-node__stats">
+<div class="os-stat"><span class="os-stat__label">CPU</span><span class="os-stat__value">38 %</span><div class="os-stat__track"><span class="on"></span><span class="on"></span><span></span><span></span><span></span></div></div>
+<div class="os-stat"><span class="os-stat__label">Temp</span><span class="os-stat__value" style="color:var(--warning-text)">64 °C</span><div class="os-stat__track"><span class="warn"></span><span class="warn"></span><span class="warn"></span><span class="warn"></span><span></span></div></div>
+<div class="os-stat"><span class="os-stat__label">Decoders</span><span class="os-stat__value">3 / 4</span><div class="os-stat__track"><span class="on"></span><span class="on"></span><span class="on"></span><span></span></div></div>
+<div class="os-stat"><span class="os-stat__label">Heartbeat</span><span class="os-stat__value">2 s ago</span></div>
+</div>
+<div class="os-node__actions"><button type="button" class="os-btn os-btn--ghost os-btn--sm">Details</button></div>
+</div>
+<div class="os-node__body">
+<article class="os-instance">
+<div class="os-instance__head"><div><div class="os-instance__name">cam-op1</div><div class="os-instance__module">osmiracam</div></div><span class="os-badge os-badge--success">Running</span></div>
+<div class="os-instance__facts">
+<div class="os-stat"><span class="os-stat__label">Decoding</span><span class="os-stat__value">3 sources</span></div>
+<div class="os-stat"><span class="os-stat__label">Latency</span><span class="os-stat__value">118 ms</span></div>
+<div class="os-stat"><span class="os-stat__label">Controller</span><span class="os-stat__value">Connected</span></div>
+</div>
+<div class="os-instance__outputs">
+<span class="os-out"><span class="os-tally os-tally--program">ON AIR</span><b>HDMI 1</b> CAM 2</span>
+<span class="os-out"><span class="os-tally os-tally--preview">PVW</span><b>HDMI 2</b> CAM 4</span>
+</div>
+</article>
+<article class="os-instance">
+<div class="os-instance__head"><div><div class="os-instance__name">enc-studio</div><div class="os-instance__module">encoder</div></div><span class="os-badge os-badge--success">Running</span></div>
+<div class="os-instance__facts">
+<div class="os-stat"><span class="os-stat__label">Encoding</span><span class="os-stat__value">1080p50</span></div>
+<div class="os-stat"><span class="os-stat__label">Bitrate</span><span class="os-stat__value">8 Mb/s</span></div>
+<div class="os-stat"><span class="os-stat__label">Dropped</span><span class="os-stat__value">0</span></div>
+</div>
+<div class="os-instance__outputs"><span class="os-out"><b>SRT</b> → mtx-site1</span></div>
+</article>
+<button type="button" class="os-instance os-instance--add">+ Add instance</button>
+</div>
+</section>
+
+<section class="os-node" aria-label="Node site1-srv">
+<div class="os-node__head">
+<div class="os-node__id"><span class="os-dot os-dot--success" aria-hidden="true"></span><div><div class="os-node__name">site1-srv</div><div class="os-node__platform">Linux x86-64</div></div></div>
+<div class="os-node__stats">
+<div class="os-stat"><span class="os-stat__label">CPU</span><span class="os-stat__value">12 %</span><div class="os-stat__track"><span class="on"></span><span></span><span></span><span></span><span></span></div></div>
+<div class="os-stat"><span class="os-stat__label">Network out</span><span class="os-stat__value">96 Mb/s</span></div>
+<div class="os-stat"><span class="os-stat__label">Heartbeat</span><span class="os-stat__value">1 s ago</span></div>
+</div>
+<div class="os-node__actions"><button type="button" class="os-btn os-btn--ghost os-btn--sm">Details</button></div>
+</div>
+<div class="os-node__body">
+<article class="os-instance">
+<div class="os-instance__head"><div><div class="os-instance__name">mtx-site1</div><div class="os-instance__module">mediamtx</div></div><span class="os-badge os-badge--success">Running</span></div>
+<div class="os-instance__facts">
+<div class="os-stat"><span class="os-stat__label">Streams in</span><span class="os-stat__value">6</span></div>
+<div class="os-stat"><span class="os-stat__label">Readers</span><span class="os-stat__value">9</span></div>
+<div class="os-stat"><span class="os-stat__label">Worst RTT</span><span class="os-stat__value">42 ms</span></div>
+</div>
+</article>
+<article class="os-instance">
+<div class="os-instance__head"><div><div class="os-instance__name">mv-1</div><div class="os-instance__module">osmiraview</div></div><span class="os-badge os-badge--warning">Not started</span></div>
+<div class="os-instance__note">The osmiraview adapter is missing on this node.</div>
+</article>
+</div>
+</section>
+
+<section class="os-node os-node--offline" aria-label="Node control-pc">
+<div class="os-node__head">
+<div class="os-node__id"><span class="os-dot" aria-hidden="true"></span><div><div class="os-node__name">control-pc</div><div class="os-node__platform">Windows 11</div></div></div>
+<div class="os-node__stats"><div class="os-stat"><span class="os-stat__label">Last seen</span><span class="os-stat__value">Yesterday 18:12</span></div><div class="os-stat"><span class="os-stat__label">Instances</span><span class="os-stat__value">1 configured</span></div></div>
+<div class="os-node__actions"><span class="os-badge os-badge--neutral">Offline</span></div>
+</div>
+</section>
+
+</div>
+</body>
+</html>

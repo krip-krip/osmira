@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TextField</title>
+<link rel="stylesheet" href="../../../../core/src/osmiracore/web/static/fonts.css">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+</head>
+<body style="margin:0;background:var(--bg-0)">
+<div class="os-root" style="padding:20px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start;min-height:190px">
+<div class="os-field">
+<div class="os-field__labelrow">
+<label for="f1">Instance ID</label>
+<button type="button" class="os-info" aria-label="Help for Instance ID" aria-expanded="true" aria-controls="h1">?</button>
+<div class="os-popover" id="h1" role="tooltip">Unique across the system. Lowercase letters, digits and hyphens.<span class="os-popover__ex">Example: <code>cam-op2</code></span></div>
+</div>
+<input id="f1">
+</div>
+<div class="os-field os-field--error">
+<div class="os-field__labelrow"><label for="f2">Node</label><button type="button" class="os-info" aria-label="Help for Node" aria-expanded="false">?</button></div>
+<input id="f2" value="panelTest2" aria-invalid="true" aria-describedby="e2">
+<span class="os-field__help" id="e2">This node isn't connected to the Core.</span>
+</div>
+<div class="os-field os-field--readonly">
+<div class="os-field__labelrow"><label for="f3">Node ID</label><span class="os-field__lock"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Read-only</span></div>
+<input id="f3" value="panelTest" readonly class="os-mono">
+<span class="os-field__help">Set by the agent from the hostname.</span>
+</div>
+</div>
+</body>
+</html>

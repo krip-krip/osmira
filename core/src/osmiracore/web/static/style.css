@@ -11,7 +11,7 @@
   /* Matrix cells: shown (accent blue), pending, decoded with / without signal. */
   --cell-pending: #f08a24;
   --cell-ready: #2fae5a;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);  /* tokens.css */
 }
 
 @media (prefers-color-scheme: light) {
@@ -62,7 +62,7 @@ th.dest { padding: 0 0.3rem 0.3rem; min-width: 5.5rem; vertical-align: bottom; l
 th.dest span { display: block; }
 th.dest span.instance-id { white-space: nowrap; }
 th.dest .dot { display: inline-block; }
-.instance-id, .node-id { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.9rem; }
+.instance-id, .node-id { font-family: var(--font-mono); font-size: 0.9rem; }
 .output, .source-id, .instance-label { color: var(--muted); font-weight: 400; font-size: 0.8rem; }
 /* Output state reported by the instance: screen, source actually shown. */
 th.dest .screen { font-weight: 400; font-size: 0.75rem; white-space: nowrap; }
@@ -97,7 +97,7 @@ button.cell:focus-visible { outline: 2px solid var(--text); outline-offset: -2px
 .crumbs { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .crumbs a { color: var(--muted); }
 .muted { color: var(--muted); }
-.mono, code { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.85rem; }
+.mono, code { font-family: var(--font-mono); font-size: 0.85rem; }
 .error ul { margin: 0; padding-left: 1.2rem; }
 
 table.list { border-collapse: collapse; min-width: 40rem; }

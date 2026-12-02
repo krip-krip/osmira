@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}OsmiraCore{% endblock %} · OsmiraCore</title>
+  {# Design system (docs/design-system/) first; style.css still styles the pages until they move to it. #}
+  <link rel="stylesheet" href="{{ static_url("fonts.css") }}">
+  <link rel="stylesheet" href="{{ static_url("tokens.css") }}">
+  <link rel="stylesheet" href="{{ static_url("components.css") }}">
   <link rel="stylesheet" href="{{ static_url("style.css") }}">
   {# htmx 2.0.4, served locally: the interface works without Internet access. #}
   <script src="{{ static_url("htmx.min.js") }}" defer></script>
