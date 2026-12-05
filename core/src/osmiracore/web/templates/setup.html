@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Core setup{% endblock %}
+{% block content %}
+<header class="os-page-header">
+  <div>
+    <h1 class="os-page-header__title">Core setup</h1>
+    <p class="os-page-header__desc">How this Core runs. The values come from environment variables read at start; change them and restart the Core.</p>
+  </div>
+</header>
+<div class="os-stack">
+  <section class="os-panel">
+    <div class="os-panel__header"><h2 class="os-panel__title">Core</h2></div>
+    <div class="os-panel__body os-fields">
+      {{ ui.readonly_field("version", "Version", core_version, "Version of the osmiracore package.", mono=true) }}
+      {{ ui.readonly_field("db_path", "Database", settings.db_path, "SQLite file, set by OSMIRACORE_DB_PATH.", mono=true) }}
+      {{ ui.readonly_field("online_timeout", "Online timeout", settings.online_timeout_s ~ " s", "A node is offline when its last status is older than this. Set by OSMIRACORE_ONLINE_TIMEOUT_S.") }}
+    </div>
+  </section>
+  <section class="os-panel">
+    <div class="os-panel__header"><h2 class="os-panel__title">SRT statistics</h2><span class="os-panel__meta">Read in the media servers (ADR 0010)</span></div>
+    <div class="os-panel__body os-fields">
+      {{ ui.readonly_field("srt_collector", "Collection", "On" if settings.srt_collector else "Off", "Set by OSMIRACORE_SRT_COLLECTOR (0 turns it off).") }}
+      {{ ui.readonly_field("srt_interval", "Interval", settings.srt_interval_s ~ " s", "Time between two readings. Set by OSMIRACORE_SRT_INTERVAL_S.") }}
+      {{ ui.readonly_field("srt_retention", "Kept for", settings.srt_retention_days ~ " days", "Older statistics are deleted. Set by OSMIRACORE_SRT_RETENTION_DAYS.") }}
+    </div>
+  </section>
+</div>
+{% endblock %}

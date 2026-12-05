@@ -58,7 +58,7 @@ Core l'affiche (en ligne / hors ligne).
 
 Identifiant du node : `node_id` dans `agent.toml` (`station_id` accepté),
 ou à défaut le **hostname** du Pi. L'instance (ex. `cam-op1`) est créée dans
-le Core, page Instances, sur ce node.
+le Core, page Nodes (« Add instance » sur ce node).
 
 Chaque connexion SRT est signée avec l'identifiant du poste
 (`streamid=read:cam1:::instance=cam-op1`) : le Core attribue ainsi les

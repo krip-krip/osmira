@@ -156,9 +156,11 @@ def test_node_list_shows_capacity(client):
     client.post("/nodes/new", data=NODE_FORM)
     client.post("/instances/new", data=INSTANCE_FORM)
 
+    client.post("/api/nodes/panelTest/status", json={"agent_version": "0.1.0"})
+
     page = client.get("/nodes").text
 
-    assert "Pi 1" in page and "0 / 4" in page and "1 / 2" in page
+    assert "Pi 1" in page and "0 / 4" in page and "1 / 2" in page  # decoders, outputs
 
 
 def test_node_with_instances_is_not_deleted(client):

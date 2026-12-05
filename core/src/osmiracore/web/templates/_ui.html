@@ -1,0 +1,30 @@
+{#- Small pieces of the design system (docs/design-system/), imported by the pages:
+    {% import "_ui.html" as ui %} -#}
+
+{% macro lock_icon() -%}
+<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+{%- endmacro %}
+
+{% macro error_icon() -%}
+<svg class="os-badge__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
+{%- endmacro %}
+
+{#- A read-only value (TextField, os-field--readonly): no field box, a lock, where it comes from. -#}
+{% macro readonly_field(id, label, value, help, mono=false) -%}
+<div class="os-field os-field--readonly">
+  <div class="os-field__labelrow"><label for="{{ id }}">{{ label }}</label><span class="os-field__lock">{{ lock_icon() }}Read-only</span></div>
+  <input id="{{ id }}" value="{{ value }}" readonly{% if mono %} class="os-mono"{% endif %}>
+  <span class="os-field__help">{{ help }}</span>
+</div>
+{%- endmacro %}
+
+{#- StatusBadge: kind = success | warning | danger | info | neutral; danger carries the error icon. -#}
+{% macro badge(kind, text, title=none) -%}
+<span class="os-badge os-badge--{{ kind }}"{% if title %} title="{{ title }}"{% endif %}>{% if kind == "danger" %}{{ error_icon() }}{% endif %}{{ text }}</span>
+{%- endmacro %}
+
+{#- TallyBadge: tally = pgm | pvw | off (nothing). -#}
+{% macro tally(value, short=false) -%}
+{% if value == "pgm" %}<span class="os-tally os-tally--program">ON AIR</span>
+{%- elif value == "pvw" %}<span class="os-tally os-tally--preview">{{ "PVW" if short else "PREVIEW" }}</span>{% endif %}
+{%- endmacro %}

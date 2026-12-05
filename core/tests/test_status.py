@@ -133,26 +133,34 @@ def test_matrix_shows_online_instances(setup):
 
 
 def test_nodes_page_shows_status_and_hardware(setup):
-    assert "never seen" in setup.get("/nodes").text
+    before = setup.get("/nodes").text
+    assert "os-node--offline" in before and "never" in before
 
     post_status(setup, status_body(current_version(setup)))
-    table = setup.get("/nodes/table").text
+    groups = setup.get("/nodes/groups").text
 
-    assert 'class="dot online"' in table
-    assert "Raspberry Pi 4 Model B Rev 1.5" in table
-    assert "✓ up to date" in table
-    assert "0.1.0" in table
-    assert "panelTest</a>" in table and "running" in table  # its instance
-    assert 'hx-trigger="every 5s"' in table
+    assert "os-dot--success" in groups and "os-node--offline" not in groups
+    assert "Raspberry Pi 4 Model B Rev 1.5" in groups
+    assert "Config outdated" not in groups
+    assert "agent 0.1.0" in groups
+    assert 'href="/instances/panelTest"' in groups and "Running" in groups  # its instance
+    assert 'hx-trigger="every 5s"' in groups
 
 
-def test_instances_page_shows_the_state_reported_by_the_node(setup):
-    assert "node offline" in setup.get("/instances/table").text
+def test_nodes_page_says_when_the_config_is_outdated(setup):
+    post_status(setup, status_body("old"))
+
+    assert "Config outdated" in setup.get("/nodes/groups").text
+
+
+def test_nodes_page_shows_the_state_reported_by_the_node(setup):
+    before = setup.get("/nodes/groups").text
+    assert "Offline" in before and 'href="/instances/panelTest"' not in before  # folded
 
     post_status(setup, status_body())
 
-    table = setup.get("/instances/table").text
-    assert "running" in table and "cam1" in table
+    groups = setup.get("/nodes/groups").text
+    assert "Running" in groups and "<b>Out 1</b> CAM 1" in groups
 
 
 def two_output_body() -> dict:
@@ -237,13 +245,14 @@ def test_older_agent_gives_output_1_only(setup):
     assert (dest["connected"], dest["screen"], dest["shown"]) == (None, None, "cam1")
 
 
-def test_instances_page_lists_each_output(two_outputs):
+def test_nodes_page_lists_each_output(two_outputs):
     post_status(two_outputs, two_output_body())
 
-    table = two_outputs.get("/instances/table").text
+    groups = two_outputs.get("/nodes/groups").text
 
-    assert "out 1 :" in table and "HDMI-A-1 1920x1080@50" in table
-    assert "out 2 :" in table and "no screen" in table and "(cam2 kept)" in table
+    assert 'title="HDMI-A-1 1920x1080@50"><b>Out 1</b>' in groups
+    assert '<b>Out 2</b> <span class="os-out__problem">No screen</span>' in groups
+    assert "cam2 kept" in groups
 
 
 def test_status_is_deleted_with_its_node(setup):

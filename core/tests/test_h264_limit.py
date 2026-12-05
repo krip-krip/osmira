@@ -95,7 +95,7 @@ def test_codec_reported_by_an_instance_counts(setup):
     ).status_code in (200, 204)
 
     assert put_right(setup, "h1", 2).status_code == 409
-    nodes_page = setup.get("/nodes/table").text
+    nodes_page = setup.get("/nodes/groups").text
     assert "H.264 1 / 1" in nodes_page
 
 
@@ -111,7 +111,10 @@ def test_codec_learnt_later_shows_a_warning(setup):
     page = setup.get("/instances/cam-op1/rights").text
     assert "H.264 <strong>2</strong> of 1" in page
     assert "too many" in page
-    assert 'class="sub warn"' in setup.get("/nodes/table").text
+    report = {"agent_version": "0.1.0", "player": {"running": True}}
+    setup.post("/api/nodes/panelTest/status", json=node_status("cam-op1", report))
+    groups = setup.get("/nodes/groups").text
+    assert "H.264 2 / 1" in groups and "os-stat__value--warning" in groups
 
 
 def test_moving_an_instance_checks_the_target_node(setup):

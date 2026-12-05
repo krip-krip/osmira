@@ -1,0 +1,71 @@
+{#- Reloaded every 5 s: node health and instance states follow the heartbeats.
+    Order is stable (nodes and instances by id): nothing moves on its own. -#}
+{% import "_ui.html" as ui %}
+{% macro stat(s) -%}
+<div class="os-stat"{% if s.title %} title="{{ s.title }}"{% endif %}>
+  <span class="os-stat__label">{{ s.label }}</span>
+  <span class="os-stat__value{% if s.warn %} os-stat__value--warning{% endif %}">{{ s.value }}</span>
+  {%- if s.segments %}<div class="os-stat__track">{% for seg in s.segments %}<span{% if seg %} class="{{ seg }}"{% endif %}></span>{% endfor %}</div>{% endif %}
+</div>
+{%- endmacro %}
+{% macro card(c) -%}
+<a class="os-instance" href="{{ c.href }}" aria-label="Instance {{ c.id }}">
+  <div class="os-instance__head">
+    <div><div class="os-instance__name">{{ c.id }}</div><div class="os-instance__module">{{ c.module }}</div></div>
+    {{ ui.badge(c.badge.kind, c.badge.text, c.badge.title) }}
+  </div>
+  {%- if c.facts %}
+  <div class="os-instance__facts">{% for f in c.facts %}{{ stat(f) }}{% endfor %}</div>
+  {%- endif %}
+  {%- if c.note %}<div class="os-instance__note">{{ c.note }}</div>{% endif %}
+  {%- if c.outputs %}
+  <div class="os-instance__outputs">
+    {%- for o in c.outputs %}
+    <span class="os-out"{% if o.title %} title="{{ o.title }}"{% endif %}>{{ ui.tally(o.tally, short=true) }}<b>Out {{ o.output }}</b>{% if o.problem %} <span class="os-out__problem">{{ o.text }}</span>{% else %} {{ o.text }}{% endif %}</span>
+    {%- endfor %}
+  </div>
+  {%- endif %}
+</a>
+{%- endmacro %}
+<div id="node-groups" class="os-stack" hx-get="/nodes/groups" hx-trigger="every 5s" hx-swap="outerHTML">
+{% if not groups and not direct %}
+  <section class="os-panel"><div class="os-panel__body">No node yet. Add one, then start its agent with the same node ID.</div></section>
+{% endif %}
+{% for g in groups %}
+<section class="os-node{% if not g.online %} os-node--offline{% endif %}" aria-label="Node {{ g.id }}">
+  <div class="os-node__head">
+    <div class="os-node__id">
+      <span class="os-dot{% if g.online %} os-dot--success{% endif %}" aria-hidden="true"></span>
+      <div>
+        <div class="os-node__name">{{ g.label or g.id }}</div>
+        <div class="os-node__platform"><span class="os-mono">{{ g.id }}</span>{% if g.platform %} · {{ g.platform }}{% endif %}</div>
+      </div>
+    </div>
+    <div class="os-node__stats">{% for s in g.stats %}{{ stat(s) }}{% endfor %}</div>
+    <div class="os-node__actions">
+      {% if g.badge %}{{ ui.badge(g.badge.kind, g.badge.text, g.badge.title) }}{% endif %}
+      <a class="os-btn os-btn--ghost os-btn--sm" href="/nodes/{{ g.id }}/metrics">Metrics</a>
+      <a class="os-btn os-btn--ghost os-btn--sm" href="/nodes/{{ g.id }}">Details</a>
+    </div>
+  </div>
+  {% if g.online %}
+  <div class="os-node__body">
+    {% for c in g.instances %}{{ card(c) }}{% endfor %}
+    <a class="os-instance os-instance--add" href="/instances/new?node_id={{ g.id }}">+ Add instance</a>
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+<section class="os-node" aria-label="Direct instances">
+  <div class="os-node__head">
+    <div class="os-node__id"><div>
+      <div class="os-node__name">Direct instances</div>
+      <div class="os-node__platform">Reached by the Core itself, without an agent</div>
+    </div></div>
+  </div>
+  <div class="os-node__body">
+    {% for c in direct %}{{ card(c) }}{% endfor %}
+    <a class="os-instance os-instance--add" href="/media-servers/new">+ Add media server</a>
+  </div>
+</section>
+</div>

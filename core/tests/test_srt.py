@@ -379,7 +379,7 @@ def test_media_server_pages(setup):
     client, collector = setup
     collect(client, collector, now=time.time())
 
-    listing = client.get("/media-servers").text
+    listing = client.get("/nodes/groups").text
     created = client.post(
         "/media-servers/new",
         data={"id": "mtx2", "label": "Backup", "api_url": "http://10.0.0.2:9997", "enabled": "on"},
@@ -389,7 +389,7 @@ def test_media_server_pages(setup):
         "/media-servers/new", data={"id": "bad", "label": "x", "api_url": "ftp://x"}
     )
 
-    assert "reachable" in listing and "v1.21.4" in listing
+    assert "Reachable" in listing and "v1.21.4" in listing
     assert created.status_code == 303
     assert client.get("/api/instances/mtx2").json()["enabled"] is True
     assert refused.status_code == 422

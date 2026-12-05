@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ "New instance" if is_new else form.id }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/instances">Instances</a> /</p>
+<p class="crumbs"><a href="/nodes">Nodes</a> /</p>
 <h1>{{ "New instance" if is_new else "Instance " ~ form.id }}</h1>
 {% include "_errors.html" %}
 <form method="post" class="form">
@@ -53,7 +53,7 @@
   </fieldset>
   <div class="buttons">
     <button type="submit" class="primary">{{ "Create" if is_new else "Save" }}</button>
-    <a class="button" href="/instances">Cancel</a>
+    <a class="button" href="/nodes">Cancel</a>
     {% if not is_new %}<a class="button" href="/instances/{{ form.id }}/rights">Sources &amp; rights</a>{% endif %}
   </div>
 </form>
