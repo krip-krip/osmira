@@ -54,7 +54,15 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - [x] `ptzview` : plusieurs sorties vidéo (`outputs`, `/output/M/select/N`),
   essayé avec un seul écran.
 - [x] Agent : une caméra par sortie (sélections du Core pour chaque sortie).
-- [ ] Essai à deux écrans (deux sorties HDMI du Pi 4).
+- [x] Essai à deux écrans (deux sorties HDMI du Pi 4) : les deux en
+  1920x1080@50 le 2026-12-07, une fois l'EDID de l'écran lu sur les deux ports.
+- [ ] Lecteur : si le mode demandé (`hdmi_mode`) n'existe pas sur un écran,
+  prendre son mode préféré (et le journaliser) au lieu de laisser la sortie
+  éteinte. Vu le 2026-12-07 : écran sur une autre entrée au démarrage, pas
+  d'EDID, modes de secours seulement (1024x768 au mieux).
+- [ ] Lecteur : relire les écrans quand on en branche un (hotplug) ;
+  aujourd'hui les modes ne sont lus qu'au démarrage du lecteur, il faut
+  redémarrer l'agent.
 - [x] Core : état de chaque sortie dans l'interface (matrice : écran, « no screen »,
   « showing … » ; page Stations : une ligne par sortie).
 - [x] Core : fermer les flux SSE à l'arrêt (l'ancien processus uvicorn
@@ -142,6 +150,9 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
   `mesures/2026-12-01-h264-decode-pi4.md`).
 - [x] Core : limite de décodages H.264 par node (`max_h264_decoders`, 1 par
   défaut, ADR 0020), avertissement si un codec appris ensuite la dépasse.
+- [x] Fenêtre de décodage (ADR 0022) : autant de sources que voulu par
+  opérateur, la source affichée et ses deux voisines décodées
+  (`mesures/2026-12-07-decoding-window.md`).
 - [ ] Pilote Canon (déclaratif si son API HTTP le permet) ; pilote VISCA over
   IP (multi-marques, focus en vitesse sur la FR7).
 - [ ] Pupitre du fabricant (AW-RP150…) : comme entrée d'Osmira ou en cohabitation.
