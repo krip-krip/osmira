@@ -98,13 +98,14 @@ class FakePlayer:
         self.status = PLAYER_STATUS
         self.down = False
         self.old_version = False  # player without /input
+        self.repointed: dict[int, int] = {}  # slot -> sources set live (each one connects)
 
     def handler(self, request: httpx2.Request) -> httpx2.Response:
         if self.down:
             raise httpx2.ConnectError("connection refused")
         path = request.url.path
         if path == "/status":
-            return httpx2.Response(200, json=self.status)
+            return httpx2.Response(200, json=self._status())
         if path.startswith("/tally/"):
             _, _, slot_text, state = path.split("/")
             self.tallies.append((int(slot_text), state))
@@ -115,6 +116,7 @@ class FakePlayer:
             if self.old_version:
                 return httpx2.Response(404, json={"ok": False})
             self.inputs.append((slot, form["url"], int(form["latency_ms"])))
+            self.repointed[slot] = self.repointed.get(slot, 0) + 1
         elif path.startswith("/label/"):
             self.labels.append((slot, form["text"]))
         elif path.startswith("/output/"):
@@ -122,6 +124,14 @@ class FakePlayer:
         else:
             self.selects.append(slot)
         return httpx2.Response(200, json={})
+
+    def _status(self) -> dict:
+        """An input set live connects again at once: one more connection."""
+        cameras = [
+            {**c, "connects": c.get("connects", 0) + self.repointed.get(c.get("cam", 0), 0)}
+            for c in self.status.get("cameras", [])
+        ]
+        return {**self.status, "cameras": cameras} if "cameras" in self.status else self.status
 
 
 def ptz_cam(n: int, fps: float) -> dict:

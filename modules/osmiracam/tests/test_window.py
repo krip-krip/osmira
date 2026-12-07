@@ -31,23 +31,32 @@ def url(source_id: str) -> str:
 
 class SlowPlayer(FakePlayer):
     """An input pointed at a new source is not decoded until the test says so
-    (`ready`), or fails at once (`fail`)."""
+    (`ready`), or fails at once (`fail`). Meanwhile it reports "connecting",
+    or, with `stale`, what it said about its previous source (as the real
+    player does until it reconnects): its state, error and codec."""
 
     def __init__(self) -> None:
         super().__init__()
         self.ready = {1, 2, 3, 4}
         self.fail = False
+        self.stale: dict[str, object] | None = None
 
     def handler(self, request: httpx2.Request) -> httpx2.Response:
         path = request.url.path
         if path == "/status" and not self.down:
             cams = []
             for n in range(1, 5):
-                entry = ptz_cam(n, 50.0)
+                # One connection per source the input was pointed at, once decoded.
+                connects = self.repointed.get(n, 0)
+                entry = ptz_cam(n, 50.0) | {"connects": connects + 1, "codec": "hevc"}
                 if n not in self.ready:
-                    entry |= {"state": "connecting", "signal": False}
-                    if self.fail:
+                    entry["connects"] = connects
+                    if self.stale is not None:
+                        entry |= self.stale
+                    elif self.fail:
                         entry |= {"state": "waiting", "last_error": "connection refused"}
+                    else:
+                        entry |= {"state": "connecting", "signal": False}
                 cams.append(entry)
             return httpx2.Response(200, json={**PLAYER_STATUS, "cameras": cams})
         response = super().handler(request)
@@ -157,6 +166,44 @@ async def test_an_unavailable_source_is_shown_anyway(settings):
     await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam6"}))
 
     await until(lambda: player.selects == [2], timeout=1.0)  # NO SIGNAL on cam6
+
+
+async def test_a_jump_ignores_what_the_input_said_about_its_previous_source(settings):
+    """Until the player reconnects an input, it still reports the previous
+    source: streaming (with its codec) or its last error."""
+    player = SlowPlayer()
+    player.stale = {"state": "streaming", "signal": True, "codec": "h264"}
+    agent = make_agent(settings, FakeCore(core_config(TEN)), FakeSpawner(), player)
+    await agent.refresh()
+
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam6"}))
+    await until(lambda: (2, url("cam6"), 20) in player.inputs)
+    await cam(agent).status()
+    await asyncio.sleep(0.1)
+
+    assert player.selects == []
+    assert "cam6" not in cam(agent)._codecs  # the h264 was the previous source's
+    player.ready.add(2)
+    await until(lambda: player.selects == [2])
+    await cam(agent).status()
+    assert cam(agent)._codecs["cam6"] == "hevc"
+
+
+async def test_an_error_left_by_the_previous_source_is_not_a_failure(settings):
+    player = SlowPlayer()
+    player.ready = {1, 3}
+    player.stale = {"state": "waiting", "signal": False, "last_error": "connection refused"}
+    agent = make_agent(settings, FakeCore(core_config(TEN)), FakeSpawner(), player)
+    await agent.refresh()
+    player.stale = {"state": "waiting", "signal": False, "last_error": "old error"}
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam6"}))
+    await until(lambda: (2, url("cam6"), 20) in player.inputs)
+
+    # Input 2 still shows its previous error: not cam6's, no switch yet.
+    await asyncio.sleep(0.2)
+    assert player.selects == []
+    # The same error for longer: cam6 fails too, NO SIGNAL.
+    await until(lambda: player.selects == [2], timeout=2.0)
 
 
 async def test_a_jump_gives_up_waiting_after_the_timeout(settings):

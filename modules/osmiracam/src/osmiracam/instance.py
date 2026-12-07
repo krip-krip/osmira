@@ -46,6 +46,9 @@ from osmiracam.settings import MAX_OUTPUTS, OsmiraCamSettings
 log = logging.getLogger(__name__)
 
 SELECT_RETRY_INTERVAL_S = 0.5
+# An error the player still shows from an input's previous source is taken as
+# the new source's own after this long (same message, e.g. both unreachable).
+STALE_ERROR_S = 0.5
 READY_POLL_S = 0.05  # how often a jump asks the player whether the new source is decoded
 LABEL_MAX_BYTES = 95  # the player cuts longer UMD texts
 
@@ -80,6 +83,10 @@ class OsmiraCamInstance:
         self.umd: dict[str, str] = {}
         # Codec of each source as the player last reported it (ADR 0022: one H.264).
         self._codecs: dict[str, str] = {}
+        # Per input pointed at a new source: its connection count and error
+        # before the change. Until the player connects again, what it reports
+        # for that input (state, error, codec) is about the previous source.
+        self._repointed: dict[int, tuple[int, str]] = {}
         self._pilot = pilot
         if pilot is not None:
             pilot.on_switch = self.gamepad_switch
@@ -198,7 +205,8 @@ class OsmiraCamInstance:
         the window, about one key frame interval after a load. Gives up when
         the input fails or after jump_timeout_s: the switch then goes on."""
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + self._settings.player.jump_timeout_s
+        start = loop.time()
+        deadline = start + self._settings.player.jump_timeout_s
         url = self._input_url(slot)
         while loop.time() < deadline:
             try:
@@ -207,9 +215,10 @@ class OsmiraCamInstance:
                 status = {}
             entry = next((e for e in status.get("cameras", []) if e.get("cam") == slot), None)
             if entry is not None and entry.get("url", url) == url:
-                if entry.get("state") == "streaming" and entry.get("signal", True):
+                streaming = entry.get("state") == "streaming" and entry.get("signal", True)
+                if streaming and self._fresh(slot, entry):
                     return
-                if entry.get("state") in ("waiting", "disabled") and entry.get("last_error"):
+                if self._failed(slot, entry, loop.time() - start):
                     log.info(
                         "'%s' unavailable (%s): switching anyway", source_id, entry["last_error"]
                     )
@@ -298,8 +307,15 @@ class OsmiraCamInstance:
         slots, tag = self._settings.player.slots, self._settings.tag_srt_streamid
         before = player_conf.slot_inputs(old_config, slots, old_assignment, tag, self.umd)
         after = player_conf.slot_inputs(config, slots, assignment, tag, self.umd)
+        changed = [
+            slot
+            for slot, (old, new) in enumerate(zip(before, after, strict=True), start=1)
+            if (new[0], new[2]) != (old[0], old[2])
+        ]
+        if changed:
+            await self._mark_repointed(changed)
         for slot, (old, new) in enumerate(zip(before, after, strict=True), start=1):
-            if (new[0], new[2]) != (old[0], old[2]):
+            if slot in changed:
                 await self._player.set_input(slot, new[0], new[2])
                 log.info("input %d: %s (%d ms)", slot, new[0] or "disabled", new[2])
             if new[1] != old[1]:
@@ -307,10 +323,46 @@ class OsmiraCamInstance:
 
     # --- decoding window helpers -------------------------------------------------
 
+    async def _mark_repointed(self, slots: list[int]) -> None:
+        """Note the connection count and error of inputs about to change source."""
+        try:
+            status = await self._player.status()
+        except PlayerUnavailable:
+            status = {}
+        entries = {e.get("cam"): e for e in status.get("cameras", [])}
+        for slot in slots:
+            entry = entries.get(slot, {})
+            self._repointed[slot] = (
+                int(entry.get("connects", 0) or 0),
+                str(entry.get("last_error") or ""),
+            )
+
+    def _fresh(self, slot: int, entry: dict[str, Any]) -> bool:
+        """The player connected input `slot` since it changed source: what it
+        reports is about the new source."""
+        before = self._repointed.get(slot)
+        if before is None:
+            return True
+        # Fewer connections than before: the player started again since.
+        if int(entry.get("connects", 0) or 0) != before[0]:
+            del self._repointed[slot]
+            return True
+        return False
+
+    def _failed(self, slot: int, entry: dict[str, Any], waited_s: float) -> bool:
+        """The input could not connect to its new source. An error left by the
+        previous source does not count, unless it lasts (same message again)."""
+        error = str(entry.get("last_error") or "")
+        if entry.get("state") not in ("waiting", "disabled") or not error:
+            return False
+        before = self._repointed.get(slot)
+        return before is None or error != before[1] or waited_s >= STALE_ERROR_S
+
     def _started_on(self, config: InstanceConfig, assignment: list[str | None]) -> None:
         """A (re)started player shows start_camera on each output: the inputs
         on screen, which a jump must not take."""
         slots = self._settings.player.slots
+        self._repointed.clear()  # connection counts start again
         self.shown_slots = {
             o: player_conf.display_slot(config, slots, self.selected.get(o), assignment)
             for o in range(1, player_conf.output_count(config) + 1)
@@ -577,7 +629,7 @@ class OsmiraCamInstance:
                 source = slots[index] if 0 <= index < len(slots) else None
                 if source is None:
                     continue  # free input
-                if entry.get("codec"):
+                if entry.get("codec") and self._fresh(index + 1, entry):
                     self._codecs[source.id] = str(entry["codec"])
                 if entry.get("cam") == ptz_status.get("active"):
                     player["shown_source"] = source.id  # output 1
