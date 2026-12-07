@@ -275,17 +275,19 @@ class InstanceForm(BaseModel):
 
 
 class RightForm(BaseModel):
+    """One source row of the instance page. Picture = decode + view (an
+    operator only receives what it may show); control is set on its own."""
+
     position: str = ""
-    decode: bool = False
-    view: bool = False
+    # Switches: absent from the form when off.
+    picture: bool = False
     control: bool = False
 
     @classmethod
     def from_right(cls, right: Right) -> "RightForm":
         return cls(
             position=str(right.position),
-            decode=right.decode,
-            view=right.view,
+            picture=right.decode and right.view,
             control=right.control,
         )
 
@@ -294,8 +296,8 @@ class RightForm(BaseModel):
             RightIn,
             {
                 "position": self.position.strip(),
-                "decode": self.decode,
-                "view": self.view,
+                "decode": self.picture,
+                "view": self.picture,
                 "control": self.control,
             },
         )

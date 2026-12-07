@@ -110,7 +110,7 @@ def test_instance_form_sets_the_gamepad(client):
     )
 
     page = client.get("/instances/panelTest")
-    assert "Built-in profile of the agent" in page.text
+    assert ">Built-in</option>" in page.text
     assert '<option value="p1"' in page.text
 
     form = {"label": "Cadreur 1", "node_id": "panelTest", "outputs": "2", "enabled": "true",

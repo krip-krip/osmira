@@ -125,16 +125,15 @@ One row per instance × source. No row = no right.
 | Field | Type | Notes |
 |---|---|---|
 | `instance_id`, `source_id` | text | key |
-| `position` | integer ≥ 1 | source order on the instance (cam1…camN of `osmiracam-player`); unique per instance |
+| `position` | integer ≥ 1 | source order on the instance (gamepad switching); any number, unique per instance |
 | `decode` | boolean | set with `view` (Picture); the instance decodes the sources of its window only (ADR 0022) |
 | `view` | boolean | the operator may show it; implies `decode` (ADR 0002: only a decoded stream can be shown) |
-| `control` | boolean | the operator may drive it; implies `view` |
+| `control` | boolean | the operator may drive it, only while it is shown; stands alone, can be set ahead (ADR 0021) |
 
-Checked on save: `view` ⇒ `decode`, `control` ⇒ `view`; `position` unique
-per instance. No decoder count (ADR 0022): an instance may show any number
-of sources and decodes a window of them; the Nodes page shows what each node
-reports decoding, with a warning above `max_decoders` or
-`max_h264_decoders`.
+Checked on save: `view` ⇒ `decode`; `position` unique per instance. No
+decoder count (ADR 0022): an instance may show any number of sources and
+decodes a window of them; the Nodes page shows what each node reports
+decoding, with a warning above `max_decoders` or `max_h264_decoders`.
 
 Later: displayed source and controlled camera kept apart, taking control and
 arbitration between operators.

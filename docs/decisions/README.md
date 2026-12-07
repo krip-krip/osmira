@@ -40,6 +40,7 @@ Règles :
 | [0018](0018-declarative-drivers.md) | Declarative camera drivers stored in the Core (HTTP engine) | Accepted |
 | [0019](0019-nodes-agents-modules-instances.md) | Nodes, agent, modules, instances (one generic agent per node, module adapters) | Accepted |
 | [0020](0020-h264-decoding.md) | H.264 sources decoded in hardware by the player (`h264_v4l2m2m`), limit per node | Accepted |
+| [0021](0021-control-right-on-its-own.md) | The control right stands on its own (set ahead; acts only on the shown source) | Accepted |
 | [0022](0022-decoding-window.md) | Decoding window: many sources per operator, three decoded (amends 0002) | Accepted |
 
 ## Modèle

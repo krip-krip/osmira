@@ -52,6 +52,19 @@ a.os-btn{text-decoration:none}
 a.os-table__name:hover{color:var(--accent-text)}
 .os-table__actions{text-align:right;white-space:nowrap}
 .os-table__badges{display:flex;flex-wrap:wrap;gap:var(--space-1);margin-top:var(--space-1)}
+.os-table--middle td{vertical-align:middle}
+/* A value edited right in the table (saved on change), e.g. a position. */
+.os-table__input{width:72px;height:var(--control-height-sm);padding:0 var(--space-2);border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border-strong);color:var(--text-primary);font:13px var(--font-mono)}
+.os-table__input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-subtle)}
+/* Row just saved: a short green wash. */
+.os-table__row--saved td{animation:os-saved 1.2s ease-out}
+@keyframes os-saved{from{background:var(--success-bg)}to{background:transparent}}
+
+/* Breadcrumb above a page title. */
+.os-crumbs{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0;padding:0;list-style:none;color:var(--text-muted);font-size:13px}
+.os-crumbs li+li::before{content:"/";margin-right:var(--space-2);color:var(--text-disabled)}
+.os-crumbs a{color:var(--text-secondary);text-decoration:none}
+.os-crumbs a:hover{color:var(--accent-text)}
 
 .os-field{display:flex;flex-direction:column;gap:6px}
 .os-field label{font-size:12px;color:var(--text-secondary)}
@@ -166,6 +179,18 @@ a.os-instance:focus-visible{outline:none;box-shadow:0 0 0 2px var(--bg-0),0 0 0 
 
 .os-check{display:flex;align-items:flex-start;gap:var(--space-2);color:var(--text-primary);cursor:pointer}
 .os-check input{width:16px;height:16px;margin:2px 0 0;flex-shrink:0;accent-color:var(--accent)}
+
+/* Switch: an on/off setting applied at once (no Save button). */
+.os-switch{position:relative;display:inline-flex;align-items:center;gap:var(--space-2);color:var(--text-primary);cursor:pointer}
+.os-switch input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.os-switch__track{position:relative;flex-shrink:0;width:34px;height:20px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface-3);transition:background-color .12s}
+.os-switch__track::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:var(--text-secondary);transition:transform .12s}
+.os-switch input:checked+.os-switch__track{border-color:var(--accent);background:var(--accent)}
+.os-switch input:checked+.os-switch__track::after{transform:translateX(14px);background:var(--on-accent)}
+.os-switch input:focus-visible+.os-switch__track{outline:2px solid var(--accent-text);outline-offset:2px}
+.os-switch input:disabled+.os-switch__track{border-color:var(--border);background:var(--surface-2)}
+.os-switch input:disabled+.os-switch__track::after{background:var(--text-disabled)}
+.os-switch:has(input:disabled){color:var(--text-disabled);cursor:not-allowed}
 
 .os-choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--space-3)}
 .os-choice{display:flex;align-items:flex-start;gap:var(--space-3);padding:12px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface-2);cursor:pointer}

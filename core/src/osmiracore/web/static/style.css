@@ -41,10 +41,6 @@ table.list td.mono { white-space: normal; max-width: 28rem; overflow-wrap: anywh
 td.actions { white-space: nowrap; text-align: right; }
 td.actions button + button { margin-left: 0.4rem; }
 
-table.rights tr.off td { color: var(--muted); }
-table.rights tr.saved td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-input.narrow { width: 5rem; }
-.capacity { margin: 0 0 0.6rem; }
 
 .form { max-width: 72rem; }
 fieldset {
