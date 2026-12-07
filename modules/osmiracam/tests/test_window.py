@@ -223,6 +223,21 @@ async def test_a_jump_between_two_h264_sources_cuts_at_once(settings):
     assert cam(agent).assignment == ["cam5", "cam6", "cam7", None]  # cam1 no longer decoded
 
 
+async def test_the_status_goes_as_soon_as_a_new_neighbour_is_decoded(settings):
+    """The Core's Routing grid shows it at once, not at the next heartbeat."""
+    player = SlowPlayer()
+    agent = make_agent(settings, FakeCore(core_config(TEN)), FakeSpawner(), player)
+    await agent.refresh()
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam2"}))
+    await until(lambda: (3, url("cam3"), 20) in player.inputs)
+    await asyncio.sleep(0.3)
+    agent._report_now.clear()
+
+    player.ready.add(3)  # cam3, the new neighbour, decodes
+
+    await until(agent._report_now.is_set)
+
+
 async def test_a_jump_gives_up_waiting_after_the_timeout(settings):
     player = SlowPlayer()
     agent = make_agent(

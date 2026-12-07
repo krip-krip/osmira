@@ -50,6 +50,7 @@ SELECT_RETRY_INTERVAL_S = 0.5
 # the new source's own after this long (same message, e.g. both unreachable).
 STALE_ERROR_S = 0.5
 READY_POLL_S = 0.05  # how often a jump asks the player whether the new source is decoded
+WATCH_POLL_S = 0.1  # how often the inputs just repointed are checked
 LABEL_MAX_BYTES = 95  # the player cuts longer UMD texts
 
 
@@ -69,6 +70,8 @@ class OsmiraCamInstance:
         self._selection_store = SelectionStore(settings.state_dir)
         # Switch still waiting for the player, per output (the latest choice wins).
         self._select_tasks: dict[int, asyncio.Task[None]] = {}
+        # Watches the inputs just pointed at new sources (status sent when ready).
+        self._watch_task: asyncio.Task[None] | None = None
         self.config: InstanceConfig | None = None
         # Source chosen by the Core for each output (missing or None: no
         # choice), kept on disk to show it again after a restart.
@@ -321,6 +324,7 @@ class OsmiraCamInstance:
         ]
         if changed:
             await self._mark_repointed(changed)
+            self._watch(changed)
         for slot, (old, new) in enumerate(zip(before, after, strict=True), start=1):
             if slot in changed:
                 await self._player.set_input(slot, new[0], new[2])
@@ -343,6 +347,43 @@ class OsmiraCamInstance:
                 int(entry.get("connects", 0) or 0),
                 str(entry.get("last_error") or ""),
             )
+
+    def _watch(self, slots: list[int]) -> None:
+        """Send the status as soon as the repointed inputs decode (or fail),
+        not at the next heartbeat: the Core shows them at once."""
+        if self._watch_task is not None and not self._watch_task.done():
+            self._watch_task.cancel()
+        pending = set(self._repointed) | set(slots)
+        self._watch_task = asyncio.create_task(
+            self._report_when_ready(pending), name="player-inputs-watch"
+        )
+
+    async def _report_when_ready(self, slots: set[int]) -> None:
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        deadline = start + self._settings.player.jump_timeout_s
+        pending = set(slots)
+        while pending and loop.time() < deadline:
+            await asyncio.sleep(WATCH_POLL_S)
+            try:
+                status = await self._player.status()
+            except PlayerUnavailable:
+                continue
+            entries = {e.get("cam"): e for e in status.get("cameras", [])}
+            settled = set()
+            for slot in pending:
+                entry = entries.get(slot)
+                if entry is None or entry.get("url") == "":
+                    settled.add(slot)  # disabled input: nothing to wait for
+                    continue
+                streaming = entry.get("state") == "streaming" and entry.get("signal", True)
+                if (streaming and self._fresh(slot, entry)) or self._failed(
+                    slot, entry, loop.time() - start
+                ):
+                    settled.add(slot)
+            if settled:
+                pending -= settled
+                self._context.report_now()
 
     def _fresh(self, slot: int, entry: dict[str, Any]) -> bool:
         """The player connected input `slot` since it changed source: what it
@@ -701,7 +742,10 @@ class OsmiraCamInstance:
 
     async def close(self) -> None:
         """Drop the switches still waiting for the player, then stop it."""
-        for task in self._select_tasks.values():
+        tasks = [*self._select_tasks.values()]
+        if self._watch_task is not None:
+            tasks.append(self._watch_task)
+        for task in tasks:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
