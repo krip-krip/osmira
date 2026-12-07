@@ -17,9 +17,6 @@ from osmiracore.schemas import (
 from osmiracore.services import catalog
 from osmiracore.services.errors import ConflictError, NotFoundError
 
-# A stream announced at 50 i/s is measured between ~49 and ~51.
-FPS_TOLERANCE = 2.0
-
 
 def to_out(
     source: Source, received: ReceivedMedia | None = None, server_stream: ServerStream | None = None
@@ -30,9 +27,9 @@ def to_out(
     `server_stream`: the stream as a media server sees it (see services.srt).
     """
     media = MediaOut(
-        via=source.media_via,  # validated on write
+        path=source.media_path,  # validated on write
         media_instance_id=source.media_instance_id,
-        path=source.media_path,
+        stream_id=source.media_stream_id,
         mode=source.direct_mode or "caller",
         host=source.direct_host,
         port=source.direct_port,
@@ -42,9 +39,6 @@ def to_out(
         type=source.media_type,  # validated on write
         latency_ms=source.media_latency_ms,
         codec=source.media_codec,
-        width=source.media_width,
-        height=source.media_height,
-        fps=source.media_fps,
     )
     return SourceOut(
         id=source.id,
@@ -52,7 +46,7 @@ def to_out(
         media=media,
         received=received,
         server_stream=server_stream,
-        warnings=media_warnings(media, received, server_stream),
+        warnings=media_warnings(media, server_stream),
         control=ControlOut(
             driver=source.control_driver,
             host=source.control_host,
@@ -64,23 +58,11 @@ def to_out(
     )
 
 
-def media_warnings(
-    media: Media, received: ReceivedMedia | None, server: ServerStream | None = None
-) -> list[str]:
-    """Declared values (not auto) that differ from the stream actually received."""
+def media_warnings(media: Media, server: ServerStream | None = None) -> list[str]:
+    """A declared codec (not auto) that differs from the stream the media server has."""
     warnings = []
     if media.codec and server and server.codec and media.codec != server.codec:
         warnings.append(f"declared {media.codec}, media server has {server.codec}")
-    if received is None:
-        return warnings
-    if media.width and media.height and received.width and received.height:
-        if (media.width, media.height) != (received.width, received.height):
-            warnings.append(
-                f"declared {media.width}x{media.height}, "
-                f"received {received.width}x{received.height}"
-            )
-    if media.fps and received.fps and abs(media.fps - received.fps) > FPS_TOLERANCE:
-        warnings.append(f"declared {media.fps} fps, received {received.fps:.1f} fps")
     return warnings
 
 
@@ -123,12 +105,12 @@ def srt_address_of(server: Instance | None) -> str | None:
 
 
 def computed_url(source: Source, srt_address: str | None) -> str | None:
-    """SRT URL built from the source's via settings (None if something is
-    missing); `srt_address`: that of its media server, for via "media_server"."""
-    if source.media_via == "media_server":
-        if not srt_address or not source.media_path:
+    """SRT URL built from the source's path settings (None if something is
+    missing); `srt_address`: that of its media server, for path "media_server"."""
+    if source.media_path == "media_server":
+        if not srt_address or not source.media_stream_id:
             return None
-        return f"srt://{srt_address}?mode=caller&streamid=read:{source.media_path}"
+        return f"srt://{srt_address}?mode=caller&streamid=read:{source.media_stream_id}"
     if not source.direct_port:
         return None
     if source.direct_mode == "listener":
@@ -140,7 +122,7 @@ def computed_url(source: Source, srt_address: str | None) -> str | None:
 
 
 def refresh_url(source: Source) -> None:
-    """Recompute the effective URL (after a change of via or media server)."""
+    """Recompute the effective URL (after a change of path or media server)."""
     url = source.srt_url_override or computed_url(source, srt_address_of(source.media_instance))
     if url is None:
         raise ConflictError(f"source '{source.id}': no SRT URL can be computed")
@@ -157,17 +139,17 @@ def _apply(session: Session, source: Source, data: SourceUpdate) -> None:
     """Copy request data onto the table row (full replacement, except the password)."""
     media = data.media
     source.label = data.label
-    source.media_via = media.via
-    if media.via == "media_server":
+    source.media_path = media.path
+    if media.path == "media_server":
         server = session.get(Instance, media.media_instance_id)
         if server is None or server.module != "mediamtx":
             raise NotFoundError(f"media server '{media.media_instance_id}' not found")
         source.media_instance = server
-        source.media_path = media.path
+        source.media_stream_id = media.stream_id
         source.direct_mode = source.direct_host = source.direct_port = None
     else:
         source.media_instance = None
-        source.media_path = None
+        source.media_stream_id = None
         source.direct_mode = media.mode
         source.direct_host = media.host
         source.direct_port = media.port
@@ -178,9 +160,6 @@ def _apply(session: Session, source: Source, data: SourceUpdate) -> None:
     source.media_type = media.type
     source.media_latency_ms = media.latency_ms
     source.media_codec = media.codec
-    source.media_width = media.width
-    source.media_height = media.height
-    source.media_fps = media.fps
     source.control_driver = data.control.driver
     source.control_host = data.control.host
     source.control_port = data.control.port

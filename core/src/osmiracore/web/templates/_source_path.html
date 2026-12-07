@@ -1,0 +1,82 @@
+{#- Path block of the source form, redrawn by htmx whenever it changes. -#}
+{% import "_ui.html" as ui %}
+<section class="os-panel" id="path" hx-post="/sources/path" hx-trigger="change" hx-include="closest form"
+         hx-target="this" hx-swap="outerHTML">
+  <div class="os-panel__header"><h2 class="os-panel__title">Path</h2></div>
+  <div class="os-panel__body os-stack">
+    <div class="os-choices" role="radiogroup" aria-label="Path">
+      <label class="os-choice">
+        <input type="radio" name="path" value="media_server" {% if form.path == "media_server" %}checked{% endif %}>
+        <span><span class="os-choice__title">Media server</span><span class="os-choice__desc">The instances read a stream of a MediaMTX.</span></span>
+      </label>
+      <label class="os-choice">
+        <input type="radio" name="path" value="direct" {% if form.path == "direct" %}checked{% endif %}>
+        <span><span class="os-choice__title">Direct</span><span class="os-choice__desc">SRT between the sender and the instance.</span></span>
+      </label>
+    </div>
+
+    <div class="os-fields">
+    {% if form.path == "media_server" %}
+      {% if not servers %}
+        <div class="os-field--wide">{% call ui.alert("warning") %}No media server yet: <a href="/media-servers/new">add one</a>, or choose Direct.{% endcall %}</div>
+      {% else %}
+        {% call ui.field("media_instance_id", "Media server",
+                         info=("Instances read it over SRT at " ~ server.srt_address ~ ".") if server else none) %}
+          <select id="media_instance_id" name="media_instance_id">
+            {% for s in servers %}<option value="{{ s.id }}" {% if s.id == form.media_instance_id %}selected{% endif %}>{{ s.label }}</option>{% endfor %}
+          </select>
+          {% if server %}<a class="os-field__help" href="/media-servers/{{ server.id }}/media" target="_blank">Exposed media</a>{% endif %}
+        {% endcall %}
+        {% call ui.field("stream_id", "Stream ID", info="Name of the stream on the media server (its path in mediamtx.yml). The instances read streamid=read:<Stream ID>.", example="cam1") %}
+          <input id="stream_id" name="stream_id" value="{{ form.stream_id }}" list="paths" autocomplete="off" class="os-mono"
+                 pattern="[^\s:?&amp;]{1,200}">
+          {% if server %}
+          {#- Own target and include: htmx attributes are inherited from the panel. -#}
+          <span id="path-options" hx-get="/media-servers/{{ server.id }}/path-options" hx-trigger="load"
+                hx-target="this" hx-include="this" hx-swap="outerHTML"><span class="os-field__help">Reading the streams of {{ server.label }}…</span></span>
+          {% endif %}
+        {% endcall %}
+      {% endif %}
+    {% else %}
+      {% call ui.field("direct_mode", "Instance mode",
+                       info="Caller: the instance calls the sender. Listener: the sender calls the instance on this port; only one instance can then receive the source.") %}
+        <select id="direct_mode" name="direct_mode">
+          <option value="caller" {% if form.direct_mode != "listener" %}selected{% endif %}>Caller</option>
+          <option value="listener" {% if form.direct_mode == "listener" %}selected{% endif %}>Listener</option>
+        </select>
+      {% endcall %}
+      {% if form.direct_mode != "listener" %}
+        {% call ui.field("direct_host", "Source address", info="Address the instance calls: the sender itself.", example="192.168.105.51") %}
+          <input id="direct_host" name="direct_host" value="{{ form.direct_host }}" class="os-mono" autocomplete="off">
+        {% endcall %}
+      {% else %}
+        {% call ui.field("direct_host", "Listen address", info="Address of the node the instance listens on. Empty: all its addresses.") %}
+          <input id="direct_host" name="direct_host" value="{{ form.direct_host }}" class="os-mono" autocomplete="off">
+        {% endcall %}
+      {% endif %}
+      {% call ui.field("direct_port", "SRT port", info="SRT port of the sender (caller) or of the instance (listener).", example="2020") %}
+        <input id="direct_port" name="direct_port" value="{{ form.direct_port }}" type="number" min="1" max="65535">
+      {% endcall %}
+    {% endif %}
+
+      <div class="os-field os-field--wide os-field--readonly">
+        <div class="os-field__labelrow"><label for="computed-url">Computed URL</label><span class="os-field__lock">{{ ui.lock_icon() }}Read-only</span></div>
+        <input id="computed-url" value="{{ computed or '' }}" readonly class="os-mono">
+        {%- if not computed %}<span class="os-field__help">Incomplete settings: no URL yet.</span>{% endif %}
+      </div>
+      {% call ui.field("srt-url", "Override URL", wide=true,
+                       info="Forces the URL the instances use, whatever the settings above. For a sender the form cannot describe. Empty: the computed URL is used.") %}
+        <div class="os-field__row">
+          <input name="srt_url" id="srt-url" value="{{ form.srt_url }}" class="os-mono" autocomplete="off">
+          {% if form.srt_url %}
+          <button type="button" class="os-btn os-btn--secondary"
+                  onclick="document.getElementById('srt-url').value=''; document.getElementById('path').dispatchEvent(new Event('change', {bubbles: true}))">Use computed URL</button>
+          {% endif %}
+        </div>
+      {% endcall %}
+      {% if form.srt_url %}
+        <div class="os-field--wide">{% call ui.alert("warning") %}Override active: instances use this URL, not the computed one.{% endcall %}</div>
+      {% endif %}
+    </div>
+  </div>
+</section>

@@ -207,14 +207,14 @@ class SrtCollector:
 
     def server_stream(self, source: Source) -> ServerStream | None:
         """The source's stream as a media server sees it (codec, size, ready)."""
-        if source.media_instance_id and source.media_path:
+        if source.media_instance_id and source.media_stream_id:
             state = self.states.get(source.media_instance_id)
-            info = state.paths.get(source.media_path) if state else None
+            info = state.paths.get(source.media_stream_id) if state else None
             if info is None:
                 return None
             return ServerStream(
                 media_instance_id=source.media_instance_id,
-                path=source.media_path,
+                path=source.media_stream_id,
                 ready=info.ready,
                 codec=info.codec,
                 width=info.width,
@@ -351,8 +351,8 @@ def sources_by_path(server: MediaMtxServer, sources: Iterable[Source]) -> dict[s
     sources whose SRT URL points to the server's host (override, older data)."""
     found: dict[str, str] = {}
     for source in sources:
-        if source.media_instance_id == server.id and source.media_path:
-            found.setdefault(source.media_path, source.id)
+        if source.media_instance_id == server.id and source.media_stream_id:
+            found.setdefault(source.media_stream_id, source.id)
     host = match_host(server)
     for source in sources:
         url_path = stream_path(source.media_srt_url)
@@ -380,8 +380,8 @@ async def exposed_media(
     reads it, else the last report of its agent (`state`, a few seconds old)."""
     users: dict[str, list[str]] = {}
     for source in sources:
-        if source.media_instance_id == server.id and source.media_path:
-            users.setdefault(source.media_path, []).append(source.id)
+        if source.media_instance_id == server.id and source.media_stream_id:
+            users.setdefault(source.media_stream_id, []).append(source.id)
     seconds_since = None
     if server.node_id is not None:
         if state is None or state.read_at is None:

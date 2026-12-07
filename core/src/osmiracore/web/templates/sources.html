@@ -1,60 +1,66 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}Sources{% endblock %}
 {% block content %}
-<div class="title-row">
-  <h1>Sources</h1>
-  <a class="button primary" href="/sources/new">New source</a>
-</div>
+<header class="os-page-header">
+  <div>
+    <h1 class="os-page-header__title">Sources</h1>
+  </div>
+  <div class="os-page-header__actions"><a class="os-btn os-btn--primary" href="/sources/new">Add source</a></div>
+</header>
+<section class="os-panel">
 {% if not sources %}
-  <p class="empty">No source yet.</p>
+  <div class="os-panel__body">No source yet. Add one for each camera or stream the instances should receive.</div>
 {% else %}
-<div class="scroll">
-  <table class="list">
+  <div class="os-panel__header"><h2 class="os-panel__title">All sources</h2><span class="os-panel__meta">{{ sources|length }}</span></div>
+  <div class="os-table__scroll">
+  <table class="os-table">
     <thead>
-      <tr><th>Id</th><th>Label</th><th>Via</th><th>Declared</th><th>Received</th><th>Camera (PTZ)</th><th></th></tr>
+      <tr><th>Source</th><th>Path</th><th>Declared</th><th>Received</th><th>Camera</th><th><span class="os-sr">Actions</span></th></tr>
     </thead>
     <tbody>
-      {% for c in sources %}{% set m = c.media %}{% set r = c.received %}
+      {% for c in sources %}{% set m = c.media %}{% set r = c.received %}{% set src = c.server_stream %}
       <tr>
-        <td><a href="/sources/{{ c.id }}">{{ c.id }}</a></td>
-        <td>{{ c.label }}</td>
         <td>
-          {% if m.via == "media_server" %}via <a href="/media-servers/{{ m.media_instance_id }}/media">{{ m.media_instance_id }}</a> / {{ m.path or "?" }}
-          {% else %}direct · {{ m.mode }}{% if m.host or m.port %} {{ m.host or "" }}:{{ m.port or "" }}{% endif %}{% endif %}
-          {% if m.srt_url_overridden %}<span class="badge warn" title="computed: {{ m.srt_url_computed or 'none' }}">override</span>{% endif %}
-          <span class="sub mono">{{ m.srt_url }}</span>
+          <a class="os-table__name" href="/sources/{{ c.id }}" title="{{ c.id }}">{{ c.label }}</a>
         </td>
         <td>
-          {% if m.codec or m.width or m.fps %}
-            {{ (m.codec or "")|upper }}
-            {% if m.width and m.height %}{{ m.width }}x{{ m.height }}{% endif %}
-            {% if m.fps %}{{ m.fps }} fps{% endif %}
-          {% else %}<span class="muted">auto</span>{% endif %}
-          <span class="sub">SRT {{ m.latency_ms }} ms</span>
+          {% if m.path == "media_server" %}<a href="/media-servers/{{ m.media_instance_id }}/media">{{ m.media_instance_id }}</a> / {{ m.stream_id or "?" }}
+          {% else %}Direct · {{ m.mode }}{% if m.host or m.port %} {{ m.host or "" }}:{{ m.port or "" }}{% endif %}{% endif %}
+          <span class="os-table__sub os-mono">{{ m.srt_url }}</span>
+          {% if m.srt_url_overridden %}
+          <span class="os-table__badges">{{ ui.badge("warning", "URL override", "computed: " ~ (m.srt_url_computed or "none")) }}</span>
+          {% endif %}
         </td>
-        {% set src = c.server_stream %}
+        <td>
+          {{ m.codec|upper if m.codec else "Auto" }}
+          <span class="os-table__sub">SRT {{ m.latency_ms }} ms</span>
+        </td>
         <td>
           {% if r %}
             {% if src and src.codec %}{{ src.codec|upper }} {% endif %}{% if r.width and r.height %}{{ r.width }}x{{ r.height }} · {% endif %}{{ "%.1f"|format(r.fps) }} fps
-            <span class="sub">via {{ r.instance_id }}</span>
+            <span class="os-table__sub">seen by {{ r.instance_id }}</span>
           {% elif src %}
             {{ (src.codec or "")|upper }} {% if src.width and src.height %}{{ src.width }}x{{ src.height }}{% endif %}
-            <span class="sub">{{ src.media_instance_id }}/{{ src.path }}{% if not src.ready %} · not ready{% endif %}</span>
-          {% else %}<span class="muted">–</span>{% endif %}
-          {% for w in c.warnings %}<span class="warn sub">⚠ {{ w }}</span>{% endfor %}
+            <span class="os-table__sub">{{ src.media_instance_id }}/{{ src.path }}{% if not src.ready %} · not ready{% endif %}</span>
+          {% else %}<span class="os-table__sub">Nothing received</span>{% endif %}
+          {% if c.warnings %}<span class="os-table__badges">{% for w in c.warnings %}{{ ui.badge("warning", w) }}{% endfor %}</span>{% endif %}
         </td>
         <td>
-          {% if c.control.driver == "none" %}<span class="muted">not a camera</span>
+          {% if c.control.driver == "none" %}<span class="os-table__sub">Not a camera</span>
           {% else %}{% set d = drivers.get(c.control.driver) %}
-            <span {% if d %}title="{{ d.label }}"{% endif %}>{{ c.control.driver }}</span> {{ c.control.host or "" }}
+            <span {% if d %}title="{{ d.label }}"{% endif %}>{{ c.control.driver }}</span>
+            <span class="os-table__sub os-mono">{{ c.control.host or "" }}</span>
           {% endif %}
-          {% for w in driver_warnings.get(c.id, []) %}<span class="warn sub">⚠ {{ w }}</span>{% endfor %}
+          {% set dw = driver_warnings.get(c.id, []) %}
+          {% if dw %}<span class="os-table__badges">{% for w in dw %}{{ ui.badge("warning", w) }}{% endfor %}</span>{% endif %}
         </td>
-        <td class="actions"><a href="/sources/{{ c.id }}">Edit</a></td>
+        <td class="os-table__actions"><a class="os-btn os-btn--ghost os-btn--sm" href="/sources/{{ c.id }}">Edit</a></td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
-</div>
+  </div>
 {% endif %}
+</section>
 {% endblock %}

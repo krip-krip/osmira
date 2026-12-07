@@ -47,21 +47,18 @@ class SourceForm(BaseModel):
 
     id: str = ""
     label: str = ""
-    # How the picture arrives (see schemas.Media.via).
-    via: str = "direct"  # by default the instances receive the sender itself
+    # How the picture arrives (see schemas.Media.path).
+    path: str = "direct"  # by default the instances receive the sender itself
     media_instance_id: str = ""
-    path: str = ""
+    stream_id: str = ""
     direct_mode: str = "caller"
     direct_host: str = ""
     direct_port: str = ""
     # Imposed URL; empty: the computed URL is used.
     srt_url: str = ""
     latency_ms: str = "20"
-    # Empty = auto: nothing declared.
+    # Empty = auto: taken from the stream.
     codec: str = ""
-    width: str = ""
-    height: str = ""
-    fps: str = ""
     # A camera: the Control block applies. Unchecked: driver "none" is saved.
     controllable: bool = False
     driver: str = "none"
@@ -78,18 +75,15 @@ class SourceForm(BaseModel):
         return cls(
             id=source.id,
             label=source.label,
-            via=source.media_via,
+            path=source.media_path,
             media_instance_id=source.media_instance_id or "",
-            path=source.media_path or "",
+            stream_id=source.media_stream_id or "",
             direct_mode=source.direct_mode or "caller",
             direct_host=source.direct_host or "",
             direct_port=_text(source.direct_port),
             srt_url=source.srt_url_override or "",
             latency_ms=str(source.media_latency_ms),
             codec=source.media_codec or "",
-            width=_text(source.media_width),
-            height=_text(source.media_height),
-            fps=_text(source.media_fps),
             controllable=source.control_driver != "none",
             driver=source.control_driver,
             host=source.control_host or "",
@@ -144,13 +138,13 @@ class SourceForm(BaseModel):
         return {
             "label": self.label.strip(),
             "media": {
-                "via": self.via,
+                "path": self.path,
                 **(
                     {
                         "media_instance_id": self.media_instance_id or None,
-                        "path": self.path.strip() or None,
+                        "stream_id": self.stream_id.strip() or None,
                     }
-                    if self.via == "media_server"
+                    if self.path == "media_server"
                     else {
                         "mode": self.direct_mode,
                         "host": self.direct_host.strip() or None,
@@ -160,9 +154,6 @@ class SourceForm(BaseModel):
                 "srt_url": self.srt_url.strip() or None,
                 "latency_ms": self.latency_ms,
                 "codec": self.codec or None,
-                "width": self.width.strip() or None,
-                "height": self.height.strip() or None,
-                "fps": self.fps.strip() or None,
             },
             "control": {
                 "driver": self._driver_name(),
@@ -393,9 +384,9 @@ def preview_source(form: SourceForm, server: MediaMtxServer | None) -> Source:
     port = form.direct_port.strip()
     return Source(
         id=form.id or "new",
-        media_via=form.via,
-        media_instance_id=server.id if server and form.via == "media_server" else None,
-        media_path=form.path.strip() or None,
+        media_path=form.path,
+        media_instance_id=server.id if server and form.path == "media_server" else None,
+        media_stream_id=form.stream_id.strip() or None,
         direct_mode=form.direct_mode,
         direct_host=form.direct_host.strip() or None,
         direct_port=int(port) if port.isdigit() else None,

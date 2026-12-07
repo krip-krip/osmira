@@ -10,3 +10,7 @@ A labelled single-line input.
 - Focus shows an `accent` border with an `accent-subtle` ring.
 - IDs and addresses may use the mono family.
 - Lay several fields out in `os-fields`: a grid of 260px minimum columns with a `space-4` gap.
+- `select` and `textarea` inside `os-field` look like the input (same height, surface and focus ring); the select keeps its native arrow (`color-scheme: dark`).
+- A field that needs the full width of `os-fields` adds `os-field--wide`; an input with a button on the same line goes in `os-field__row`.
+- The popover starts `hidden`; the Core's `ui.js` toggles it and `aria-expanded`.
+- A helper line that warns without blocking (a server unreachable, type the value by hand) adds `os-field__help--warning`.

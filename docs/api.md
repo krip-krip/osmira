@@ -35,9 +35,10 @@ fixed at creation) and `label` (UMD text by default). `media.type`: stream
 type, `srt` only for now. A source with a driver (`control.driver` other than
 `none`) is a **camera** that can be driven.
 
-How the stream arrives (ADR 0011, 0017): `via` = `direct` (from the sender,
+How the stream arrives (ADR 0011, 0017): `path` = `direct` (from the sender,
 default; with `mode` `caller` | `listener`, `host`, `port`) or `media_server`
-(with `media_instance_id`, an instance of module `mediamtx`, and `path`). The Core computes the SRT URL;
+(with `media_instance_id`, an instance of module `mediamtx`, and `stream_id`,
+the name of the stream there: its MediaMTX path). The Core computes the SRT URL;
 `srt_url` on write **imposes** another one (missing, `null` or equal to the
 computed URL = computed URL). On read: `srt_url` (effective),
 `srt_url_computed`, `srt_url_overridden`.
@@ -45,16 +46,16 @@ computed URL = computed URL). On read: `srt_url` (effective),
 ```
 curl -X POST localhost:8000/api/sources -H 'Content-Type: application/json' -d '{
   "id": "cam1", "label": "CAM 1",
-  "media": {"via": "media_server", "media_instance_id": "mtx", "path": "cam1"}}'
+  "media": {"path": "media_server", "media_instance_id": "mtx", "stream_id": "cam1"}}'
 # → srt_url = srt://192.168.104.253:8890?mode=caller&streamid=read:cam1
 ```
 
 Instances only receive `srt_url` (effective), `latency_ms` (20 by default)
-and the expected format; `codec`, `width`, `height`, `fps` are optional
-(`null` = auto). Reading adds `received` (format actually received by an
+and the expected codec; `codec` is optional (`null` = auto). Sizes and frame
+rate are not declared: they are read from the stream. Reading adds `received` (format actually received by an
 online instance: `instance_id`, `width`, `height`, `fps`, `seconds_since`,
 or `null`), `server_stream` (the stream as MediaMTX sees it) and `warnings`
-(declared values that differ from the stream).
+(a declared codec that differs from the stream).
 
 `control.options` is checked against the driver's description in the node
 catalogs (see Catalog): type (`int`, `float`, `bool`, `str`, `choice`),

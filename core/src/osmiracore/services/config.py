@@ -96,9 +96,6 @@ def build_instance_config(session: Session, instance_id: str) -> InstanceConfig:
                 type=source.media_type,
                 latency_ms=source.media_latency_ms,
                 codec=source.media_codec,
-                width=source.media_width,
-                height=source.media_height,
-                fps=source.media_fps,
             ),
             control=_control(session, source) if right.control else None,
         )
