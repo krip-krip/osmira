@@ -36,12 +36,11 @@
         <tr>
           <th class="os-routing__corner">Source \ Output</th>
           {% for dest in matrix.destinations %}
-            <th title="{{ dest.instance_label }}">
+            <th>
               <div class="os-routing__head">
-                <span class="os-routing__id"><span class="os-dot{% if dest.online %} os-dot--success{% endif %}"
-                      title="{{ 'online' if dest.online else 'offline' }}"></span>{{ dest.instance_id }}
-                  {%- if dest.online and dest.shown %} {{ ui.tally(tallies.get(dest.shown), short=true) }}{% endif %}</span>
-                <span class="os-routing__meta">Out {{ dest.output }} · {{ dest.instance_label }}</span>
+                <span class="os-routing__id" title="{{ dest.instance_id }}"><span class="os-dot{% if dest.online %} os-dot--success{% endif %}"
+                      title="{{ 'online' if dest.online else 'offline' }}"></span>{{ dest.instance_label or dest.instance_id }}</span>
+                <span class="os-routing__meta">Out {{ dest.output }}</span>
                 {% if dest.online and dest.connected is false %}
                   <span class="os-routing__meta os-routing__meta--warning" title="no screen found when the player started; the choice is kept">No screen</span>
                 {% elif dest.online and dest.screen %}
@@ -59,8 +58,7 @@
         {% for source in matrix.sources %}
         <tr>
           <th scope="row">
-            <span class="os-routing__name">{{ source.label }} {{ ui.tally(tallies.get(source.source_id), short=true) }}</span>
-            <span class="os-routing__meta os-mono">{{ source.source_id }}</span>
+            <span class="os-routing__name" title="{{ source.source_id }}">{{ source.label }}{{ ui.tally_dot(tallies.get(source.source_id)) }}</span>
           </th>
           {% for dest in matrix.destinations %}
             {% set state = dest.cells.get(source.source_id, "forbidden") %}

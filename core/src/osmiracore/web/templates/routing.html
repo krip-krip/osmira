@@ -1,16 +1,8 @@
 {% extends "base.html" %}
-{% set title = "Overview" if active == "overview" else "Routing" %}
-{% block title %}{{ title }}{% endblock %}
+{% block title %}Routing{% endblock %}
 {% block content %}
 <header class="os-page-header">
-  <div>
-    <h1 class="os-page-header__title">{{ title }}</h1>
-    <p class="os-page-header__desc">
-      {% if active == "overview" %}For now, the routing grid: what each output shows. {% endif %}
-      Sources in rows, instance outputs in columns. Press a cell to show that source on that output:
-      it turns amber until the instance reports showing it, then blue.
-    </p>
-  </div>
+  <div><h1 class="os-page-header__title">Routing</h1></div>
 </header>
 <section class="os-panel">
   <div class="os-panel__body">{% include "_routing_grid.html" %}</div>

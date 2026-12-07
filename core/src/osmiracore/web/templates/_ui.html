@@ -29,6 +29,12 @@
 {%- elif value == "pvw" %}<span class="os-tally os-tally--preview">{{ "PVW" if short else "PREVIEW" }}</span>{% endif %}
 {%- endmacro %}
 
+{#- TallyBadge, compact form: a red (program) or green (preview) dot, nothing when off. -#}
+{% macro tally_dot(value) -%}
+{% if value == "pgm" %}<span class="os-dot os-dot--program" title="On air"></span>
+{%- elif value == "pvw" %}<span class="os-dot os-dot--preview" title="Preview"></span>{% endif %}
+{%- endmacro %}
+
 {#- "?" next to a label: help text and an optional example, opened by ui.js. -#}
 {% macro help_button(id, label, text, example=none) -%}
 <button type="button" class="os-info" aria-label="Help for {{ label }}" aria-expanded="false" aria-controls="{{ id }}-help">?</button>

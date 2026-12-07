@@ -17,30 +17,24 @@ router = APIRouter(include_in_schema=False)
 
 
 @router.get("/")
-def overview(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
-    """Overview: the routing grid until the Overview page has its own content."""
-    return _matrix_page(request, session, settings, "overview")
+def home() -> RedirectResponse:
+    """No Overview page for now: the home page is Routing."""
+    return RedirectResponse("/routing", status_code=status.HTTP_307_TEMPORARY_REDIRECT)
 
 
 @router.get("/routing")
 def routing_page(request: Request, session: SessionDep, settings: SettingsDep) -> HTMLResponse:
-    return _matrix_page(request, session, settings, "routing")
+    return TEMPLATES.TemplateResponse(
+        request,
+        "routing.html",
+        {"active": "routing", "error": None, **_grid_context(session, settings)},
+    )
 
 
 @router.get("/matrix")
 def matrix_page() -> RedirectResponse:
     """Former name of the Routing page."""
     return RedirectResponse("/routing", status_code=status.HTTP_301_MOVED_PERMANENTLY)
-
-
-def _matrix_page(
-    request: Request, session: SessionDep, settings: SettingsDep, active: str
-) -> HTMLResponse:
-    return TEMPLATES.TemplateResponse(
-        request,
-        "routing.html",
-        {"active": active, "error": None, **_grid_context(session, settings)},
-    )
 
 
 @router.get("/setup")
