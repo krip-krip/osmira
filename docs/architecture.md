@@ -49,8 +49,8 @@ Adapter ── the module's language (local HTTP, file, API) ─► Module
   reported by the nodes, **tally and UMD** per source, **media servers**
   (instances of module `mediamtx`, read directly or through an agent).
 - Computes the configuration of each node: its enabled instances, each with
-  its configuration and version; checks the capacities of each node (its
-  instances' decoders and outputs together).
+  its configuration and version; checks the outputs of each node (its
+  instances together; decoders are a window per instance, ADR 0022).
 - Matrix (ADR 0009): chooses the source shown on each output of each
   instance; sent over SSE, executed by the instance. The gamepad can switch
   too (the last command wins).
@@ -83,6 +83,10 @@ Adapter ── the module's language (local HTTP, file, API) ─► Module
 ### OsmiraCam module (Python) — `modules/osmiracam/`
 - **Adapter** (thin): builds the pieces, hands them the configuration and the
   events, reports the status. Stop: cameras first, then the player.
+- **Decoding window** (ADR 0022): the instance may show any number of
+  sources; the player decodes the shown source of each output and, for the
+  output the gamepad follows, the previous and next ones (instant switch);
+  a jump elsewhere keeps the picture until the new source is decoded.
 - **Instance**: sources → player inputs (each keeps its input; only changed
   inputs are updated live), switch per output, tally and UMD pushed to the
   player and written in `osmiracam-player.conf`, checked against the player's

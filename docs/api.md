@@ -18,7 +18,7 @@ running on a node). Data model: [data-model.md](data-model.md).
 | `204` | deleted, or status accepted |
 | `304` | configuration unchanged (`If-None-Match`) |
 | `404` | unknown identifier |
-| `409` | conflict: identifier taken, `position` used, node capacity (decoders, outputs) exceeded, node still running instances |
+| `409` | conflict: identifier taken, `position` used, node outputs exceeded, node still running instances |
 | `422` | invalid data (missing field, `view` ⇒ `decode` broken, driver option refused…) |
 
 Errors return `{"detail": "<readable message>"}`.
@@ -90,8 +90,8 @@ curl -X POST localhost:8000/api/instances -H 'Content-Type: application/json' \
 
 `id` is unique in the whole system. `module`: `osmiracam` or `mediamtx`; it
 cannot change (`409`). The outputs of the instances of a node must fit in
-the node's (`409`); moving an instance (`node_id`) checks its outputs and
-decoders on the new node. A disabled instance (`enabled: false`) is not sent
+the node's (`409`); moving an instance (`node_id`) checks its outputs on the
+new node. A disabled instance (`enabled: false`) is not sent
 to its node. Reading adds `settings` (without secrets).
 
 An `osmiracam` instance needs a `node_id`, `outputs` ≥ 1 (default 1) and no
@@ -109,13 +109,9 @@ curl -X PUT localhost:8000/api/instances/cam-op1/rights/cam1 -H 'Content-Type: a
   -d '{"position": 1, "decode": true, "view": true, "control": true}'
 ```
 
-A `decode` right counts in the node's `max_decoders`, all its instances
-together (`409` when full). If the source is H.264, it also counts in the
-node's `max_h264_decoders` (`409` when full). The codec of a source is the
-declared one, else the one its media server sees, else the one an instance
-reports (`codec` in the player sources of its status); a source whose codec
-is still unknown is not counted. Moving an instance to another node checks
-both limits there.
+Decoders do not limit rights (ADR 0022): an instance may show any number of
+sources; it decodes a window of them (the shown source and its neighbours),
+with at most `max_h264_decoders` H.264 sources, applied by the instance.
 
 ### Gamepad
 - `GET|PUT /api/instances/{id}/control` — `{"profile_id": "ds4-soft" | null,
@@ -176,7 +172,7 @@ its own shape: where its agent reads the MediaMTX API, credentials included.
 ```
 
 - Only **enabled** instances are listed.
-- Per instance, only the sources with `decode`, sorted by `position`.
+- Per instance, the sources with `view`, sorted by `position` (the instance decodes a window of them, ADR 0022).
 - **`control` block** (driver, address, credentials of the camera): only for
   the sources the instance may control and whose driver is not `none`;
   `null` otherwise. The instance drives the camera itself (ADR 0004).

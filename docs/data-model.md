@@ -65,8 +65,8 @@ only program that talks to the Core.
 |---|---|---|---|
 | `id` | text | `panelTest` | the `node_id` of its `agent.toml` (hostname by default) |
 | `label` | text | `Pi régie 1` | |
-| `max_decoders` | integer ≥ 0 | `4` | streams decoded permanently, **all its instances together** (ADR 0002) |
-| `max_h264_decoders` | integer ≥ 0 | `1` | among them, H.264 sources (ADR 0020); stored in table `node_limits` (no row: `1`) |
+| `max_decoders` | integer ≥ 0 | `4` | streams the node can decode at once (player inputs); each instance decodes a window of its sources (ADR 0022) |
+| `max_h264_decoders` | integer ≥ 0 | `1` | among them, H.264 sources (ADR 0020, applied by the instance's window); stored in table `node_limits` (no row: `1`) |
 | `outputs` | integer ≥ 0 | `2` | physical video outputs (HDMI), shared by its instances |
 
 A node that runs instances cannot be deleted. Its capacities cannot be
@@ -107,8 +107,8 @@ cadreur" in the interface) on a node, or the MediaMTX server `mtx` (module
 | `settings` | JSON | | settings of the module: none for `osmiracam`; see below for `mediamtx` |
 
 The sum of the `outputs` of the instances of a node must fit in the node's
-`outputs`; moving an instance to another node checks its outputs and its
-decoders there. Only `osmiracam` instances receive sources: rights, matrix,
+`outputs`; moving an instance to another node checks its outputs there
+(decoders are not counted: ADR 0022). Only `osmiracam` instances receive sources: rights, matrix,
 gamepad.
 
 Settings of a `mediamtx` instance (a MediaMTX server, ADR 0010): `api_url`,
@@ -128,16 +128,15 @@ One row per instance × source. No row = no right.
 |---|---|---|
 | `instance_id`, `source_id` | text | key |
 | `position` | integer ≥ 1 | source order on the instance (cam1…camN of `osmiracam-player`); unique per instance |
-| `decode` | boolean | the instance receives and decodes the stream permanently; **counts in the node's `max_decoders`** |
+| `decode` | boolean | set with `view` (Picture); the instance decodes the sources of its window only (ADR 0022) |
 | `view` | boolean | the operator may show it; implies `decode` (ADR 0002: only a decoded stream can be shown) |
 | `control` | boolean | the operator may drive it; implies `view` |
 
-Checked on save: `view` ⇒ `decode`, `control` ⇒ `view`; `decode` rights of
-all the instances of the node ≤ its `max_decoders`, and those of H.264
-sources ≤ its `max_h264_decoders` (codec declared, seen by the media server
-or reported by an instance; unknown codecs do not count, and a codec learnt
-afterwards that exceeds the limit is shown as a warning on the Nodes and
-Rights pages); `position` unique per instance.
+Checked on save: `view` ⇒ `decode`, `control` ⇒ `view`; `position` unique
+per instance. No decoder count (ADR 0022): an instance may show any number
+of sources and decodes a window of them; the Nodes page shows what each node
+reports decoding, with a warning above `max_decoders` or
+`max_h264_decoders`.
 
 Later: displayed source and controlled camera kept apart, taking control and
 arbitration between operators.
@@ -231,8 +230,8 @@ the **version** of that configuration; the node has a version too. Example:
   instance's version changes when something it uses changes, and only then;
   the node version covers the node and the versions of its instances.
 
-No global limit on the number of sources: only the `max_decoders` of each
-node limits what it receives.
+No limit on the number of sources, nor per instance: each instance decodes a
+window of its sources (ADR 0022).
 
 ## Planned
 

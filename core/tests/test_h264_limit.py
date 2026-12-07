@@ -1,6 +1,6 @@
-"""H.264 decodes per node (ADR 0020): one by default, counted on the sources
-whose codec is known (declared, seen by the media server, reported by an
-instance)."""
+"""H.264 decodes per node (ADR 0020): one by default. Since ADR 0022 the
+instance applies it in its decoding window: the Core no longer refuses a
+right, it shows what the node reports decoding."""
 
 import pytest
 from conftest import node_status
@@ -43,35 +43,23 @@ def setup(client):
 
 def test_default_is_one_h264_decode(setup):
     assert setup.get("/api/nodes/panelTest").json()["max_h264_decoders"] == 1
-    assert put_right(setup, "h1", 1).status_code == 200
-
-    refused = put_right(setup, "h2", 2)
-    assert refused.status_code == 409
-    assert "H.264" in refused.json()["detail"]
-
-    # HEVC sources, a right without decode and replacing h1 are not limited.
-    assert put_right(setup, "e1", 3).status_code == 200
-    assert put_right(setup, "h2", 2, decode=False).status_code == 200
-    assert put_right(setup, "h1", 1).status_code == 200
 
 
-def test_limit_is_shared_by_the_instances_of_the_node(setup):
+def test_h264_rights_are_not_refused_by_the_core(setup):
+    """ADR 0022: the window of the instance keeps one H.264 decode at most."""
     setup.post("/api/instances", json=instance("cam-op2"))
     assert put_right(setup, "h1", 1).status_code == 200
-    assert put_right(setup, "h2", 1, inst="cam-op2").status_code == 409
+    assert put_right(setup, "h2", 2).status_code == 200
+    assert put_right(setup, "h2", 1, inst="cam-op2").status_code == 200
 
 
-def test_limit_can_be_raised_not_lowered_below_current(setup):
+def test_limit_can_be_changed(setup):
+    put_right(setup, "h1", 1)
+    put_right(setup, "h2", 2)
     body = {"label": "Pi", "max_decoders": 4, "max_h264_decoders": 2, "outputs": 2}
     assert setup.put("/api/nodes/panelTest", json=body).json()["max_h264_decoders"] == 2
-    assert put_right(setup, "h1", 1).status_code == 200
-    assert put_right(setup, "h2", 2).status_code == 200
-
     body["max_h264_decoders"] = 1
-    assert setup.put("/api/nodes/panelTest", json=body).status_code == 409
-    put_right(setup, "h2", 2, decode=False)
     assert setup.put("/api/nodes/panelTest", json=body).status_code == 200
-    assert setup.get("/api/nodes").json()[0]["max_h264_decoders"] == 1
 
 
 def test_new_node_takes_its_limit(client):
@@ -79,51 +67,44 @@ def test_new_node_takes_its_limit(client):
     assert client.get("/api/nodes/big").json()["max_h264_decoders"] == 3
 
 
-def test_codec_reported_by_an_instance_counts(setup):
-    """a1 has no declared codec: once the player reports H.264 for it, it counts."""
-    assert put_right(setup, "a1", 1).status_code == 200  # codec not known yet
+def report_decoding(client, *sources: tuple[str, str]) -> None:
     report = {
         "agent_version": "0.1.0",
         "hostname": "panelTest",
         "player": {
             "running": True,
-            "sources": [{"source_id": "a1", "state": "streaming", "fps": 50.0, "codec": "h264"}],
+            "sources": [
+                {"source_id": sid, "state": "streaming", "fps": 50.0, "codec": codec}
+                for sid, codec in sources
+            ],
         },
     }
-    assert setup.post(
-        "/api/nodes/panelTest/status", json=node_status("cam-op1", report)
-    ).status_code in (200, 204)
-
-    assert put_right(setup, "h1", 2).status_code == 409
-    nodes_page = setup.get("/nodes/groups").text
-    assert "H.264 1 / 1" in nodes_page
+    response = client.post("/api/nodes/panelTest/status", json=node_status("cam-op1", report))
+    assert response.status_code in (200, 204)
 
 
-def test_codec_learnt_later_shows_a_warning(setup):
-    """A decode right given while the codec was unknown can exceed the limit:
-    the Core warns instead of removing it."""
-    assert put_right(setup, "h1", 1).status_code == 200
-    assert put_right(setup, "a1", 2).status_code == 200
-    a1 = source("a1", "h264")
-    a1.pop("id")
-    assert setup.put("/api/sources/a1", json=a1).status_code == 200
+def test_nodes_page_shows_what_the_node_decodes(setup):
+    report_decoding(setup, ("a1", "h264"), ("e1", "hevc"), ("e2", "hevc"))
 
-    page = setup.get("/instances/cam-op1/rights").text
-    assert "H.264 <strong>2</strong> of 1" in page
-    assert "too many" in page
-    report = {"agent_version": "0.1.0", "player": {"running": True}}
-    setup.post("/api/nodes/panelTest/status", json=node_status("cam-op1", report))
     groups = setup.get("/nodes/groups").text
+
+    assert "3 / 4 · H.264 1 / 1" in groups
+    assert "os-stat__value--warning" not in groups
+
+
+def test_too_many_h264_decodes_are_shown_as_a_warning(setup):
+    report_decoding(setup, ("h1", "h264"), ("h2", "h264"))
+
+    groups = setup.get("/nodes/groups").text
+
     assert "H.264 2 / 1" in groups and "os-stat__value--warning" in groups
 
 
-def test_moving_an_instance_checks_the_target_node(setup):
+def test_moving_an_instance_is_not_limited_by_decoders(setup):
     setup.post("/api/nodes", json={**NODE, "id": "other"})
     setup.post("/api/instances", json=instance("cam-op2", node_id="other"))
     assert put_right(setup, "h1", 1).status_code == 200
     assert put_right(setup, "h2", 1, inst="cam-op2").status_code == 200
 
     body = {k: v for k, v in instance("cam-op2").items() if k != "id"}
-    moved = setup.put("/api/instances/cam-op2", json=body)
-    assert moved.status_code == 409
-    assert "H.264" in moved.json()["detail"]
+    assert setup.put("/api/instances/cam-op2", json=body).status_code == 200

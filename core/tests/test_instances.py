@@ -94,15 +94,15 @@ def test_instance_id_is_unique_across_nodes(setup):
     assert again.status_code == 409
 
 
-def test_moving_an_instance_checks_the_new_node(setup):
+def test_moving_an_instance_is_not_limited_by_decoders(setup):
+    """ADR 0022: an instance decodes a window of its sources."""
     for n in range(1, 4):
         put_right(setup, f"cam{n}", n, decode=True)
     setup.post("/api/nodes", json={**NODE, "id": "small", "max_decoders": 2})
 
     moved = setup.put("/api/instances/cam-op1", json={"label": "Cadreur 1", "node_id": "small"})
 
-    assert moved.status_code == 409
-    assert "decodes 3" in moved.json()["detail"]
+    assert moved.status_code == 200
 
 
 # --- rights -----------------------------------------------------------------
@@ -154,24 +154,16 @@ def test_position_is_unique_per_instance(setup):
     assert "cam1" in response.json()["detail"]
 
 
-def test_decode_capacity_is_enforced(setup):
-    for n in range(1, 5):
-        assert put_right(setup, f"cam{n}", n, decode=True).status_code == 200
-
-    assert put_right(setup, "cam5", 5, decode=True).status_code == 409
-    # A right without decode does not count.
-    assert put_right(setup, "cam5", 5).status_code == 200
-    # Replacing an existing decode right is not counted twice.
-    assert put_right(setup, "cam4", 4, **FULL).status_code == 200
+def test_rights_are_not_limited_by_decoders(setup):
+    for n in range(1, 6):
+        assert put_right(setup, f"cam{n}", n, **FULL).status_code == 200
 
 
-def test_cannot_lower_capacity_below_current_decodes(setup):
+def test_capacity_can_be_lowered_whatever_the_rights(setup):
     for n in range(1, 4):
         put_right(setup, f"cam{n}", n, decode=True)
 
     lowered = {"label": "Pi", "max_decoders": 2, "outputs": 2}
-    assert setup.put("/api/nodes/panelTest", json=lowered).status_code == 409
-    lowered["max_decoders"] = 3
     assert setup.put("/api/nodes/panelTest", json=lowered).status_code == 200
 
 

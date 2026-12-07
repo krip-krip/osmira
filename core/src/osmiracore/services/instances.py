@@ -7,7 +7,7 @@ by all its instances together must fit in it. An instance of module mediamtx
 
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from osmiracore.models import Instance, Right, Selection
@@ -66,7 +66,7 @@ def get_instance(session: Session, instance_id: str) -> Instance:
 def _check_fits(
     session: Session, data: InstanceUpdate, instance_id: str, codec_of: nodes.CodecOf
 ) -> None:
-    """The node exists and has room for the instance's outputs and decoders."""
+    """The node exists and has room for the instance's outputs."""
     if data.node_id is None:
         return  # reached by the Core (checked by the schema)
     node = nodes.get_node(session, data.node_id)
@@ -77,24 +77,7 @@ def _check_fits(
             f"node '{node.id}' has {node.outputs} outputs, {used} already used by its "
             f"other instances: {outputs} more do not fit"
         )
-    current = session.get(Instance, instance_id)
-    if current is not None and current.node_id != node.id:
-        moving = _count_decode(session, instance_id)
-        if nodes.count_decode(session, node.id) + moving > node.max_decoders:
-            raise ConflictError(
-                f"node '{node.id}' can decode at most {node.max_decoders} sources: "
-                f"instance '{instance_id}' decodes {moving}"
-            )
-        moving_h264 = sum(
-            codec_of(s) == nodes.H264
-            for s in nodes.decoded_sources(session, node.id, instance_id=instance_id)
-        )
-        limit = nodes.max_h264(node)
-        if nodes.count_decode_h264(session, node.id, codec_of) + moving_h264 > limit:
-            raise ConflictError(
-                f"node '{node.id}' can decode at most {limit} H.264 sources: "
-                f"instance '{instance_id}' decodes {moving_h264}"
-            )
+    # Decoders are not counted: each instance decodes a window of its sources (ADR 0022).
 
 
 def create_instance(
@@ -181,11 +164,10 @@ def set_right(
     data: RightIn,
     codec_of: nodes.CodecOf = nodes.declared_codec,
 ) -> Right:
-    """Create or replace a right. `codec_of`: known codec of a source, for
-    the node's H.264 limit (ADR 0020); the declared codec only by default."""
-    """Create or replace the right of an instance on a source."""
+    """Create or replace the right of an instance on a source. Decoders are
+    not counted (ADR 0022); `codec_of` is kept for the callers."""
     instance = get_instance(session, instance_id)
-    source = get_source(session, source_id)
+    get_source(session, source_id)  # 404 if missing
     if instance.module not in RECEIVING_MODULES or instance.node_id is None:
         raise ConflictError(
             f"instance '{instance_id}' (module {instance.module}) receives no sources: no rights"
@@ -203,25 +185,7 @@ def set_right(
             f"position {data.position} on instance '{instance_id}' is already used by '{taken}'"
         )
 
-    if data.decode:
-        node = nodes.get_node(session, instance.node_id)
-        decoding = nodes.count_decode(session, node.id, excluding=(instance_id, source_id))
-        if decoding + 1 > node.max_decoders:
-            raise ConflictError(
-                f"node '{node.id}' can decode at most {node.max_decoders} sources "
-                f"(all its instances together)"
-            )
-        if codec_of(source) == nodes.H264:
-            limit = nodes.max_h264(node)
-            h264 = nodes.count_decode_h264(
-                session, node.id, codec_of, excluding=(instance_id, source_id)
-            )
-            if h264 + 1 > limit:
-                raise ConflictError(
-                    f"node '{node.id}' can decode at most {limit} H.264 sources "
-                    f"(all its instances together, ADR 0020)"
-                )
-
+    # No decoder count: the instance decodes a window of its sources (ADR 0022).
     right = session.get(Right, (instance_id, source_id))
     if right is None:
         right = Right(instance_id=instance_id, source_id=source_id)
@@ -252,10 +216,3 @@ def _clear_selections(session: Session, instance_id: str, source_id: str) -> Non
             Selection.instance_id == instance_id, Selection.source_id == source_id
         )
     )
-
-
-def _count_decode(session: Session, instance_id: str, excluding_source: str | None = None) -> int:
-    query = select(func.count()).where(Right.instance_id == instance_id, Right.decode)
-    if excluding_source is not None:
-        query = query.where(Right.source_id != excluding_source)
-    return session.scalar(query) or 0

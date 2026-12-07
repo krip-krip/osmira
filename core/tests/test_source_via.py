@@ -190,7 +190,9 @@ def test_sources_follow_a_new_srt_address(client, mtx):
 def test_config_sends_the_effective_url_only(client, mtx):
     add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
     create(client, **VIA_MTX)
-    client.put("/api/instances/panelTest/rights/cam1", json={"position": 1, "decode": True})
+    client.put(
+        "/api/instances/panelTest/rights/cam1", json={"position": 1, "decode": True, "view": True}
+    )
 
     sent = instance_config(client.get("/api/nodes/panelTest/config").json())["sources"][0]["media"]
 

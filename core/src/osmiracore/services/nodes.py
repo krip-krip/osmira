@@ -63,18 +63,6 @@ def update_node(
     session: Session, node_id: str, data: NodeUpdate, codec_of: CodecOf = declared_codec
 ) -> Node:
     node = get_node(session, node_id)
-    decoding = count_decode(session, node_id)
-    if data.max_decoders < decoding:
-        raise ConflictError(
-            f"node '{node_id}' decodes {decoding} sources: "
-            f"remove decode rights before lowering max_decoders to {data.max_decoders}"
-        )
-    h264 = count_decode_h264(session, node_id, codec_of)
-    if data.max_h264_decoders < h264:
-        raise ConflictError(
-            f"node '{node_id}' decodes {h264} H.264 sources: remove decode rights "
-            f"before lowering max_h264_decoders to {data.max_h264_decoders}"
-        )
     used = used_outputs(session, node_id)
     if data.outputs < used:
         raise ConflictError(
