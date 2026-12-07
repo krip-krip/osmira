@@ -2,9 +2,10 @@
 
 Which source each instance output shows (the matrix, ADR 0009): sources in rows, instance outputs in columns. The Core commands, the instance executes.
 
+- Cell borders are 2px `border-strong`: the grid must read at a glance.
 - `os-routing` table inside an `os-table__scroll` box; the source column stays on the left while the grid scrolls.
-- **Column head** (`os-routing__head`): status dot and instance ID in mono (`os-routing__id`), then `os-routing__meta` lines: "Out N", the instance label, the screen ("HDMI-A-1 1920x1080@50"). Problems in `os-routing__meta--warning`: "No screen", "Showing cam2" when the output shows something else than the choice. The TallyBadge (ON AIR / PVW) of the source on the output sits next to the ID.
-- **Row head**: source label (`os-routing__name`, with its TallyBadge) and ID in mono (`os-routing__meta`).
+- **Column head** (`os-routing__head`): status dot and instance label (`os-routing__id`, the ID in `title`), then `os-routing__meta` lines: "Out N", the screen ("HDMI-A-1 1920x1080@50"). Problems in `os-routing__meta--warning`: "No screen", "Showing cam2" when the output shows something else than the choice. No tally in the column head: it would sit next to the green online dot.
+- **Row head**: source label (`os-routing__name`, the ID in `title`) followed by its tally dot (TallyBadge, compact form): red on program, green on preview, nothing otherwise.
 - **Cells** (`os-route`): one color per state, no text; the state is in `title` and `aria-label`.
   - `os-route--shown`: on the output now. Solid `accent`: it is the selection, never red or green, so it is never read as tally.
   - `os-route--pending`: asked, not shown yet. Solid `warning`.

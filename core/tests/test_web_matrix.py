@@ -25,16 +25,16 @@ def select(client, source_id: str, output: int = 1):
     return client.post("/routing/select", data=form)
 
 
-def test_overview_shows_the_routing_grid_for_now(client):
-    page = client.get("/").text
+def test_home_page_is_routing(client):
+    response = client.get("/", follow_redirects=False)
 
-    assert 'hx-get="/routing/grid"' in page
-    assert '<a class="os-nav__item" href="/" aria-current="page">Overview</a>' in page
+    assert response.status_code == 307 and response.headers["location"] == "/routing"
+    assert ">Overview</a>" not in client.get("/routing").text  # no Overview page for now
 
 
 def test_sidebar_follows_the_design_system_order(client):
     page = client.get("/routing").text
-    items = ["Overview", "Routing", "Sources", "Nodes", "Tally and UMD", "Drivers"]
+    items = ["Routing", "Sources", "Nodes", "Tally and UMD", "Drivers"]
     items += ["Metrics", "Core setup", "API"]
 
     positions = [page.index(f">{item}</a>") for item in items]
@@ -158,13 +158,13 @@ def test_sources_are_rows_and_instance_outputs_are_columns(setup):
     header = page[page.index("<thead>") : page.index("</thead>")]
     body = page[page.index("<tbody>") : page.index("</tbody>")]
 
-    # Columns: one per instance output, headed by the instance id (hostname).
-    assert header.count(">panelTest</span>") == 2
+    # Columns: one per instance output, headed by the instance label (id on hover).
+    assert header.count('title="panelTest">') == 2 and header.count("Cadreur 1</span>") == 2
     assert "Out 1" in header and "Out 2" in header
     # Rows: one per source.
     assert body.count('<th scope="row">') == 3
-    for source_id in ("cam1", "cam2", "cam3"):
-        assert f'class="os-routing__meta os-mono">{source_id}<' in body
+    for n in (1, 2, 3):
+        assert f'class="os-routing__name" title="cam{n}">CAM {n}' in body
 
 
 def test_matrix_url_leads_to_routing(client):
@@ -178,7 +178,9 @@ def test_grid_shows_the_tally_of_each_source(setup):
     setup.post("/api/tally", json={"source_id": "cam2", "tally": "pvw"})
 
     grid = setup.get("/routing/grid").text
-    cam1 = grid[grid.index(">CAM 1 ") : grid.index(">cam1<")]
-    cam2 = grid[grid.index(">CAM 2 ") : grid.index(">cam2<")]
+    cam1 = grid[grid.index('title="cam1">') : grid.index("</th>", grid.index('title="cam1">'))]
+    cam2 = grid[grid.index('title="cam2">') : grid.index("</th>", grid.index('title="cam2">'))]
+    cam3 = grid[grid.index('title="cam3">') : grid.index("</th>", grid.index('title="cam3">'))]
 
-    assert 'os-tally--program">ON AIR' in cam1 and 'os-tally--preview">PVW' in cam2
+    assert "os-dot--program" in cam1 and "os-dot--preview" in cam2 and "os-dot" not in cam3
+    assert "ON AIR" not in grid and "PVW" not in grid  # dots only, no text
