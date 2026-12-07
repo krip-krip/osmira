@@ -52,7 +52,7 @@ def make_setup(client):
         json={
             "id": "cam1",
             "label": "CAM 1",
-            "media": {"via": "media_server", "media_instance_id": "mtx", "path": "cam1"},
+            "media": {"path": "media_server", "media_instance_id": "mtx", "stream_id": "cam1"},
         },
     )
     client.post(
@@ -60,7 +60,7 @@ def make_setup(client):
         json={
             "id": "cam5",
             "label": "CAM 5",
-            "media": {"via": "direct", "mode": "caller", "host": "192.168.105.55", "port": 2020},
+            "media": {"path": "direct", "mode": "caller", "host": "192.168.105.55", "port": 2020},
         },
     )
 

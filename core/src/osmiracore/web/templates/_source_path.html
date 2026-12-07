@@ -1,48 +1,48 @@
-{#- Via block of the source form, redrawn by htmx whenever it changes. -#}
+{#- Path block of the source form, redrawn by htmx whenever it changes. -#}
 {% import "_ui.html" as ui %}
-<section class="os-panel" id="via" hx-post="/sources/via" hx-trigger="change" hx-include="closest form"
+<section class="os-panel" id="path" hx-post="/sources/path" hx-trigger="change" hx-include="closest form"
          hx-target="this" hx-swap="outerHTML">
-  <div class="os-panel__header"><h2 class="os-panel__title">Via</h2><span class="os-panel__meta">How the instances receive the stream</span></div>
+  <div class="os-panel__header"><h2 class="os-panel__title">Path</h2></div>
   <div class="os-panel__body os-stack">
-    <div class="os-choices" role="radiogroup" aria-label="Via">
+    <div class="os-choices" role="radiogroup" aria-label="Path">
       <label class="os-choice">
-        <input type="radio" name="via" value="media_server" {% if form.via == "media_server" %}checked{% endif %}>
-        <span><span class="os-choice__title">Via a media server</span><span class="os-choice__desc">A path of a MediaMTX the instances read from.</span></span>
+        <input type="radio" name="path" value="media_server" {% if form.path == "media_server" %}checked{% endif %}>
+        <span><span class="os-choice__title">Media server</span><span class="os-choice__desc">The instances read a stream of a MediaMTX.</span></span>
       </label>
       <label class="os-choice">
-        <input type="radio" name="via" value="direct" {% if form.via == "direct" %}checked{% endif %}>
-        <span><span class="os-choice__title">Direct from the sender</span><span class="os-choice__desc">SRT between the sender (camera, encoder…) and the instance.</span></span>
+        <input type="radio" name="path" value="direct" {% if form.path == "direct" %}checked{% endif %}>
+        <span><span class="os-choice__title">Direct</span><span class="os-choice__desc">SRT between the sender and the instance.</span></span>
       </label>
     </div>
 
     <div class="os-fields">
-    {% if form.via == "media_server" %}
+    {% if form.path == "media_server" %}
       {% if not servers %}
         <div class="os-field--wide">{% call ui.alert("warning") %}No media server yet: <a href="/media-servers/new">add one</a>, or choose Direct.{% endcall %}</div>
       {% else %}
         {% call ui.field("media_instance_id", "Media server",
-                         help=("SRT " ~ server.srt_address) if server else none) %}
+                         info=("Instances read it over SRT at " ~ server.srt_address ~ ".") if server else none) %}
           <select id="media_instance_id" name="media_instance_id">
-            {% for s in servers %}<option value="{{ s.id }}" {% if s.id == form.media_instance_id %}selected{% endif %}>{{ s.label }} ({{ s.id }})</option>{% endfor %}
+            {% for s in servers %}<option value="{{ s.id }}" {% if s.id == form.media_instance_id %}selected{% endif %}>{{ s.label }}</option>{% endfor %}
           </select>
           {% if server %}<a class="os-field__help" href="/media-servers/{{ server.id }}/media" target="_blank">Exposed media</a>{% endif %}
         {% endcall %}
-        {% call ui.field("path", "Path", info="Name of the stream on the media server, as in its configuration (mediamtx.yml).", example="cam1") %}
-          <input id="path" name="path" value="{{ form.path }}" list="paths" autocomplete="off" class="os-mono"
+        {% call ui.field("stream_id", "Stream ID", info="Name of the stream on the media server (its path in mediamtx.yml). The instances read streamid=read:<Stream ID>.", example="cam1") %}
+          <input id="stream_id" name="stream_id" value="{{ form.stream_id }}" list="paths" autocomplete="off" class="os-mono"
                  pattern="[^\s:?&amp;]{1,200}">
           {% if server %}
           {#- Own target and include: htmx attributes are inherited from the panel. -#}
           <span id="path-options" hx-get="/media-servers/{{ server.id }}/path-options" hx-trigger="load"
-                hx-target="this" hx-include="this" hx-swap="outerHTML"><span class="os-field__help">Reading the paths of {{ server.id }}…</span></span>
+                hx-target="this" hx-include="this" hx-swap="outerHTML"><span class="os-field__help">Reading the streams of {{ server.label }}…</span></span>
           {% endif %}
         {% endcall %}
       {% endif %}
     {% else %}
       {% call ui.field("direct_mode", "Instance mode",
-                       help="Listener: the source must call this instance's address on this port. Only one instance can receive the source this way." if form.direct_mode == "listener" else none) %}
+                       info="Caller: the instance calls the sender. Listener: the sender calls the instance on this port; only one instance can then receive the source.") %}
         <select id="direct_mode" name="direct_mode">
-          <option value="caller" {% if form.direct_mode != "listener" %}selected{% endif %}>Caller (the instance calls the source)</option>
-          <option value="listener" {% if form.direct_mode == "listener" %}selected{% endif %}>Listener (the source calls the instance)</option>
+          <option value="caller" {% if form.direct_mode != "listener" %}selected{% endif %}>Caller</option>
+          <option value="listener" {% if form.direct_mode == "listener" %}selected{% endif %}>Listener</option>
         </select>
       {% endcall %}
       {% if form.direct_mode != "listener" %}
@@ -50,7 +50,7 @@
           <input id="direct_host" name="direct_host" value="{{ form.direct_host }}" class="os-mono" autocomplete="off">
         {% endcall %}
       {% else %}
-        {% call ui.field("direct_host", "Listen address", help="Empty: all the addresses of the node.") %}
+        {% call ui.field("direct_host", "Listen address", info="Address of the node the instance listens on. Empty: all its addresses.") %}
           <input id="direct_host" name="direct_host" value="{{ form.direct_host }}" class="os-mono" autocomplete="off">
         {% endcall %}
       {% endif %}
@@ -62,16 +62,15 @@
       <div class="os-field os-field--wide os-field--readonly">
         <div class="os-field__labelrow"><label for="computed-url">Computed URL</label><span class="os-field__lock">{{ ui.lock_icon() }}Read-only</span></div>
         <input id="computed-url" value="{{ computed or '' }}" readonly class="os-mono">
-        <span class="os-field__help">{{ "Follows the settings above." if computed else "Incomplete settings: no URL yet." }}</span>
+        {%- if not computed %}<span class="os-field__help">Incomplete settings: no URL yet.</span>{% endif %}
       </div>
       {% call ui.field("srt-url", "Override URL", wide=true,
-                       help=none if form.srt_url else "Empty: the instances use the computed URL, which follows these settings.",
-                       info="Forces the URL the instances use, whatever the settings above. For a sender the form cannot describe.") %}
+                       info="Forces the URL the instances use, whatever the settings above. For a sender the form cannot describe. Empty: the computed URL is used.") %}
         <div class="os-field__row">
           <input name="srt_url" id="srt-url" value="{{ form.srt_url }}" class="os-mono" autocomplete="off">
           {% if form.srt_url %}
           <button type="button" class="os-btn os-btn--secondary"
-                  onclick="document.getElementById('srt-url').value=''; document.getElementById('via').dispatchEvent(new Event('change', {bubbles: true}))">Use computed URL</button>
+                  onclick="document.getElementById('srt-url').value=''; document.getElementById('path').dispatchEvent(new Event('change', {bubbles: true}))">Use computed URL</button>
           {% endif %}
         </div>
       {% endcall %}

@@ -1,4 +1,4 @@
-"""Source source: via a media server or direct (caller / listener), computed
+"""Source path: a media server or direct (caller / listener), computed
 SRT URL, override and back, live media list from MediaMTX."""
 
 import httpx2
@@ -6,7 +6,7 @@ import pytest
 from conftest import add_mediamtx, add_node_instance, instance_config, put_mediamtx
 
 API = "http://192.168.104.253:9997"
-VIA_MTX = {"via": "media_server", "media_instance_id": "mtx", "path": "cam1"}
+MTX_PATH = {"path": "media_server", "media_instance_id": "mtx", "stream_id": "cam1"}
 
 
 class FakeMediaMTX:
@@ -83,8 +83,8 @@ def test_media_server_srt_address_defaults_to_the_api_host(client, mtx):
     assert settings["srt_address"] == "192.168.104.253:8890"
 
 
-def test_url_via_a_media_server(client, mtx):
-    assert create(client, **VIA_MTX).status_code == 201
+def test_url_from_a_media_server(client, mtx):
+    assert create(client, **MTX_PATH).status_code == 201
 
     m = media(client)
 
@@ -108,7 +108,7 @@ def test_url_via_a_media_server(client, mtx):
     ],
 )
 def test_url_direct_from_the_source(client, params, url):
-    assert create(client, via="direct", **params).status_code == 201
+    assert create(client, path="direct", **params).status_code == 201
 
     assert media(client)["srt_url"] == url
 
@@ -116,20 +116,21 @@ def test_url_direct_from_the_source(client, params, url):
 @pytest.mark.parametrize(
     "bad",
     [
-        {"via": "media_server", "path": "cam1"},  # no server
-        {"via": "media_server", "media_instance_id": "mtx"},  # no path
-        {"via": "direct", "mode": "caller", "port": 2020},  # caller without host
-        {"via": "direct", "mode": "listener"},  # no port
-        {**VIA_MTX, "path": "cam 1"},
+        {"path": "media_server", "stream_id": "cam1"},  # no server
+        {"path": "media_server", "media_instance_id": "mtx"},  # no stream_id
+        {"path": "direct", "mode": "caller", "port": 2020},  # caller without host
+        {"path": "direct", "mode": "listener"},  # no port
+        {**MTX_PATH, "stream_id": "cam 1"},
     ],
 )
-def test_incomplete_via_is_refused(client, mtx, bad):
+def test_incomplete_path_is_refused(client, mtx, bad):
     assert create(client, **bad).status_code == 422
 
 
 def test_unknown_media_server_is_404(client):
     assert (
-        create(client, via="media_server", media_instance_id="nope", path="cam1").status_code == 404
+        create(client, path="media_server", media_instance_id="nope", stream_id="cam1").status_code
+        == 404
     )
 
 
@@ -137,10 +138,10 @@ def test_unknown_media_server_is_404(client):
 
 
 def test_override_then_back_to_the_computed_url(client, mtx):
-    create(client, **VIA_MTX, srt_url="srt://10.0.0.1:8890?streamid=read:cam1")
+    create(client, **MTX_PATH, srt_url="srt://10.0.0.1:8890?streamid=read:cam1")
     overridden = media(client)
 
-    client.put("/api/sources/cam1", json={"label": "CAM1", "media": VIA_MTX})  # no srt_url
+    client.put("/api/sources/cam1", json={"label": "CAM1", "media": MTX_PATH})  # no srt_url
     back = media(client)
 
     assert overridden["srt_url"] == "srt://10.0.0.1:8890?streamid=read:cam1"
@@ -154,9 +155,9 @@ def test_override_then_back_to_the_computed_url(client, mtx):
 
 
 def test_sending_back_the_computed_url_is_not_an_override(client, mtx):
-    create(client, **VIA_MTX)
+    create(client, **MTX_PATH)
     m = media(client)
-    body = {k: m[k] for k in ("via", "media_instance_id", "path", "srt_url", "latency_ms")}
+    body = {k: m[k] for k in ("path", "media_instance_id", "stream_id", "srt_url", "latency_ms")}
 
     client.put("/api/sources/cam1", json={"label": "CAM1", "media": body})
 
@@ -164,7 +165,7 @@ def test_sending_back_the_computed_url_is_not_an_override(client, mtx):
 
 
 def test_override_works_in_every_mode(client):
-    create(client, via="direct", mode="listener", port=9000, srt_url="srt://:9001?mode=listener")
+    create(client, path="direct", mode="listener", port=9000, srt_url="srt://:9001?mode=listener")
 
     assert media(client)["srt_url"] == "srt://:9001?mode=listener"
     assert media(client)["srt_url_computed"] == "srt://:9000?mode=listener"
@@ -174,9 +175,12 @@ def test_override_works_in_every_mode(client):
 
 
 def test_sources_follow_a_new_srt_address(client, mtx):
-    create(client, "cam1", **VIA_MTX)
+    create(client, "cam1", **MTX_PATH)
     create(
-        client, "cam2", **{**VIA_MTX, "path": "cam2"}, srt_url="srt://fixed:1?streamid=read:cam2"
+        client,
+        "cam2",
+        **{**MTX_PATH, "stream_id": "cam2"},
+        srt_url="srt://fixed:1?streamid=read:cam2",
     )
 
     put_mediamtx(client, "mtx", "MediaMTX", API, srt_address="100.64.0.1:8890")
@@ -189,7 +193,7 @@ def test_sources_follow_a_new_srt_address(client, mtx):
 
 def test_config_sends_the_effective_url_only(client, mtx):
     add_node_instance(client, {"id": "panelTest", "label": "Cadreur 1"})
-    create(client, **VIA_MTX)
+    create(client, **MTX_PATH)
     client.put(
         "/api/instances/panelTest/rights/cam1", json={"position": 1, "decode": True, "view": True}
     )
@@ -201,14 +205,11 @@ def test_config_sends_the_effective_url_only(client, mtx):
         "srt_url": "srt://192.168.104.253:8890?mode=caller&streamid=read:cam1",
         "latency_ms": 20,
         "codec": None,
-        "width": None,
-        "height": None,
-        "fps": None,
     }
 
 
 def test_a_used_media_server_cannot_be_deleted(client, mtx):
-    create(client, **VIA_MTX)
+    create(client, **MTX_PATH)
 
     refused = client.delete("/api/instances/mtx")
     client.delete("/api/sources/cam1")
@@ -222,7 +223,7 @@ def test_a_used_media_server_cannot_be_deleted(client, mtx):
 
 
 def test_exposed_media_read_live(client, mtx):
-    create(client, **VIA_MTX)
+    create(client, **MTX_PATH)
 
     found = client.get("/api/instances/mtx/mediamtx/paths").json()
 
@@ -245,40 +246,42 @@ def test_exposed_media_of_an_unreachable_server(client, mtx):
 # --- pages -------------------------------------------------------------------
 
 
-def test_new_source_form_starts_with_via(client, mtx):
+def test_new_source_form_starts_with_id_and_label(client, mtx):
     page = client.get("/sources/new").text
 
-    assert page.index('name="via"') < page.index('name="label"')
+    assert page.index('name="id"') < page.index('name="label"') < page.index('name="path"')
     assert 'value="direct" checked' in page  # direct from the sender by default
-    via_server = client.get("/sources/new?via=media_server").text
-    assert 'value="media_server" checked' in via_server
-    assert "MediaMTX (mtx)" in via_server
+    from_server = client.get("/sources/new?path=media_server").text
+    assert 'value="media_server" checked' in from_server
+    assert ">MediaMTX</option>" in from_server
+    assert 'name="stream_id"' in from_server and ">Stream ID<" in from_server
 
 
-def test_via_block_shows_the_computed_url(client, mtx):
-    via = client.post(
-        "/sources/via", data={"via": "media_server", "media_instance_id": "mtx", "path": "cam2"}
+def test_path_block_shows_the_computed_url(client, mtx):
+    from_server = client.post(
+        "/sources/path",
+        data={"path": "media_server", "media_instance_id": "mtx", "stream_id": "cam2"},
     )
     listener = client.post(
-        "/sources/via",
-        data={"via": "direct", "direct_mode": "listener", "direct_port": "9000"},
+        "/sources/path",
+        data={"path": "direct", "direct_mode": "listener", "direct_port": "9000"},
     )
-    overridden = client.post("/sources/via", data={"via": "direct", "srt_url": "srt://x:1"})
+    overridden = client.post("/sources/path", data={"path": "direct", "srt_url": "srt://x:1"})
 
-    assert "srt://192.168.104.253:8890?mode=caller&amp;streamid=read:cam2" in via.text
+    assert "srt://192.168.104.253:8890?mode=caller&amp;streamid=read:cam2" in from_server.text
     assert "srt://:9000?mode=listener" in listener.text
-    assert "Only one" in listener.text  # listener caveat
+    assert "only one instance" in listener.text  # listener caveat, in its "?"
     assert "Override active" in overridden.text
     assert "Incomplete settings: no URL yet." in overridden.text
 
 
-def test_create_a_source_via_media_server_from_the_form(client, mtx):
+def test_create_a_source_from_a_media_server_with_the_form(client, mtx):
     form = {
         "id": "cam1",
         "label": "CAM 1",
-        "via": "media_server",
+        "path": "media_server",
         "media_instance_id": "mtx",
-        "path": "cam1",
+        "stream_id": "cam1",
         "latency_ms": "20",
         "driver": "none",
         "options": "{}",
@@ -298,18 +301,18 @@ def test_path_options_come_from_mediamtx(client, mtx):
 
 
 def test_exposed_media_page_offers_to_create_sources(client, mtx):
-    create(client, **VIA_MTX)
+    create(client, **MTX_PATH)
 
     page = client.get("/media-servers/mtx/media").text
 
     assert "cam1" in page and "cam2" in page
     assert page.count("Create source") == 2  # cam2 and program, not cam1 (already used)
-    assert "/sources/new?via=media_server&amp;media_instance_id=mtx&amp;path=cam2" in page
+    assert "/sources/new?path=media_server&amp;media_instance_id=mtx&amp;stream_id=cam2" in page
 
 
 def test_prefilled_source_form(client, mtx):
     page = client.get(
-        "/sources/new?via=media_server&media_instance_id=mtx&path=cam2&id=cam2&label=CAM2"
+        "/sources/new?path=media_server&media_instance_id=mtx&stream_id=cam2&id=cam2&label=CAM2"
     ).text
 
     assert 'value="cam2"' in page
@@ -324,7 +327,7 @@ def test_detect_button(client, mtx):
 
 
 def test_deleting_a_used_server_from_the_page_explains_why(client, mtx):
-    create(client, **VIA_MTX)
+    create(client, **MTX_PATH)
 
     response = client.post("/media-servers/mtx/delete")
 
@@ -334,8 +337,8 @@ def test_deleting_a_used_server_from_the_page_explains_why(client, mtx):
 
 def test_path_list_loader_has_its_own_target(client, mtx):
     """htmx attributes are inherited: without its own target, the path list
-    would replace the whole Via block (seen in a real browser)."""
-    page = client.get("/sources/new?via=media_server").text
+    would replace the whole Path block (seen in a real browser)."""
+    page = client.get("/sources/new?path=media_server").text
     loader = page[
         page.index('id="path-options"') : page.index("</span>", page.index('id="path-options"'))
     ]

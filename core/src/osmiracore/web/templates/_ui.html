@@ -10,11 +10,11 @@
 {%- endmacro %}
 
 {#- A read-only value (TextField, os-field--readonly): no field box, a lock, where it comes from. -#}
-{% macro readonly_field(id, label, value, help, mono=false) -%}
+{% macro readonly_field(id, label, value, help=none, mono=false) -%}
 <div class="os-field os-field--readonly">
   <div class="os-field__labelrow"><label for="{{ id }}">{{ label }}</label><span class="os-field__lock">{{ lock_icon() }}Read-only</span></div>
   <input id="{{ id }}" value="{{ value }}" readonly{% if mono %} class="os-mono"{% endif %}>
-  <span class="os-field__help">{{ help }}</span>
+  {%- if help %}<span class="os-field__help">{{ help }}</span>{% endif %}
 </div>
 {%- endmacro %}
 

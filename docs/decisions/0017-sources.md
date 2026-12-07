@@ -33,6 +33,23 @@ what the stations receive and what the gamepad drives.
   `/select/N` keep their names).
 - Clarifies ADR 0009 (the matrix routes sources) and ADR 0011 (`via`).
 
+## Update 2026-12-07: `path` and `stream_id`, no declared size
+
+Asked during the simplification of the web interface:
+- `media.via` becomes **`media.path`** (`"direct"` or `"media_server"`), and
+  the former `media.path` (name of the stream on the media server) becomes
+  **`media.stream_id`**: the value the instance reads as
+  `streamid=read:<stream_id>`. Renamed everywhere (API, code, database, web
+  page), as decided above: one word for one thing. Statistics and links keep
+  `path` for the MediaMTX path itself (MediaMTX's own word).
+- `media.width`, `media.height` and `media.fps` are **removed**: they were
+  never used by the instances, only compared with the stream received. The
+  received format stays shown. `media.codec` stays (it counts in the H.264
+  limit, ADR 0020).
+- An existing database is renamed by hand (`ALTER TABLE sources RENAME COLUMN`
+  media_path → media_stream_id, then media_via → media_path); the old size
+  columns are ignored.
+
 ## Rejected options
 - **Rename in the web interface only**: two words for one thing between the
   UI, the API and the code.

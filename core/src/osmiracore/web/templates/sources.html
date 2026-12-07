@@ -5,7 +5,6 @@
 <header class="os-page-header">
   <div>
     <h1 class="os-page-header__title">Sources</h1>
-    <p class="os-page-header__desc">The streams the instances receive, how they reach them, what is declared and what is actually received. A source with a driver is a camera.</p>
   </div>
   <div class="os-page-header__actions"><a class="os-btn os-btn--primary" href="/sources/new">Add source</a></div>
 </header>
@@ -17,17 +16,16 @@
   <div class="os-table__scroll">
   <table class="os-table">
     <thead>
-      <tr><th>Source</th><th>Via</th><th>Declared</th><th>Received</th><th>Camera</th><th><span class="os-sr">Actions</span></th></tr>
+      <tr><th>Source</th><th>Path</th><th>Declared</th><th>Received</th><th>Camera</th><th><span class="os-sr">Actions</span></th></tr>
     </thead>
     <tbody>
       {% for c in sources %}{% set m = c.media %}{% set r = c.received %}{% set src = c.server_stream %}
       <tr>
         <td>
-          <a class="os-table__name" href="/sources/{{ c.id }}">{{ c.label }}</a>
-          <span class="os-table__sub os-mono">{{ c.id }}</span>
+          <a class="os-table__name" href="/sources/{{ c.id }}" title="{{ c.id }}">{{ c.label }}</a>
         </td>
         <td>
-          {% if m.via == "media_server" %}Via <a href="/media-servers/{{ m.media_instance_id }}/media">{{ m.media_instance_id }}</a> / {{ m.path or "?" }}
+          {% if m.path == "media_server" %}<a href="/media-servers/{{ m.media_instance_id }}/media">{{ m.media_instance_id }}</a> / {{ m.stream_id or "?" }}
           {% else %}Direct · {{ m.mode }}{% if m.host or m.port %} {{ m.host or "" }}:{{ m.port or "" }}{% endif %}{% endif %}
           <span class="os-table__sub os-mono">{{ m.srt_url }}</span>
           {% if m.srt_url_overridden %}
@@ -35,17 +33,13 @@
           {% endif %}
         </td>
         <td>
-          {% if m.codec or m.width or m.fps %}
-            {{ (m.codec or "")|upper }}
-            {% if m.width and m.height %}{{ m.width }}x{{ m.height }}{% endif %}
-            {% if m.fps %}{{ m.fps }} fps{% endif %}
-          {% else %}<span>Auto</span>{% endif %}
+          {{ m.codec|upper if m.codec else "Auto" }}
           <span class="os-table__sub">SRT {{ m.latency_ms }} ms</span>
         </td>
         <td>
           {% if r %}
             {% if src and src.codec %}{{ src.codec|upper }} {% endif %}{% if r.width and r.height %}{{ r.width }}x{{ r.height }} · {% endif %}{{ "%.1f"|format(r.fps) }} fps
-            <span class="os-table__sub">via {{ r.instance_id }}</span>
+            <span class="os-table__sub">seen by {{ r.instance_id }}</span>
           {% elif src %}
             {{ (src.codec or "")|upper }} {% if src.width and src.height %}{{ src.width }}x{{ src.height }}{% endif %}
             <span class="os-table__sub">{{ src.media_instance_id }}/{{ src.path }}{% if not src.ready %} · not ready{% endif %}</span>

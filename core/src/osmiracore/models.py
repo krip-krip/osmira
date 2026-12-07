@@ -17,13 +17,13 @@ class Source(Base):
     # Media block: how an instance receives the stream.
     # Type of stream; only "srt" for now (ADR 0017).
     media_type: Mapped[str] = mapped_column(default="srt")
-    # Via: "media_server" (path of a MediaMTX, an instance of module mediamtx)
+    # Path: "media_server" (a stream of a MediaMTX, an instance of module mediamtx)
     # or "direct" (from the source).
-    media_via: Mapped[str] = mapped_column(default="direct")
+    media_path: Mapped[str] = mapped_column(default="direct")
     media_instance_id: Mapped[str | None] = mapped_column(
         ForeignKey("instances.id", ondelete="RESTRICT")
     )
-    media_path: Mapped[str | None]
+    media_stream_id: Mapped[str | None]
     # Direct: "caller" (the instance calls the source) or "listener" (the source
     # calls the instance).
     direct_mode: Mapped[str | None]
@@ -35,11 +35,8 @@ class Source(Base):
     # Effective URL sent to the instances: the override, or the computed URL.
     media_srt_url: Mapped[str]
     media_latency_ms: Mapped[int]
-    # Expected format; None = auto (not declared, the real stream is shown).
+    # Expected codec; None = auto (taken from the stream).
     media_codec: Mapped[str | None]
-    media_width: Mapped[int | None]
-    media_height: Mapped[int | None]
-    media_fps: Mapped[int | None]
 
     # Control block: how an instance drives the source (directly, never via the Core).
     control_driver: Mapped[str]
