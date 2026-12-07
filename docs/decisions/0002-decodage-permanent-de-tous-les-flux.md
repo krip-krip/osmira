@@ -1,6 +1,6 @@
 # 0002 — Décoder en permanence tous les flux, n'en afficher qu'un
 
-- Statut : Accepté
+- Statut : Accepté, amendé par [0022](0022-decoding-window.md) (fenêtre de décodage)
 - Date : 2026-11-26
 
 ## Contexte
