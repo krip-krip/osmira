@@ -87,8 +87,9 @@ polices dans `static/fonts/`) : modifier la référence puis recopier ;
    `docs/design-system/` puis copié) au lieu de le contourner.
 3. Vocabulaire du glossaire : Node, Instance, Agent, Module, Adapter,
    Source, Output. Jamais « station ».
-4. Navigation, dans cet ordre : Overview, Routing, Sources, Nodes, Tally and
-   UMD, Drivers ; puis, séparés en bas : Metrics, Core setup, API. **Pas de
+4. Navigation, dans cet ordre : Routing (page d'accueil), Sources, Nodes,
+   Tally and UMD, Drivers ; puis, séparés en bas : Metrics, Core setup, API.
+   Pas de page Overview pour l'instant (peut-être plus tard). **Pas de
    page Instances** : la page Nodes affiche chaque node avec ses instances
    (composant `NodeGroup`).
 5. Le Core ne reçoit pas de vidéo : aucune vignette ni zone vidéo. Les
@@ -100,6 +101,9 @@ polices dans `static/fonts/`) : modifier la référence puis recopier ;
    doivent jamais se ressembler.
 8. Aucune ressource depuis Internet (CDN, polices) : l'interface doit
    marcher hors ligne.
+9. Simplicité : pas de paragraphe d'explication en haut des pages ni de
+   ligne d'aide sous les champs ; l'aide passe par le « ? ». Afficher le
+   label, l'ID au survol (`title`). Pas de sous-menu « Advanced ».
 
 Migration en cours, une page par PR : `style.css` met encore en forme les
 pages pas encore passées au système de design.

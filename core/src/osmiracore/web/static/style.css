@@ -8,9 +8,6 @@
   --text: var(--text-primary);
   --muted: var(--text-secondary);
   --error: var(--danger-text);
-  /* Matrix cells: shown (accent blue), pending, decoded with / without signal. */
-  --cell-pending: var(--warning);
-  --cell-ready: var(--success);
 }
 
 * { box-sizing: border-box; }
@@ -25,47 +22,8 @@ h1 { margin: 0.2rem 0 0.4rem; font-size: 1.3rem; }
 }
 
 .scroll { overflow-x: auto; }
-/* A real grid: one line between every row and every column. */
-table.matrix { border-collapse: collapse; border: 1px solid var(--line); }
-table.matrix th, table.matrix td { border: 1px solid var(--line); }
-table.matrix th { font-weight: 600; white-space: nowrap; padding: 0.35rem 0.5rem; }
-table.matrix td { padding: 0; width: 5.5rem; height: 2.8rem; }
-table.matrix tbody tr:hover th, table.matrix tbody tr:hover td { background: color-mix(in srgb, var(--text) 4%, transparent); }
-th.corner { color: var(--muted); font-weight: 400; text-align: left; font-size: 0.85rem; }
-th.source { text-align: left; padding-right: 0.8rem; }
-th.dest { padding: 0 0.3rem 0.3rem; min-width: 5.5rem; vertical-align: bottom; line-height: 1.25; }
-th.dest span { display: block; }
-th.dest span.instance-id { white-space: nowrap; }
-th.dest .dot { display: inline-block; }
 .instance-id, .node-id { font-family: var(--font-mono); font-size: 0.9rem; }
-.output, .source-id, .instance-label { color: var(--muted); font-weight: 400; font-size: 0.8rem; }
-/* Output state reported by the instance: screen, source actually shown. */
-th.dest .screen { font-weight: 400; font-size: 0.75rem; white-space: nowrap; }
-.output-state { display: block; white-space: nowrap; }
-.output-state .sub { display: inline; }
-
-/* One colour per cell, no text: the state is in the title (tooltip). */
-.cell {
-  display: block; width: 100%; height: 2.8rem; margin: 0; padding: 0;
-  border: 0; border-radius: 0; background: transparent;
-}
-button.cell { cursor: pointer; }
-button.cell:hover { box-shadow: inset 0 0 0 2px var(--text); }
-button.cell:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
-.cell.shown { background: var(--accent); }
-.cell.pending { background: var(--cell-pending); }
-.cell.ready { background: var(--cell-ready); }
-.cell.no_signal { background: color-mix(in srgb, var(--cell-ready) 35%, transparent); }
-.cell.forbidden {
-  opacity: 0.6;
-  background:
-    linear-gradient(to top right, transparent calc(50% - 1px), var(--muted) 50%, transparent calc(50% + 1px)),
-    linear-gradient(to top left, transparent calc(50% - 1px), var(--muted) 50%, transparent calc(50% + 1px));
-}
-.legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; margin: 1rem 0 0; padding: 0; list-style: none;
-  color: var(--muted); font-size: 0.85rem; }
-.legend li { display: flex; align-items: center; gap: 0.4rem; }
-.legend .cell { width: 1.1rem; height: 1.1rem; border: 1px solid var(--line); border-radius: 3px; }
+.source-id { color: var(--muted); font-weight: 400; font-size: 0.8rem; }
 
 /* --- lists, forms, buttons ------------------------------------------------- */
 .title-row { display: flex; align-items: center; gap: 1rem; justify-content: space-between; max-width: 72rem; }
@@ -109,12 +67,12 @@ input:disabled:not(:is(.os-field, .os-check, .os-choice) *) { color: var(--muted
 input[type="checkbox"]:not(:is(.os-field, .os-check, .os-choice) *) { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
 
 .buttons { display: flex; gap: 0.6rem; align-items: center; }
-button:not(.os-btn, .os-info), .button {
+button:not([class*="os-"]), .button {
   font: inherit; font-size: 0.9rem; cursor: pointer; text-decoration: none; display: inline-block;
   padding: 0.4rem 0.9rem; border-radius: 6px; border: 1px solid var(--line);
   background: var(--panel); color: var(--text);
 }
-button:not(.os-btn, .os-info):hover, .button:hover { border-color: var(--accent); }
+button:not([class*="os-"]):hover, .button:hover { border-color: var(--accent); }
 .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .danger { color: var(--error); }
 .danger:hover { border-color: var(--error); }
