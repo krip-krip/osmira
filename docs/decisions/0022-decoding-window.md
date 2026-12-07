@@ -45,8 +45,10 @@ as long as the screen never goes black.
 - **H.264: at most one source among the 4 decoders** (ADR 0020: the
   `bcm2835-codec` block holds one 1080p50 next to HEVC, and can lock the Pi
   when overloaded). An H.264 neighbour that would be a second one is not
-  preloaded: switching to it is a jump (it waits for its key frame, picture
-  kept meanwhile).
+  preloaded. Switching to it cuts at once (user decision after the bench of
+  2026-12-07): the H.264 source on screen stops being decoded and the new
+  one shows NO SIGNAL until its key frame, rather than two H.264 decodes
+  while it loads.
 - The split (3 + 1) follows the decoders of the node: a machine with more
   decoders gets a wider window without changing the principle.
 - The player (`osmiracam-player`, C) does not change: it keeps a fixed number

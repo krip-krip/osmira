@@ -42,9 +42,9 @@ notes its `connects` count and `last_error`; until `connects` changes, what
 the player says about that input is not about the new source. The same
 error message is taken as the new source's own after 0.5 s.
 
-## Open point
+## H.264 to H.264
 
-A jump from an H.264 source to another H.264 source keeps the first on
-screen while the second loads: two H.264 decodes for about half a second
-(ADR 0020 allows one). No hang was seen on panelTest. The codec of cam6 and cam7 is not declared in the Core: the agent
-learns it only once it has decoded them.
+A jump from an H.264 source to another H.264 source kept the first on
+screen while the second loaded: two H.264 decodes for about half a second
+(ADR 0020 allows one). No hang was seen on panelTest. Decision: such a jump
+now cuts at once (NO SIGNAL until the key frame), ADR 0022 updated.

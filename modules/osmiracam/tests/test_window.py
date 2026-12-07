@@ -206,6 +206,23 @@ async def test_an_error_left_by_the_previous_source_is_not_a_failure(settings):
     await until(lambda: player.selects == [2], timeout=2.0)
 
 
+async def test_a_jump_between_two_h264_sources_cuts_at_once(settings):
+    """ADR 0020: never two H.264 decodes, even while a jump loads."""
+    sources = core_config(TEN)
+    for source in sources["sources"]:
+        if source["id"] in ("cam1", "cam6"):
+            source["media"]["codec"] = "h264"
+    player = SlowPlayer()
+    agent = make_agent(settings, FakeCore(sources), FakeSpawner(), player)
+    await agent.refresh()
+
+    await agent.on_event(CoreEvent("select", {"output": 1, "source_id": "cam6"}))
+
+    # At once (input 2 is still "connecting"): NO SIGNAL until cam6 is decoded.
+    await until(lambda: player.selects == [2])
+    assert cam(agent).assignment == ["cam5", "cam6", "cam7", None]  # cam1 no longer decoded
+
+
 async def test_a_jump_gives_up_waiting_after_the_timeout(settings):
     player = SlowPlayer()
     agent = make_agent(

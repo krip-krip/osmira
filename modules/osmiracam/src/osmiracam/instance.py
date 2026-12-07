@@ -160,18 +160,25 @@ class OsmiraCamInstance:
             await self._push_select(1, output)
             return
         slot = self._slot_of(target)
+        jump_now = False
         if slot is None:
-            if output == self._gamepad_output(config):
+            if output == self._gamepad_output(config) and not self._second_h264(target):
                 slot = await self._load(output, target)  # outside the window
             else:
-                # A fixed source (multiviewer, program): point its input at the
-                # new one, NO SIGNAL until it is decoded.
+                # A fixed source (multiviewer, program), or an H.264 source
+                # while another H.264 one is decoded: never two at once (ADR
+                # 0020). Point the input at it at once, NO SIGNAL until decoded.
+                jump_now = output == self._gamepad_output(config)
+                if jump_now:
+                    log.info(
+                        "output %d: '%s' is H.264 like a decoded source: no preload", output, target
+                    )
                 await self._move_window({output: target})
                 slot = self._slot_of(target)
         if slot is None:
             log.warning("source '%s' does not fit in the player inputs", target)
             return
-        if output == self._gamepad_output(config):
+        if output == self._gamepad_output(config) and not jump_now:
             await self._wait_decoded(slot, target)
         if await self._push_select(slot, output):
             await self._move_window()
@@ -367,6 +374,15 @@ class OsmiraCamInstance:
             o: player_conf.display_slot(config, slots, self.selected.get(o), assignment)
             for o in range(1, player_conf.output_count(config) + 1)
         }
+
+    def _second_h264(self, source_id: str) -> bool:
+        """`source_id` is H.264 and another H.264 source is decoded now."""
+        codecs = self._codec_map()
+        if codecs.get(source_id) != window.H264:
+            return False
+        return any(
+            c and c != source_id and codecs.get(c) == window.H264 for c in self.assignment or []
+        )
 
     def _gamepad_output(self, config: InstanceConfig) -> int:
         return self._pilot.output if self._pilot is not None else config.input_output
