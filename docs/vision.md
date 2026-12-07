@@ -20,8 +20,10 @@ supervisé depuis un serveur central.
 ## Périmètre
 
 ### OsmiraCam (poste cadreur)
-- Reçoit en permanence les flux SRT/H.265 des caméras autorisées et les décode
-  tous en continu ; affiche la caméra sélectionnée en plein écran HDMI.
+- Peut afficher autant de sources que ses droits le permettent ; décode en
+  continu la caméra affichée, la précédente et la suivante (fenêtre de
+  décodage, ADR 0022) pour basculer sur elles instantanément ; affiche la
+  caméra sélectionnée en plein écran HDMI.
 - Calques dessinés à l'affichage (jamais incrustés par le CPU dans l'image) :
   bordure tally (rouge PGM, vert PVW), bandeau UMD, « NO SIGNAL ».
 - Pilote en direct la caméra affichée avec une manette (PS4 en USB au départ ;

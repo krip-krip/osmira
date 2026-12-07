@@ -178,6 +178,7 @@ async def test_light_bar_follows_the_tally_of_the_driven_camera(settings):
     assert pad.indicators[-1] == (PAD, base.Indicator.PVW)  # not the driven camera
 
     await cam(agent).select("cam2", 1)
+    await until(lambda: pilot.target == "cam2")
     pilot.refresh_feedback()
     assert pad.indicators[-1] == (PAD, base.Indicator.PGM)
 

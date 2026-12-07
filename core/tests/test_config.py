@@ -27,10 +27,11 @@ def put_right(client, n: int, position: int, **levels):
     return client.put(f"/api/instances/panelTest/rights/cam{n}", json=body)
 
 
-def test_config_lists_decoded_sources_by_position(setup):
+def test_config_lists_viewable_sources_by_position(setup):
     put_right(setup, 1, 2, decode=True, view=True)
-    put_right(setup, 2, 1, decode=True)
-    put_right(setup, 3, 3)  # no decode: not sent
+    put_right(setup, 2, 1, decode=True, view=True)
+    put_right(setup, 3, 3, decode=True)  # decode without view: not sent
+    put_right(setup, 4, 4, control=True)  # control alone: not sent
 
     node_config = setup.get(CONFIG_URL).json()
     config = instance_config(node_config)
@@ -91,7 +92,7 @@ def test_unknown_instance_is_404(client):
 
 
 def test_version_is_stable_without_changes(setup):
-    put_right(setup, 1, 1, decode=True)
+    put_right(setup, 1, 1, decode=True, view=True)
 
     first = setup.get(CONFIG_URL)
     second = setup.get(CONFIG_URL)
@@ -105,16 +106,16 @@ def version(client) -> str:
 
 
 def test_version_changes_with_rights(setup):
-    put_right(setup, 1, 1, decode=True)
+    put_right(setup, 1, 1, decode=True, view=True)
     before = version(setup)
 
-    put_right(setup, 2, 2, decode=True)
+    put_right(setup, 2, 2, decode=True, view=True)
 
     assert version(setup) != before
 
 
 def test_version_changes_when_a_source_changes(setup):
-    put_right(setup, 1, 1, decode=True)
+    put_right(setup, 1, 1, decode=True, view=True)
     before = version(setup)
 
     body = source(1)
@@ -126,7 +127,7 @@ def test_version_changes_when_a_source_changes(setup):
 
 
 def test_unrelated_changes_keep_the_version(setup):
-    put_right(setup, 1, 1, decode=True)
+    put_right(setup, 1, 1, decode=True, view=True)
     before = version(setup)
 
     # cam5 is not on this instance; another instance gets rights.
@@ -135,17 +136,19 @@ def test_unrelated_changes_keep_the_version(setup):
     body["label"] = "OTHER"
     setup.put("/api/sources/cam5", json=body)
     add_node_instance(setup, {"id": "other", "label": "Other"})
-    setup.put("/api/instances/other/rights/cam1", json={"position": 1, "decode": True})
+    setup.put(
+        "/api/instances/other/rights/cam1", json={"position": 1, "decode": True, "view": True}
+    )
 
     assert version(setup) == before
 
 
 def test_if_none_match_returns_304(setup):
-    put_right(setup, 1, 1, decode=True)
+    put_right(setup, 1, 1, decode=True, view=True)
     etag = setup.get(CONFIG_URL).headers["ETag"]
 
     unchanged = setup.get(CONFIG_URL, headers={"If-None-Match": etag})
-    put_right(setup, 2, 2, decode=True)
+    put_right(setup, 2, 2, decode=True, view=True)
     changed = setup.get(CONFIG_URL, headers={"If-None-Match": etag})
 
     assert unchanged.status_code == 304
@@ -188,7 +191,9 @@ def test_each_instance_has_its_own_version(setup):
     before = {i["id"]: i["version"] for i in setup.get(CONFIG_URL).json()["instances"]}
     node_before = version(setup)
 
-    setup.put("/api/instances/cam-op2/rights/cam1", json={"position": 1, "decode": True})
+    setup.put(
+        "/api/instances/cam-op2/rights/cam1", json={"position": 1, "decode": True, "view": True}
+    )
 
     after = {i["id"]: i["version"] for i in setup.get(CONFIG_URL).json()["instances"]}
     assert after["panelTest"] == before["panelTest"]
@@ -208,12 +213,12 @@ def test_outputs_of_the_instances_fit_in_the_node(setup):
     assert lowered.status_code == 409
 
 
-def test_decoders_are_shared_by_the_instances_of_a_node(setup):
-    setup.put("/api/nodes/panelTest", json={"label": "P", "max_decoders": 2, "outputs": 2})
-    add_second_instance(setup)
-    assert put_right(setup, 1, 1, decode=True).status_code == 200
-    second = setup.put("/api/instances/cam-op2/rights/cam2", json={"position": 1, "decode": True})
-    assert second.status_code == 200
-    third = setup.put("/api/instances/cam-op2/rights/cam3", json={"position": 2, "decode": True})
-    assert third.status_code == 409
-    assert "node 'panelTest'" in third.json()["detail"]
+def test_viewable_sources_are_not_limited_by_decoders(setup):
+    """ADR 0022: each instance decodes a window of its sources."""
+    setup.put("/api/nodes/panelTest", json={"label": "P", "max_decoders": 2, "outputs": 1})
+    for n in (1, 2, 3):
+        assert put_right(setup, n, n, decode=True, view=True).status_code == 200
+
+    config = instance_config(setup.get(CONFIG_URL).json())
+
+    assert [c["id"] for c in config["sources"]] == ["cam1", "cam2", "cam3"]

@@ -148,20 +148,25 @@ def node_group(
         stats.append(Stat("Temp", f"{temp:.0f} °C", temp >= TEMP_WARN_C))
     # Decoders and outputs only where the node has some (not a MediaMTX PC).
     if node.max_decoders or node.outputs:
-        decoding = nodes.count_decode(session, node.id)
-        h264 = nodes.count_decode_h264(session, node.id, codec_of)
+        # What the players decode now, as reported (each instance decodes a
+        # window of its sources, ADR 0022).
+        decoded = [
+            source
+            for report in (info.instances if info else [])
+            if report.status.player.running
+            for source in report.status.player.sources
+        ]
+        decoding = len(decoded)
+        h264 = sum(source.codec == nodes.H264 for source in decoded)
         max_h264 = nodes.max_h264(node)
-        over = h264 > max_h264
+        over = h264 > max_h264 or decoding > node.max_decoders
         stats.append(
             Stat(
                 "Decoders",
                 f"{decoding} / {node.max_decoders}"
                 + (f" · H.264 {h264} / {max_h264}" if h264 else ""),
                 over,
-                title="more H.264 sources than the node can decode: their codec became known "
-                "after their decode right was given"
-                if over
-                else None,
+                title="decoding now, as reported by the node",
                 segments=["warn" if over else "on"] * min(decoding, node.max_decoders)
                 + [""] * max(node.max_decoders - decoding, 0),
             )

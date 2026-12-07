@@ -74,13 +74,14 @@ def build_mediamtx_config(session: Session, instance_id: str) -> MediaMtxConfig:
 
 
 def build_instance_config(session: Session, instance_id: str) -> InstanceConfig:
-    """Sources the instance decodes, in position order, how to drive those it
-    may control, and its gamepad settings, with a content version."""
+    """Sources the instance may show, in position order (it decodes a window
+    of them, ADR 0022), how to drive those it may control, and its gamepad
+    settings, with a content version."""
     instance = instances.get_instance(session, instance_id)
     rows = session.execute(
         select(Right, Source)
         .join(Source, Source.id == Right.source_id)
-        .where(Right.instance_id == instance_id, Right.decode)
+        .where(Right.instance_id == instance_id, Right.view)
         .order_by(Right.position)
     ).all()
 

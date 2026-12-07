@@ -98,13 +98,14 @@ class FakePlayer:
         self.status = PLAYER_STATUS
         self.down = False
         self.old_version = False  # player without /input
+        self.repointed: dict[int, int] = {}  # slot -> sources set live (each one connects)
 
     def handler(self, request: httpx2.Request) -> httpx2.Response:
         if self.down:
             raise httpx2.ConnectError("connection refused")
         path = request.url.path
         if path == "/status":
-            return httpx2.Response(200, json=self.status)
+            return httpx2.Response(200, json=self._status())
         if path.startswith("/tally/"):
             _, _, slot_text, state = path.split("/")
             self.tallies.append((int(slot_text), state))
@@ -115,6 +116,7 @@ class FakePlayer:
             if self.old_version:
                 return httpx2.Response(404, json={"ok": False})
             self.inputs.append((slot, form["url"], int(form["latency_ms"])))
+            self.repointed[slot] = self.repointed.get(slot, 0) + 1
         elif path.startswith("/label/"):
             self.labels.append((slot, form["text"]))
         elif path.startswith("/output/"):
@@ -122,6 +124,14 @@ class FakePlayer:
         else:
             self.selects.append(slot)
         return httpx2.Response(200, json={})
+
+    def _status(self) -> dict:
+        """An input set live connects again at once: one more connection."""
+        cameras = [
+            {**c, "connects": c.get("connects", 0) + self.repointed.get(c.get("cam", 0), 0)}
+            for c in self.status.get("cameras", [])
+        ]
+        return {**self.status, "cameras": cameras} if "cameras" in self.status else self.status
 
 
 def ptz_cam(n: int, fps: float) -> dict:
@@ -241,19 +251,21 @@ def settings_url(source_id: str) -> str:
     return f"srt://192.168.104.253:8890?mode=caller&streamid=read:{source_id}:::instance=panelTest"
 
 
-async def test_removed_source_disables_its_input_only(settings):
+async def test_removed_source_only_touches_its_input(settings):
     four = [("cam1", 1, True), ("cam2", 2, True), ("cam3", 3, True), ("cam4", 4, True)]
     core = FakeCore(core_config(four))
     spawner, player = FakeSpawner(), FakePlayer()
     agent = make_agent(settings, core, spawner, player)
     await agent.refresh()
     await until(lambda: len(spawner.processes) == 1)
+    # One output: cam1 shown, cam2 next, cam4 previous (ADR 0022); input 4 unused.
+    assert cam(agent).assignment == ["cam1", "cam2", "cam4", None]
 
-    core.config = core_config([c for c in four if c[0] != "cam3"], version="sha256:v2")
+    core.config = core_config([c for c in four if c[0] != "cam2"], version="sha256:v2")
     await agent.refresh()
 
-    assert player.inputs == [(3, "", 20)]  # cam4 stays in input 4
-    assert cam(agent).assignment == ["cam1", "cam2", None, "cam4"]
+    assert player.inputs == [(2, settings_url("cam3"), 20)]  # the new next one
+    assert cam(agent).assignment == ["cam1", "cam3", "cam4", None]
     assert len(spawner.processes) == 1
 
 
@@ -377,7 +389,8 @@ async def test_select_null_shows_first_viewable_source(settings):
 
     await agent.on_event(CoreEvent("select", {"output": 1, "source_id": None}))
 
-    await until(lambda: player.selects == [2])
+    await until(lambda: player.selects == [1])  # cam2, the only one decoded
+    assert cam(agent).assignment[:1] == ["cam2"]
 
 
 async def test_other_outputs_are_ignored(settings):

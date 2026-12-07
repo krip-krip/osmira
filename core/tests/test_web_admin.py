@@ -251,11 +251,9 @@ def test_add_a_right(setup):
 def test_refused_right_shows_the_reason_and_keeps_input(setup):
     save_right(setup, "cam1", position="1", decode="on")
 
-    full = save_right(setup, "cam2", position="2", decode="on")  # capacity is 1
     nested = save_right(setup, "cam2", position="2", view="on")  # view without decode
     taken = save_right(setup, "cam2", position="1")  # position used by cam1
 
-    assert "can decode at most 1" in full.text
     assert "&#39;view&#39; requires &#39;decode&#39;" in nested.text
     assert "already used by &#39;cam1&#39;" in taken.text
     assert 'value="1"' in taken.text
