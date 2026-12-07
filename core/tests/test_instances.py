@@ -1,6 +1,7 @@
 """Nodes and instances (ADR 0019): CRUD, capacities, rights of an instance."""
 
 import pytest
+from conftest import instance_config
 
 NODE = {"id": "panelTest", "label": "Pi régie 1", "max_decoders": 4, "outputs": 2}
 INSTANCE = {
@@ -138,11 +139,26 @@ def test_put_replaces_existing_right(setup):
 
 @pytest.mark.parametrize(
     "levels",
-    [{"view": True}, {"decode": True, "control": True}, {"control": True}],
+    [{"view": True}, {"view": True, "control": True}],
 )
-def test_levels_must_be_nested(setup, levels):
-    # control implies view, view implies decode
+def test_view_requires_decode(setup, levels):
     assert put_right(setup, "cam1", 1, **levels).status_code == 422
+
+
+@pytest.mark.parametrize("levels", [{"control": True}, {"decode": True, "control": True}])
+def test_control_stands_alone(setup, levels):
+    """ADR 0021: control can be set ahead, before the source may be shown."""
+    assert put_right(setup, "cam1", 1, **levels).status_code == 200
+
+
+def test_control_alone_is_not_sent_to_the_node(setup):
+    """Set ahead, control acts only once the source is decoded and shown."""
+    put_right(setup, "cam1", 1, **FULL)
+    put_right(setup, "cam2", 2, control=True)
+
+    config = instance_config(setup.get("/api/nodes/panelTest/config").json())
+
+    assert [c["id"] for c in config["sources"]] == ["cam1"]
 
 
 def test_position_is_unique_per_instance(setup):

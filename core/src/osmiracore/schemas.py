@@ -255,12 +255,11 @@ class RightIn(StrictModel):
 
     @model_validator(mode="after")
     def check_levels(self) -> Self:
-        # control implies view, view implies decode (ADR 0002: only a decoded
-        # stream can be shown).
+        # view implies decode (ADR 0002: only a decoded stream can be shown).
+        # control stands alone (ADR 0021): set ahead, it acts only while the
+        # source is shown, as the gamepad drives the camera on screen.
         if self.view and not self.decode:
             raise ValueError("'view' requires 'decode'")
-        if self.control and not self.view:
-            raise ValueError("'control' requires 'view'")
         return self
 
 

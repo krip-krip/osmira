@@ -1,67 +1,82 @@
 {% extends "base.html" %}
-{% block title %}{{ "New instance" if is_new else form.id }}{% endblock %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ "New instance" if is_new else form.label or form.id }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/nodes">Nodes</a> /</p>
-<h1>{{ "New instance" if is_new else "Instance " ~ form.id }}</h1>
+<ol class="os-crumbs"><li><a href="/nodes">Nodes</a></li><li>Instances</li></ol>
+<header class="os-page-header">
+  <div><h1 class="os-page-header__title">{{ "New instance" if is_new else form.label or form.id }}</h1></div>
+</header>
+<div class="os-stack">
 {% include "_errors.html" %}
-<form method="post" class="form">
-  <fieldset>
-    <legend>Instance (a module running on a node)</legend>
-    <label>Id
+<form method="post" class="os-stack">
+  <section class="os-panel">
+    <div class="os-panel__header"><h2 class="os-panel__title">Instance</h2></div>
+    <div class="os-panel__body os-fields">
       {% if is_new %}
-        <input name="id" value="{{ form.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" placeholder="cam-op1">
-        <small>Unique in the whole system. Cannot be changed later.</small>
+        {% call ui.field("id", "ID", info="Unique name of the instance in the whole system: letters, digits, - and _ (32 at most). Cannot be changed later.", example="cam-op1") %}
+          <input id="id" name="id" value="{{ form.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" class="os-mono" autocomplete="off">
+        {% endcall %}
       {% else %}
-        <input value="{{ form.id }}" disabled>
+        {{ ui.readonly_field("id", "ID", form.id, mono=true) }}
       {% endif %}
-    </label>
-    <label>Label <input name="label" value="{{ form.label }}" required maxlength="64" placeholder="Cadreur 1"></label>
-    <label>Node
-      <select name="node_id" required>
-        <option value="">–</option>
-        {% for n in nodes %}<option value="{{ n.id }}" {% if form.node_id == n.id %}selected{% endif %}>{{ n.label }} ({{ n.id }})</option>{% endfor %}
-      </select>
-      <small>The machine that runs it. <a href="/nodes/new">New node</a></small>
-    </label>
-    <label>Module
-      <select name="module">
-        {% for m in modules %}<option value="{{ m }}" {% if form.module == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
-      </select>
-      <small>OsmiraCam: camera operator position (“poste cadreur”).</small>
-    </label>
-    <label>Video outputs
-      <input name="outputs" value="{{ form.outputs }}" type="number" min="1">
-      <small>Columns of this instance in the matrix; taken from the node's outputs.</small>
-    </label>
-    <label class="check"><input type="checkbox" name="enabled" value="true" {% if form.enabled %}checked{% endif %}> Enabled
-      <small>A disabled instance is not sent to its node.</small>
-    </label>
-  </fieldset>
-  <fieldset>
-    <legend>Gamepad</legend>
-    <label>Profile
-      <select name="profile_id">
-        <option value="">Built-in profile of the agent</option>
-        {% for p in profiles %}<option value="{{ p.id }}" {% if form.profile_id == p.id %}selected{% endif %}>{{ p.label }} ({{ p.id }})</option>{% endfor %}
-      </select>
-      <small>Mapping, sensitivity and rumble: <a href="/profiles">Profiles</a>.</small>
-    </label>
-    <label>Follows output
-      <input name="gamepad_output" value="{{ form.gamepad_output }}" type="number" min="1">
-      <small>The gamepad drives the camera shown on this output.</small>
-    </label>
-  </fieldset>
-  <div class="buttons">
-    <button type="submit" class="primary">{{ "Create" if is_new else "Save" }}</button>
-    <a class="button" href="/nodes">Cancel</a>
-    {% if not is_new %}<a class="button" href="/instances/{{ form.id }}/rights">Sources &amp; rights</a>{% endif %}
+      {% call ui.field("label", "Label", info="Name shown in the interface.", example="Cadreur 1") %}
+        <input id="label" name="label" value="{{ form.label }}" required maxlength="64">
+      {% endcall %}
+      {% call ui.field("node_id", "Node", info="The machine that runs it.") %}
+        <select id="node_id" name="node_id" required>
+          <option value="">–</option>
+          {% for n in nodes %}<option value="{{ n.id }}" {% if form.node_id == n.id %}selected{% endif %}>{{ n.label }}</option>{% endfor %}
+        </select>
+      {% endcall %}
+      {% if is_new %}
+        {% call ui.field("module", "Module", info="OsmiraCam: a camera operator position.") %}
+          <select id="module" name="module">
+            {% for m in modules %}<option value="{{ m }}" {% if form.module == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+          </select>
+        {% endcall %}
+      {% else %}
+        <input type="hidden" name="module" value="{{ form.module }}">
+        {{ ui.readonly_field("module", "Module", form.module, mono=true) }}
+      {% endif %}
+      {% call ui.field("outputs", "Video outputs", info="Columns of this instance in the Routing grid; taken from the node's outputs.") %}
+        <input id="outputs" name="outputs" value="{{ form.outputs }}" type="number" min="1">
+      {% endcall %}
+      <label class="os-check os-field--wide"><input type="checkbox" name="enabled" value="true" {% if form.enabled %}checked{% endif %}>
+        <span>Enabled</span>{{ ui.help_button("enabled", "Enabled", "A disabled instance is not sent to its node.") }}</label>
+    </div>
+  </section>
+
+  <section class="os-panel">
+    <div class="os-panel__header"><h2 class="os-panel__title">Gamepad</h2></div>
+    <div class="os-panel__body os-fields">
+      {% call ui.field("profile_id", "Profile", info="Mapping, sensitivity and rumble of the gamepad (Drivers page). Built-in: the agent's own profile.") %}
+        <select id="profile_id" name="profile_id">
+          <option value="">Built-in</option>
+          {% for p in profiles %}<option value="{{ p.id }}" {% if form.profile_id == p.id %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+        </select>
+      {% endcall %}
+      {% call ui.field("gamepad_output", "Follows output", info="The gamepad drives the camera shown on this output.") %}
+        <input id="gamepad_output" name="gamepad_output" value="{{ form.gamepad_output }}" type="number" min="1">
+      {% endcall %}
+    </div>
+  </section>
+
+  <div class="os-form__actions">
+    <button type="submit" class="os-btn os-btn--primary">{{ "Create" if is_new else "Save" }}</button>
+    <a class="os-btn os-btn--secondary" href="/nodes">Cancel</a>
   </div>
 </form>
 
+{% if rows is defined %}{% include "_instance_sources.html" %}{% endif %}
+
 {% if not is_new %}
-<form method="post" action="/instances/{{ form.id }}/delete" class="danger-zone"
-      onsubmit="return confirm('Delete instance {{ form.id }}? Its rights and matrix selections go with it.')">
-  <button type="submit" class="danger">Delete this instance</button>
-</form>
+<section class="os-panel">
+  <div class="os-panel__header"><h2 class="os-panel__title">Delete this instance</h2></div>
+  <form method="post" action="/instances/{{ form.id }}/delete" class="os-panel__body"
+        onsubmit="return confirm('Delete instance {{ form.id }}? Its rights and routing selections go with it.')">
+    <button type="submit" class="os-btn os-btn--danger">Delete instance</button>
+  </form>
+</section>
 {% endif %}
+</div>
 {% endblock %}

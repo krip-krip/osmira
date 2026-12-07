@@ -1,0 +1,43 @@
+{#- Sources of an instance (its rights), saved row by row as soon as a value
+    changes (htmx): the whole section comes back, with a message on refusal. -#}
+{% import "_ui.html" as ui %}
+<section class="os-panel" id="sources">
+  <div class="os-panel__header">
+    <h2 class="os-panel__title">Sources</h2>
+    <span class="os-panel__meta">{{ pictures }} with picture
+      {{ ui.help_button("sources", "Sources",
+         "Picture: the instance may show the source, any number of them; it decodes the shown one, the previous and the next (instant switch), others load when chosen. Control: the gamepad may drive it, only while it is shown; it can be set ahead. Position: order of the sources on the instance (gamepad switching), any number. Every change is saved at once.") }}</span>
+  </div>
+  {% if source_errors %}<div class="os-panel__body">
+    {% with errors = source_errors %}{% include "_errors.html" %}{% endwith %}
+  </div>{% endif %}
+  {% if not rows %}
+    <div class="os-panel__body">No source yet: <a href="/sources/new">add one</a>.</div>
+  {% else %}
+  <div class="os-table__scroll">
+  <table class="os-table os-table--middle">
+    <thead><tr><th>Position</th><th>Source</th><th>Picture</th><th>Control</th></tr></thead>
+    <tbody>
+      {% for row in rows %}{% set c = row.source %}{% set f = row.form %}
+      <tr{% if saved == c.id %} class="os-table__row--saved"{% endif %}
+          hx-post="/instances/{{ instance.id }}/sources/{{ c.id }}" hx-trigger="change" hx-include="this"
+          hx-target="#sources" hx-swap="outerHTML">
+        <td><input class="os-table__input" name="position" type="number" min="1" value="{{ f.position }}"
+                   aria-label="Position of {{ c.label }}"></td>
+        <td>
+          <span class="os-table__name" title="{{ c.id }}">{{ c.label }}</span>
+          {% if row.h264 %}<span class="os-table__sub" title="counts in the node's H.264 limit">H.264</span>{% endif %}
+        </td>
+        <td><label class="os-switch">
+          <input type="checkbox" role="switch" name="picture" value="true" {% if f.picture %}checked{% endif %}>
+          <span class="os-switch__track"></span><span class="os-sr">Picture of {{ c.label }}</span></label></td>
+        <td><label class="os-switch">
+          <input type="checkbox" role="switch" name="control" value="true" {% if f.control %}checked{% endif %}>
+          <span class="os-switch__track"></span><span class="os-sr">Control of {{ c.label }}</span></label></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>

@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from osmiracore.api.deps import BusDep, CodecsDep, CollectorDep, SessionDep, SettingsDep
-from osmiracore.models import Right
+from osmiracore.models import Instance, Right
 from osmiracore.schemas import DriverInfo
 from osmiracore.services import catalog, input_profiles, instances, mediamtx, nodes, sources
 from osmiracore.services import status as heartbeat
@@ -348,17 +348,23 @@ def instance_create(
         session.rollback()
         return _instance_form(request, session, form, is_new=True, errors=_messages(exc))
     bus.sync(session)
-    return _done(f"/instances/{instance.id}/rights")
+    return _done(f"/instances/{instance.id}")
 
 
 @router.get("/instances/{instance_id}")
-def instance_edit(request: Request, session: SessionDep, instance_id: str) -> Response:
+def instance_edit(
+    request: Request, session: SessionDep, codec_of: CodecsDep, instance_id: str
+) -> Response:
     instance = instances.get_instance(session, instance_id)
     if instance.module == mediamtx.MODULE:
         return _done(f"/media-servers/{instance_id}")
     control = input_profiles.get_instance_control(session, instance_id)
     return _instance_form(
-        request, session, InstanceForm.from_instance(instance, control), is_new=False
+        request,
+        session,
+        InstanceForm.from_instance(instance, control),
+        is_new=False,
+        codec_of=codec_of,
     )
 
 
@@ -377,7 +383,9 @@ def instance_update(
         input_profiles.set_instance_control(session, instance_id, form.to_control())
     except FormErrors as exc:
         session.rollback()
-        return _instance_form(request, session, form, is_new=False, errors=_messages(exc))
+        return _instance_form(
+            request, session, form, is_new=False, codec_of=codec_of, errors=_messages(exc)
+        )
     bus.sync(session)
     return _done("/nodes")
 
@@ -395,13 +403,19 @@ def _instance_form(
     form: InstanceForm,
     *,
     is_new: bool,
+    codec_of: CodecOf | None = None,
     errors: list[str] | None = None,
 ) -> HTMLResponse:
+    sources_section: dict[str, object] = {}
+    if not is_new and codec_of is not None:
+        instance = instances.get_instance(session, form.id)
+        if instance.node_id is not None:
+            sources_section = _sources_context(session, codec_of, instance)
     return TEMPLATES.TemplateResponse(
         request,
         "instance_form.html",
         {
-            "active": "instances",
+            "active": "nodes",
             "form": form,
             "is_new": is_new,
             "errors": errors or [],
@@ -409,23 +423,23 @@ def _instance_form(
             # MediaMTX servers have their own page (/media-servers).
             "modules": list(instances.RECEIVING_MODULES),
             "profiles": input_profiles.list_profiles(session),
+            **sources_section,
         },
         status_code=422 if errors else 200,
     )
 
 
-# --- rights -------------------------------------------------------------------
+# --- sources of an instance (rights) ----------------------------------------------
 
 
 @router.get("/instances/{instance_id}/rights")
-def rights_page(
-    request: Request, session: SessionDep, codec_of: CodecsDep, instance_id: str
-) -> HTMLResponse:
-    return _rights(request, session, codec_of, instance_id, "rights.html")
+def rights_page(instance_id: str) -> RedirectResponse:
+    """Former page: the sources of an instance are on its own page now."""
+    return _done(f"/instances/{instance_id}")
 
 
-@router.post("/instances/{instance_id}/rights/{source_id}")
-def rights_save(
+@router.post("/instances/{instance_id}/sources/{source_id}")
+def instance_source_save(
     request: Request,
     session: SessionDep,
     bus: BusDep,
@@ -434,88 +448,60 @@ def rights_save(
     source_id: str,
     form: Annotated[RightForm, Form()],
 ) -> HTMLResponse:
-    """Save one row (htmx): returns the whole table, with a message."""
+    """Save one source row as soon as it changes (htmx): returns the section."""
+    instance = instances.get_instance(session, instance_id)
+    if not form.position.strip():
+        form.position = str(_next_position(session, instance_id))
     try:
         instances.set_right(session, instance_id, source_id, form.to_right(), codec_of)
     except FormErrors as exc:
         session.rollback()
-        return _rights(
-            request,
-            session,
-            codec_of,
-            instance_id,
-            "_rights_table.html",
-            errors=[f"{source_id}: {m}" for m in _messages(exc)],
-            edited={source_id: form},
-        )
-    bus.sync(session)
-    return _rights(request, session, codec_of, instance_id, "_rights_table.html", saved=source_id)
+        errors = [f"{source_id}: {m}" for m in _messages(exc)]
+        context = _sources_context(session, codec_of, instance, errors=errors)
+    else:
+        bus.sync(session)
+        context = _sources_context(session, codec_of, instance, saved=source_id)
+    # htmx ignores 4xx answers: a refusal comes back as 200 with its message.
+    return TEMPLATES.TemplateResponse(request, "_instance_sources.html", context)
 
 
-@router.post("/instances/{instance_id}/rights/{source_id}/delete")
-def rights_delete(
-    request: Request,
-    session: SessionDep,
-    bus: BusDep,
-    codec_of: CodecsDep,
-    instance_id: str,
-    source_id: str,
-) -> HTMLResponse:
-    instances.delete_right(session, instance_id, source_id)
-    bus.sync(session)
-    return _rights(request, session, codec_of, instance_id, "_rights_table.html", saved=source_id)
+def _next_position(session: Session, instance_id: str) -> int:
+    """Position of a source switched on for the first time: after the others, by tens."""
+    taken = [r.position for r in instances.list_rights(session, instance_id)]
+    return (max(taken, default=0) // 10 + 1) * 10
 
 
-def _rights(
-    request: Request,
+def _sources_context(
     session: Session,
     codec_of: CodecOf,
-    instance_id: str,
-    template: str,
+    instance: Instance,
     *,
     errors: list[str] | None = None,
     saved: str | None = None,
-    edited: dict[str, RightForm] | None = None,
-) -> HTMLResponse:
-    instance = instances.get_instance(session, instance_id)
+) -> dict[str, object]:
+    """Every source with the instance's right on it."""
     if instance.node_id is None:
-        raise NotFoundError(f"instance '{instance_id}' receives no sources: no rights")
+        raise NotFoundError(f"instance '{instance.id}' receives no sources: no rights")
     node = nodes.get_node(session, instance.node_id)
     existing: dict[str, Right] = {
-        r.source_id: r for r in instances.list_rights(session, instance_id)
+        r.source_id: r for r in instances.list_rights(session, instance.id)
     }
     rows = []
     for source in sources.list_sources(session):
         right = existing.get(source.id)
-        if edited and source.id in edited:
-            form = edited[source.id]  # keep what the user typed after a refusal
-        elif right is not None:
-            form = RightForm.from_right(right)
-        else:
-            form = RightForm()
-        rows.append({"source": source, "form": form, "exists": right is not None})
-    rows.sort(key=lambda r: (not r["exists"], _position(r["form"]), r["source"].id))
-    return TEMPLATES.TemplateResponse(
-        request,
-        template,
-        {
-            "active": "instances",
-            "instance": instance,
-            "node": node,
-            "rows": rows,
-            "decoding": sum(r.decode for r in existing.values()),
-            # The node's decoders are shared by all its instances.
-            "node_decoding": nodes.count_decode(session, node.id),
-            # H.264 sources decoded on the node (codec known) and its limit (ADR 0020).
-            "node_h264": nodes.count_decode_h264(session, node.id, codec_of),
-            "max_h264": nodes.max_h264(node),
-            "h264_sources": {r["source"].id for r in rows if codec_of(r["source"]) == nodes.H264},
-            "errors": errors or [],
-            "saved": saved,
-        },
-        # htmx ignores 4xx answers: a refusal comes back as 200 with its message.
-        status_code=200,
-    )
+        form = RightForm.from_right(right) if right is not None else RightForm()
+        h264 = codec_of(source) == nodes.H264
+        rows.append({"source": source, "form": form, "h264": h264})
+    rows.sort(key=lambda r: (_position(r["form"]), r["source"].id))
+    return {
+        "instance": instance,
+        "node": node,
+        "rows": rows,
+        "pictures": sum(r["form"].picture for r in rows),
+        # Not "errors": the page around it has its own.
+        "source_errors": errors or [],
+        "saved": saved,
+    }
 
 
 def _position(form: RightForm) -> int:

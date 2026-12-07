@@ -170,12 +170,12 @@ def test_node_with_instances_is_not_deleted(client):
     assert client.get("/api/nodes/panelTest").status_code == 200
 
 
-def test_create_instance_then_go_to_its_rights(client):
+def test_create_instance_then_go_to_its_page(client):
     client.post("/nodes/new", data=NODE_FORM)
     response = client.post("/instances/new", data=INSTANCE_FORM, follow_redirects=False)
 
     assert response.status_code == 303
-    assert response.headers["location"] == "/instances/panelTest/rights"
+    assert response.headers["location"] == "/instances/panelTest"
     created = client.get("/api/instances/panelTest").json()
     assert (created["label"], created["node_id"], created["enabled"]) == (
         "Cadreur 1",
@@ -210,7 +210,7 @@ def test_delete_instance(client):
     assert client.get("/api/instances/panelTest").status_code == 404
 
 
-# --- rights -------------------------------------------------------------------
+# --- sources of an instance (rights) ------------------------------------------
 
 
 @pytest.fixture
@@ -223,47 +223,84 @@ def setup(client):
 
 
 def save_right(client, source_id: str, **fields):
-    return client.post(f"/instances/panelTest/rights/{source_id}", data=fields)
+    return client.post(f"/instances/panelTest/sources/{source_id}", data=fields)
 
 
-def test_rights_page_lists_every_source(setup):
-    page = setup.get("/instances/panelTest/rights").text
-
-    assert "CAM 1" in page and "CAM 2" in page
-    assert "decodes <strong>0</strong> of 1" in page
-    assert page.count(">Add<") == 2
+def rights(client) -> list[dict]:
+    return client.get("/api/instances/panelTest/rights").json()
 
 
-def test_add_a_right(setup):
-    response = save_right(setup, "cam1", position="1", decode="on", view="on")
+def test_instance_page_lists_every_source(setup):
+    page = setup.get("/instances/panelTest").text
+
+    assert (
+        '<ol class="os-crumbs"><li><a href="/nodes">Nodes</a></li><li>Instances</li></ol>' in page
+    )
+    assert '<h1 class="os-page-header__title">Cadreur 1</h1>' in page
+    assert ">CAM 1</span>" in page and ">CAM 2</span>" in page
+    assert "0 with picture" in page
+    assert page.count('role="switch"') == 4  # picture and control per source
+    assert ">Save<" not in page[page.index('id="sources"') :]  # saved at once
+
+
+def test_former_rights_page_leads_to_the_instance(setup):
+    response = setup.get("/instances/panelTest/rights", follow_redirects=False)
+
+    assert response.headers["location"] == "/instances/panelTest"
+
+
+def test_picture_sets_decode_and_view(setup):
+    response = save_right(setup, "cam1", position="1", picture="true")
 
     assert response.status_code == 200
-    assert 'id="rights"' in response.text and "<html" not in response.text
-    rights = setup.get("/api/instances/panelTest/rights").json()
-    assert rights == [
+    assert 'id="sources"' in response.text and "<html" not in response.text
+    assert "os-table__row--saved" in response.text
+    assert rights(setup) == [
         {"source_id": "cam1", "position": 1, "decode": True, "view": True, "control": False}
     ]
 
 
-def test_refused_right_shows_the_reason_and_keeps_input(setup):
-    save_right(setup, "cam1", position="1", decode="on")
+def test_control_alone_is_kept(setup):
+    save_right(setup, "cam1", position="1", control="true")
 
-    nested = save_right(setup, "cam2", position="2", view="on")  # view without decode
-    taken = save_right(setup, "cam2", position="1")  # position used by cam1
+    assert rights(setup) == [
+        {"source_id": "cam1", "position": 1, "decode": False, "view": False, "control": True}
+    ]
 
-    assert "&#39;view&#39; requires &#39;decode&#39;" in nested.text
+
+def test_a_source_switched_on_first_gets_the_next_position(setup):
+    save_right(setup, "cam1", picture="true")
+    save_right(setup, "cam2", control="true")
+
+    assert [(r["source_id"], r["position"]) for r in rights(setup)] == [("cam1", 10), ("cam2", 20)]
+
+
+def test_switching_everything_off_keeps_the_position(setup):
+    save_right(setup, "cam1", position="7", picture="true", control="true")
+    save_right(setup, "cam1", position="7")
+
+    assert rights(setup) == [
+        {"source_id": "cam1", "position": 7, "decode": False, "view": False, "control": False}
+    ]
+
+
+def test_refused_change_shows_the_reason_and_the_stored_row(setup):
+    save_right(setup, "cam1", position="1", picture="true")
+
+    taken = save_right(setup, "cam2", position="1", control="true")  # position used by cam1
+
     assert "already used by &#39;cam1&#39;" in taken.text
-    assert 'value="1"' in taken.text
-    assert len(setup.get("/api/instances/panelTest/rights").json()) == 1
+    assert len(rights(setup)) == 1
 
 
-def test_remove_a_right(setup):
-    save_right(setup, "cam1", position="1", decode="on")
+def test_picture_is_never_greyed(setup):
+    """ADR 0022: an instance may show any number of sources."""
+    save_right(setup, "cam1", position="1", picture="true")
 
-    response = setup.post("/instances/panelTest/rights/cam1/delete")
+    page = setup.get("/instances/panelTest").text
 
-    assert response.status_code == 200
-    assert setup.get("/api/instances/panelTest/rights").json() == []
+    assert "1 with picture" in page
+    assert "disabled" not in page[page.index('id="sources"') :]
 
 
 def test_rights_change_reaches_the_instance(setup):
@@ -272,7 +309,7 @@ def test_rights_change_reaches_the_instance(setup):
         while next(lines) != "":  # skip the initial state event
             pass
 
-        save_right(setup, "cam1", position="1", decode="on", view="on")
+        save_right(setup, "cam1", position="1", picture="true")
 
         assert next(lines) == "event: config_changed"
 
