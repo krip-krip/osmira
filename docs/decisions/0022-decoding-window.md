@@ -1,6 +1,6 @@
 # 0022 — Decoding window: many sources per operator, three decoded
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-07
 - Amends: [0002](0002-decodage-permanent-de-tous-les-flux.md) (permanent
   decoding of every allowed stream)
@@ -25,18 +25,23 @@ as long as the screen never goes black.
   - **the output the gamepad follows: 3 decoders**, for the shown source, the
     previous one and the next one (position order, wrapping around: after the
     last comes the first);
-  - **the second physical output: the 4th decoder**, for its shown source only;
+  - **the second physical output: the 4th decoder**, for its shown source
+    only. It is meant for a **fixed source that rarely changes** (multiviewer,
+    program): changing it simply points its input at the new source, which
+    shows "NO SIGNAL" on the last picture until the new one is decoded (no
+    clean switch on that output);
   - an instance with one output leaves the 4th decoder unused;
   - the same source on both outputs uses one decoder.
 - **Switch inside the window** (previous / next): instant, as before (the
   picture is already decoded). The window then moves: the input of the source
   that left it is pointed at the source that entered it (`/input/N` of the
   player, the other inputs are untouched).
-- **Jump outside the window** (Routing, "source n", any switch on the second
-  output): the current picture **stays on screen** until the new source is
-  decoded, then the output cuts cleanly to it. While it loads, the new source
-  borrows an input of the window (the one the move will free); the window is
-  rebuilt around the new source afterwards.
+- **Jump outside the window** on the gamepad's output (Routing, "source n"):
+  the current picture **stays on screen** until the new source is decoded,
+  then the output cuts cleanly to it. While it loads, the new source takes an
+  input of that output's own window (one the move will free, never the shown
+  one); the window is rebuilt around the new source afterwards. The second
+  output never lends or borrows an input.
 - **H.264: at most one source among the 4 decoders** (ADR 0020: the
   `bcm2835-codec` block holds one 1080p50 next to HEVC, and can lock the Pi
   when overloaded). An H.264 neighbour that would be a second one is not
@@ -55,7 +60,11 @@ as long as the screen never goes black.
   (rejected in ADR 0002).
 - **Use the 4th decoder of a one-output instance for the source after the
   next**: the user chose to keep it unused, simple and predictable.
-- **Black or NO SIGNAL during a jump**: the operator would lose the picture.
+- **Black or NO SIGNAL during a jump on the gamepad's output**: the operator
+  would lose the picture.
+- **Clean switch on the second output by borrowing an input of the first
+  output's window**: the operator's previous or next source would stop being
+  ready for a while; the second output is meant for a fixed source instead.
 
 ## Consequences
 - A source that enters the window must connect and wait for a key frame
