@@ -21,6 +21,12 @@ class PlayerSettings:
     # The real limit is the hardware: on a Pi 4, 4 1080p50 streams, at most
     # one of them H.264 (ADR 0020).
     slots: int = 4
+    # Decoding window of the output the gamepad follows (ADR 0022): its shown
+    # source and its neighbours; every other output decodes its shown source.
+    window: int = 3
+    # A jump outside the window keeps the picture until the new source is
+    # decoded, at most this long: then the output switches anyway (NO SIGNAL).
+    jump_timeout_s: float = 5.0
     stop_timeout_s: float = 5.0
     restart_delay_s: float = 2.0
     # How long to keep retrying a switch while the player is (re)starting.
@@ -64,6 +70,9 @@ def load(data: dict[str, Any], settings_dir: Path, state_dir: Path) -> OsmiraCam
     slots = int(pv.get("slots", 4))
     if not 1 <= slots <= MAX_SLOTS:
         raise ValueError(f"[osmiracam.player] slots = {slots}, expected 1 to {MAX_SLOTS}")
+    window = int(pv.get("window", 3))
+    if not 1 <= window <= slots:
+        raise ValueError(f"[osmiracam.player] window = {window}, expected 1 to slots ({slots})")
     player = PlayerSettings(
         binary=resolve(pv.get("binary", DEFAULT_BINARY)),
         conf_path=(
@@ -71,6 +80,8 @@ def load(data: dict[str, Any], settings_dir: Path, state_dir: Path) -> OsmiraCam
         ),
         http_port=int(pv.get("http_port", 8081)),
         slots=slots,
+        window=window,
+        jump_timeout_s=float(pv.get("jump_timeout_s", 5.0)),
         stop_timeout_s=float(pv.get("stop_timeout_s", 5.0)),
         restart_delay_s=float(pv.get("restart_delay_s", 2.0)),
         select_retry_s=float(pv.get("select_retry_s", 10.0)),

@@ -6,7 +6,13 @@ hands this class the configuration and the events.
 - A new configuration rewrites osmiracam-player.conf and, when needed,
   restarts the player, which then starts each output on its selected source;
   otherwise only the inputs that changed are updated live.
-- "select" switches the player at once.
+- Decoding window (ADR 0022, window.py): the instance may show any number of
+  sources; the player decodes the shown source of each output and, for the
+  output the gamepad follows, its previous and next sources. Switching inside
+  the window is instant, then the window moves (only the input that leaves it
+  changes). A jump outside it keeps the picture until the new source is
+  decoded, then cuts (or NO SIGNAL after jump_timeout_s). Other outputs are
+  meant for a fixed source: their input is simply pointed at the new one.
 - Camera control (pilot.py): the source shown on the output followed by the
   gamepad is the one it drives. A switch made on the gamepad shows the new
   source at once, then goes to the Core through the agent, which keeps it
@@ -29,7 +35,7 @@ from typing import Any
 from osmira_agent.adapter import Event, InstanceContext
 from osmira_agent.process import Supervisor
 
-from osmiracam import player_conf
+from osmiracam import player_conf, window
 from osmiracam.config import InstanceConfig, SelectionStore, SlotsStore, Source
 from osmiracam.control.actions import SelectSource
 from osmiracam.pilot import Pilot
@@ -40,6 +46,7 @@ from osmiracam.settings import MAX_OUTPUTS, OsmiraCamSettings
 log = logging.getLogger(__name__)
 
 SELECT_RETRY_INTERVAL_S = 0.5
+READY_POLL_S = 0.05  # how often a jump asks the player whether the new source is decoded
 LABEL_MAX_BYTES = 95  # the player cuts longer UMD texts
 
 
@@ -71,6 +78,8 @@ class OsmiraCamInstance:
         # From the Core, per source id (missing: tally off, the source's label).
         self.tally: dict[str, str] = {}
         self.umd: dict[str, str] = {}
+        # Codec of each source as the player last reported it (ADR 0022: one H.264).
+        self._codecs: dict[str, str] = {}
         self._pilot = pilot
         if pilot is not None:
             pilot.on_switch = self.gamepad_switch
@@ -82,17 +91,12 @@ class OsmiraCamInstance:
         """A configuration from the Core (or the local copy)."""
         config = InstanceConfig.from_json(data)
         ptz = self._settings.player
-        if len(config.sources) > ptz.slots:
-            log.warning(
-                "%d sources in the configuration, the player has %d inputs: only the first %d"
-                " shown",
-                len(config.sources),
-                ptz.slots,
-                ptz.slots,
-            )
         tag = self._settings.tag_srt_streamid
         old_config, old_assignment = self.config, self.assignment
-        assignment = player_conf.assign_slots(config, ptz.slots, old_assignment)
+        targets = {
+            o: self._target(config, o) for o in range(1, player_conf.output_count(config) + 1)
+        }
+        assignment = self._window_for(config, targets, old_assignment)
         text = player_conf.render(config, ptz, self.selected, tag, assignment, self.umd, self.tally)
         _write_atomic(ptz.conf_path, text)  # for the next start of the player
         self.config, self.assignment = config, assignment
@@ -103,23 +107,18 @@ class OsmiraCamInstance:
 
         if not self._supervisor.running:
             self._supervisor.start()
+            self._started_on(config, assignment)
             return
         if old_config is None or player_conf.restart_settings(
             old_config, ptz, old_assignment
         ) != player_conf.restart_settings(config, ptz, assignment):
             log.info("player settings changed: restarting it")
             await self._supervisor.restart()
+            self._started_on(config, assignment)
             return
         # Only the inputs that changed, without disturbing the picture on screen.
-        before = player_conf.slot_inputs(old_config, ptz.slots, old_assignment, tag, self.umd)
-        after = player_conf.slot_inputs(config, ptz.slots, assignment, tag, self.umd)
         try:
-            for slot, (old, new) in enumerate(zip(before, after, strict=True), start=1):
-                if (new[0], new[2]) != (old[0], old[2]):
-                    await self._player.set_input(slot, new[0], new[2])
-                    log.info("input %d: %s (%d ms)", slot, new[0] or "disabled", new[2])
-                if new[1] != old[1]:
-                    await self._player.set_label(slot, new[1])
+            await self._push_inputs(old_config, old_assignment, config, assignment)
         except PlayerUnavailable as exc:
             log.warning("cannot update the player inputs live (%s): restarting it", exc)
             await self._supervisor.restart()
@@ -131,30 +130,99 @@ class OsmiraCamInstance:
     # --- selection --------------------------------------------------------------
 
     async def select(self, source_id: str | None, output: int = 1) -> None:
-        """Show on `output` the source chosen by the Core (None: first viewable source)."""
+        """Show on `output` the source chosen by the Core or the gamepad (None:
+        first viewable source). The latest choice of an output wins."""
         if source_id != self.selected.get(output):
             self.selected[output] = source_id
             self._selection_store.save(self.selected)
         if self.config is None:
             return  # applied as start_camera once a configuration arrives
-        slots = self._settings.player.slots
-        slot = player_conf.display_slot(self.config, slots, source_id, self.assignment)
-        if source_id is not None and source_id not in (self.assignment or []):
-            log.warning(
-                "source '%s' is not among the player inputs: showing input %d", source_id, slot
-            )
-        if self._pilot is not None and output == self._pilot.output:
-            await self._pilot.follow(self._slot_source_id(slot))
-        # Latest choice wins: drop a switch of this output still waiting for the player.
         previous = self._select_tasks.get(output)
         if previous is not None:
             previous.cancel()
         self._select_tasks[output] = asyncio.create_task(
-            self._push_select(slot, output), name=f"player-select-{output}"
+            self._switch(output), name=f"player-select-{output}"
         )
 
-    async def _push_select(self, slot: int, output: int) -> None:
-        """Switch the player, retrying while it is (re)starting."""
+    async def _switch(self, output: int) -> None:
+        """Bring the chosen source of `output` on screen (ADR 0022)."""
+        config = self.config
+        assert config is not None
+        target = self._target(config, output)
+        if target is None:
+            await self._push_select(1, output)
+            return
+        slot = self._slot_of(target)
+        if slot is None:
+            if output == self._gamepad_output(config):
+                slot = await self._load(output, target)  # outside the window
+            else:
+                # A fixed source (multiviewer, program): point its input at the
+                # new one, NO SIGNAL until it is decoded.
+                await self._move_window({output: target})
+                slot = self._slot_of(target)
+        if slot is None:
+            log.warning("source '%s' does not fit in the player inputs", target)
+            return
+        if output == self._gamepad_output(config):
+            await self._wait_decoded(slot, target)
+        if await self._push_select(slot, output):
+            await self._move_window()
+
+    async def _load(self, output: int, target: str) -> int | None:
+        """Load a source outside the window into an input that no output shows,
+        the picture on screen stays meanwhile."""
+        config = self.config
+        assert config is not None and self.assignment is not None
+        shown = {**self._shown_ids(), output: target}
+        final = window.wanted(
+            config, shown, self._gamepad_output(config), self._window_size(), self._codec_map()
+        )
+        # Never an input on screen, even before the first switch (start_camera).
+        keep = set(self.shown_slots.values()) | {
+            slot for sid in self._shown_ids().values() if sid and (slot := self._slot_of(sid))
+        }
+        slot = window.load_slot(self.assignment, self._used(config), keep, final)
+        assignment = list(self.assignment)
+        assignment[slot - 1] = target
+        try:
+            await self._set_assignment(assignment)
+        except PlayerUnavailable as exc:
+            log.warning("cannot load '%s' into input %d: %s", target, slot, exc)
+            return None
+        log.info("output %d: loading '%s' into input %d (outside the window)", output, target, slot)
+        return slot
+
+    async def _wait_decoded(self, slot: int, source_id: str) -> None:
+        """Until the player decodes `source_id` on input `slot`: at once inside
+        the window, about one key frame interval after a load. Gives up when
+        the input fails or after jump_timeout_s: the switch then goes on."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self._settings.player.jump_timeout_s
+        url = self._input_url(slot)
+        while loop.time() < deadline:
+            try:
+                status = await self._player.status()
+            except PlayerUnavailable:
+                status = {}
+            entry = next((e for e in status.get("cameras", []) if e.get("cam") == slot), None)
+            if entry is not None and entry.get("url", url) == url:
+                if entry.get("state") == "streaming" and entry.get("signal", True):
+                    return
+                if entry.get("state") in ("waiting", "disabled") and entry.get("last_error"):
+                    log.info(
+                        "'%s' unavailable (%s): switching anyway", source_id, entry["last_error"]
+                    )
+                    return
+            await asyncio.sleep(READY_POLL_S)
+        log.info(
+            "'%s' not decoded after %.0f s: switching anyway",
+            source_id,
+            self._settings.player.jump_timeout_s,
+        )
+
+    async def _push_select(self, slot: int, output: int) -> bool:
+        """Switch the player, retrying while it is (re)starting. True once done."""
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self._settings.player.select_retry_s
         while True:
@@ -165,10 +233,12 @@ class OsmiraCamInstance:
                     log.warning(
                         "could not switch the player output %d to input %d: %s", output, slot, exc
                     )
-                    return
+                    return False
                 await asyncio.sleep(SELECT_RETRY_INTERVAL_S)
             else:
                 self.shown_slots[output] = slot
+                if self._pilot is not None and output == self._pilot.output:
+                    await self._pilot.follow(self._slot_source_id(slot))
                 # The status goes at once, so that the Core's matrix sees the
                 # switch acknowledged (orange -> blue) without waiting.
                 self._context.report_now()
@@ -178,17 +248,147 @@ class OsmiraCamInstance:
                     slot,
                     self.selected.get(output) or "first viewable source",
                 )
-                return
+                return True
+
+    async def _move_window(self, targets: dict[int, str] | None = None) -> None:
+        """Point the inputs at the window around what the outputs show (plus
+        `targets`, sources about to be shown); the shown inputs never change."""
+        config = self.config
+        if config is None:
+            return
+        shown = {**self._shown_ids(), **(targets or {})}
+        assignment = self._window_for(config, shown, self.assignment)
+        if assignment != self.assignment:
+            try:
+                await self._set_assignment(assignment)
+            except PlayerUnavailable as exc:
+                log.warning("decoding window not moved: %s", exc)
+
+    async def _set_assignment(self, assignment: list[str | None]) -> None:
+        """New sources per input: the inputs that changed reconnect, the conf
+        file and the saved copy follow."""
+        config = self.config
+        assert config is not None
+        old = self.assignment
+        self.assignment = assignment
+        self._slots_store.save(assignment)
+        ptz = self._settings.player
+        text = player_conf.render(
+            config,
+            ptz,
+            self.selected,
+            self._settings.tag_srt_streamid,
+            assignment,
+            self.umd,
+            self.tally,
+        )
+        _write_atomic(ptz.conf_path, text)
+        await self._push_inputs(config, old, config, assignment)
+        changed = {c for c in assignment if c is not None and c not in (old or [])}
+        await self._show_states(changed)
+
+    async def _push_inputs(
+        self,
+        old_config: InstanceConfig,
+        old_assignment: list[str | None] | None,
+        config: InstanceConfig,
+        assignment: list[str | None],
+    ) -> None:
+        """Send the player the inputs that changed (URL, latency, label)."""
+        slots, tag = self._settings.player.slots, self._settings.tag_srt_streamid
+        before = player_conf.slot_inputs(old_config, slots, old_assignment, tag, self.umd)
+        after = player_conf.slot_inputs(config, slots, assignment, tag, self.umd)
+        for slot, (old, new) in enumerate(zip(before, after, strict=True), start=1):
+            if (new[0], new[2]) != (old[0], old[2]):
+                await self._player.set_input(slot, new[0], new[2])
+                log.info("input %d: %s (%d ms)", slot, new[0] or "disabled", new[2])
+            if new[1] != old[1]:
+                await self._player.set_label(slot, new[1])
+
+    # --- decoding window helpers -------------------------------------------------
+
+    def _started_on(self, config: InstanceConfig, assignment: list[str | None]) -> None:
+        """A (re)started player shows start_camera on each output: the inputs
+        on screen, which a jump must not take."""
+        slots = self._settings.player.slots
+        self.shown_slots = {
+            o: player_conf.display_slot(config, slots, self.selected.get(o), assignment)
+            for o in range(1, player_conf.output_count(config) + 1)
+        }
+
+    def _gamepad_output(self, config: InstanceConfig) -> int:
+        return self._pilot.output if self._pilot is not None else config.input_output
+
+    def _window_size(self) -> int:
+        return self._settings.player.window
+
+    def _used(self, config: InstanceConfig) -> int:
+        return window.capacity(
+            self._settings.player.slots, self._window_size(), player_conf.output_count(config)
+        )
+
+    def _codec_map(self) -> dict[str, str]:
+        """Declared codecs, completed by what the player saw."""
+        declared = {c.id: c.codec for c in self.config.sources if c.codec} if self.config else {}
+        return {**declared, **self._codecs}
+
+    def _window_for(
+        self,
+        config: InstanceConfig,
+        shown: dict[int, str | None],
+        previous: list[str | None] | None,
+    ) -> list[str | None]:
+        wanted = window.wanted(
+            config, shown, self._gamepad_output(config), self._window_size(), self._codec_map()
+        )
+        return window.assign(
+            wanted,
+            previous,
+            self._settings.player.slots,
+            self._used(config),
+            window.viewable(config),
+        )
+
+    def _target(self, config: InstanceConfig, output: int) -> str | None:
+        """Source to show on `output`: the chosen one if viewable, else the first viewable."""
+        order = window.viewable(config)
+        chosen = self.selected.get(output)
+        if chosen in order:
+            return chosen
+        return order[0] if order else None
+
+    def _shown_ids(self) -> dict[int, str | None]:
+        """Source on screen per output (the chosen one before the first switch)."""
+        if self.config is None:
+            return {}
+        return {
+            o: self.shown_source(o) for o in range(1, player_conf.output_count(self.config) + 1)
+        }
+
+    def _slot_of(self, source_id: str) -> int | None:
+        assignment = self.assignment or []
+        return assignment.index(source_id) + 1 if source_id in assignment else None
+
+    def _input_url(self, slot: int) -> str:
+        assert self.config is not None
+        inputs = player_conf.slot_inputs(
+            self.config,
+            self._settings.player.slots,
+            self.assignment,
+            self._settings.tag_srt_streamid,
+            self.umd,
+        )
+        return inputs[slot - 1][0]
 
     def shown_source(self, output: int) -> str | None:
-        """Source shown on an output: the Core's choice, or the first viewable one."""
+        """Source shown on an output: the input last switched to, else the
+        Core's choice, or the first viewable one."""
         if self.config is None:
             return None
-        slots = self._settings.player.slots
-        slot = player_conf.display_slot(
-            self.config, slots, self.selected.get(output), self.assignment
-        )
-        return self._slot_source_id(slot)
+        if output in self.shown_slots:
+            return self._slot_source_id(self.shown_slots[output])
+        target = self._target(self.config, output)
+        return target if target in (self.assignment or []) else None
 
     def _slot_source_id(self, slot: int) -> str | None:
         if self.config is None:
@@ -206,10 +406,11 @@ class OsmiraCamInstance:
         if self.config is None or self._pilot is None:
             return
         output = self._pilot.output
-        viewable = [c.id for c in self.config.sources if c.view and c.id in (self.assignment or [])]
+        viewable = window.viewable(self.config)  # the window follows (ADR 0022)
         if not viewable:
             return
-        current = self.shown_source(output)
+        # The latest choice, not the picture on screen: two fast presses go two steps.
+        current = self._target(self.config, output)
         index = viewable.index(current) if current in viewable else -1
         match action.target:
             case "next":
@@ -376,6 +577,8 @@ class OsmiraCamInstance:
                 source = slots[index] if 0 <= index < len(slots) else None
                 if source is None:
                     continue  # free input
+                if entry.get("codec"):
+                    self._codecs[source.id] = str(entry["codec"])
                 if entry.get("cam") == ptz_status.get("active"):
                     player["shown_source"] = source.id  # output 1
                 sources.append(

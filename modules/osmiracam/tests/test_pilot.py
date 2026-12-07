@@ -185,9 +185,9 @@ async def test_agent_drives_the_shown_camera(settings):
 
     assert pilot.target == "cam1"  # nothing chosen by the Core: first viewable camera
     await cam(agent).select("cam2", 1)
-    assert pilot.target == "cam2"
+    await until(lambda: pilot.target == "cam2")  # once on screen
     await cam(agent).select("cam3", 1)  # shown, but no control right
-    assert pilot.target is None
+    await until(lambda: pilot.target is None)
 
 
 async def test_followed_output_only(settings):
@@ -197,9 +197,10 @@ async def test_followed_output_only(settings):
     await agent.refresh()
 
     await cam(agent).select("cam2", 1)
+    await asyncio.sleep(0.05)
     assert pilot.target == "cam1"  # output 1 is not followed
     await cam(agent).select("cam2", 2)
-    assert pilot.target == "cam2"
+    await until(lambda: pilot.target == "cam2")
 
 
 async def test_gamepad_switch_shows_then_tells_the_core(settings):
@@ -210,7 +211,7 @@ async def test_gamepad_switch_shows_then_tells_the_core(settings):
 
     await cam(agent).gamepad_switch(SelectSource("next"))
     assert cam(agent).selected[1] == "cam2"
-    assert pilot.target == "cam2"
+    await until(lambda: pilot.target == "cam2")
     assert core.selections == [(1, "cam2")]
 
     await cam(agent).gamepad_switch(SelectSource("previous"))

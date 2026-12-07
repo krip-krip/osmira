@@ -48,6 +48,13 @@ http_port = 8081
 # Number of player inputs, 1 to 16 ("cameras" in osmiracam-player.conf). Each one is
 # decoded all the time: 4 HEVC 1080p50 streams at most on a Pi 4.
 slots = 4
+# Decoding window (ADR 0022): inputs for the output the gamepad follows (its shown
+# source, previous and next); each other output takes one more input. The instance
+# may show any number of sources: the window moves with the switches.
+window = 3
+# A switch to a source outside the window keeps the picture until that source is
+# decoded, at most this long (then NO SIGNAL if it never comes).
+jump_timeout_s = 5
 stop_timeout_s = 5
 restart_delay_s = 2
 

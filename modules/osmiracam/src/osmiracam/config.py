@@ -23,6 +23,8 @@ class Source:
     view: bool
     srt_url: str
     latency_ms: int
+    # Declared codec ("hevc", "h264"), None: auto (the player tells, ADR 0022).
+    codec: str | None = None
     # How to drive it: only for sources with the "control" right (None otherwise).
     control: ControlParams | None = None
 
@@ -50,6 +52,7 @@ class InstanceConfig:
                 view=c["rights"]["view"],
                 srt_url=c["media"]["srt_url"],
                 latency_ms=c["media"]["latency_ms"],
+                codec=c["media"].get("codec"),
                 control=_control(c.get("control")),
             )
             # "cameras": configuration saved from a Core older than ADR 0017.

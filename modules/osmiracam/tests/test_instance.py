@@ -241,19 +241,21 @@ def settings_url(source_id: str) -> str:
     return f"srt://192.168.104.253:8890?mode=caller&streamid=read:{source_id}:::instance=panelTest"
 
 
-async def test_removed_source_disables_its_input_only(settings):
+async def test_removed_source_only_touches_its_input(settings):
     four = [("cam1", 1, True), ("cam2", 2, True), ("cam3", 3, True), ("cam4", 4, True)]
     core = FakeCore(core_config(four))
     spawner, player = FakeSpawner(), FakePlayer()
     agent = make_agent(settings, core, spawner, player)
     await agent.refresh()
     await until(lambda: len(spawner.processes) == 1)
+    # One output: cam1 shown, cam2 next, cam4 previous (ADR 0022); input 4 unused.
+    assert cam(agent).assignment == ["cam1", "cam2", "cam4", None]
 
-    core.config = core_config([c for c in four if c[0] != "cam3"], version="sha256:v2")
+    core.config = core_config([c for c in four if c[0] != "cam2"], version="sha256:v2")
     await agent.refresh()
 
-    assert player.inputs == [(3, "", 20)]  # cam4 stays in input 4
-    assert cam(agent).assignment == ["cam1", "cam2", None, "cam4"]
+    assert player.inputs == [(2, settings_url("cam3"), 20)]  # the new next one
+    assert cam(agent).assignment == ["cam1", "cam3", "cam4", None]
     assert len(spawner.processes) == 1
 
 
@@ -377,7 +379,8 @@ async def test_select_null_shows_first_viewable_source(settings):
 
     await agent.on_event(CoreEvent("select", {"output": 1, "source_id": None}))
 
-    await until(lambda: player.selects == [2])
+    await until(lambda: player.selects == [1])  # cam2, the only one decoded
+    assert cam(agent).assignment[:1] == ["cam2"]
 
 
 async def test_other_outputs_are_ignored(settings):
