@@ -7,9 +7,6 @@ CAM1 = {
         "srt_url": "srt://192.168.104.253:8890?mode=caller&streamid=read:cam1",
         "latency_ms": 20,
         "codec": "hevc",
-        "width": 1920,
-        "height": 1080,
-        "fps": 50,
     },
     "control": {
         "driver": "panasonic_aw",
@@ -38,7 +35,7 @@ def test_create_then_get(client):
     for key, value in CAM1["media"].items():
         assert source["media"][key] == value
     # Only an SRT URL given: direct, the URL is imposed (override).
-    assert source["media"]["via"] == "direct"
+    assert source["media"]["path"] == "direct"
     assert source["media"]["srt_url_overridden"] is True
     assert source["control"]["host"] == "192.168.105.51"
 
@@ -57,13 +54,11 @@ def test_minimal_source_uses_defaults(client):
 
     source = client.post("/api/sources", json=body).json()
 
-    # Format not declared: auto (the instances play what they receive).
+    # Codec not declared: auto (the instances play what they receive).
     assert source["media"]["codec"] is None
-    assert source["media"]["width"] is None
-    assert source["media"]["fps"] is None
     assert source["media"]["latency_ms"] == 20
     assert source["media"]["type"] == "srt"
-    assert source["media"]["via"] == "direct"  # straight from the sender
+    assert source["media"]["path"] == "direct"  # straight from the sender
     assert source["control"]["driver"] == "none"  # not a camera
     assert source["control"]["password_set"] is False
 
@@ -104,12 +99,12 @@ def test_update_replaces_fields(client):
     client.post("/api/sources", json=CAM1)
     body = update_body(CAM1)
     body["label"] = "WIDE"
-    body["media"]["fps"] = 25
+    body["media"]["latency_ms"] = 80
 
     updated = client.put("/api/sources/cam1", json=body).json()
 
     assert updated["label"] == "WIDE"
-    assert updated["media"]["fps"] == 25
+    assert updated["media"]["latency_ms"] == 80
 
 
 def test_update_without_password_keeps_it(client):

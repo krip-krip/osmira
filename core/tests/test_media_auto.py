@@ -1,4 +1,4 @@
-"""Source format: auto by default, received format from the instances, warnings."""
+"""Source format: received format from the instances; only the codec can be declared."""
 
 import sqlite3
 
@@ -59,35 +59,28 @@ def test_a_source_without_picture_is_not_received(setup):
     assert setup.get("/api/sources/cam1").json()["received"] is None
 
 
-def test_declared_values_matching_the_stream(setup):
-    declare(setup, width=1920, height=1080, fps=50, codec="hevc")
+def test_declared_sizes_and_frame_rate_are_refused(setup):
+    body = {"label": "CAM 1", "media": {"srt_url": "srt://m", "width": 1920, "fps": 50}}
+
+    assert setup.put("/api/sources/cam1", json=body).status_code == 422
+
+
+def test_a_declared_codec_is_kept(setup):
+    declare(setup, codec="hevc")
     report(setup, player_source(49.2))
 
-    assert setup.get("/api/sources/cam1").json()["warnings"] == []
-
-
-def test_declared_values_differing_from_the_stream(setup):
-    declare(setup, width=1920, height=1080, fps=50)
-    report(setup, player_source(25.0, 1280, 720))
-
-    warnings = setup.get("/api/sources/cam1").json()["warnings"]
-
-    assert warnings == [
-        "declared 1920x1080, received 1280x720",
-        "declared 50 fps, received 25.0 fps",
-    ]
+    source = setup.get("/api/sources/cam1").json()
+    assert source["media"]["codec"] == "hevc"
+    assert source["warnings"] == []
 
 
 def test_form_blank_fields_mean_auto(setup):
     form = {
         "label": "CAM 1",
-        "via": "direct",
+        "path": "direct",
         "srt_url": "srt://m",
         "latency_ms": "40",
         "codec": "",
-        "width": "",
-        "height": "",
-        "fps": "",
         "driver": "none",
         "options": "{}",
     }
@@ -95,28 +88,20 @@ def test_form_blank_fields_mean_auto(setup):
     setup.post("/sources/cam1", data=form)
 
     full = setup.get("/api/sources/cam1").json()["media"]
-    media = {k: full[k] for k in ("srt_url", "latency_ms", "codec", "width", "height", "fps")}
-    assert media == {
-        "srt_url": "srt://m",
-        "latency_ms": 40,
-        "codec": None,
-        "width": None,
-        "height": None,
-        "fps": None,
-    }
+    media = {k: full[k] for k in ("srt_url", "latency_ms", "codec")}
+    assert media == {"srt_url": "srt://m", "latency_ms": 40, "codec": None}
+    assert "width" not in full and "fps" not in full
 
 
-def test_sources_page_shows_auto_received_and_warnings(setup):
+def test_sources_page_shows_auto_and_received(setup):
     page = setup.get("/sources").text
-    assert ">Auto<" in page
+    assert "Auto" in page
 
-    declare(setup, fps=25)
     report(setup, player_source(50.0))
     page = setup.get("/sources").text
 
     assert "1920x1080 · 50.0 fps" in page
-    assert "via panelTest" in page
-    assert 'os-badge--warning">declared 25 fps, received 50.0 fps<' in page
+    assert "seen by panelTest" in page
 
 
 def test_outdated_database_is_refused_with_a_clear_message(tmp_path):

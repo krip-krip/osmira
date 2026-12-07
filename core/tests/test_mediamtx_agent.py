@@ -67,7 +67,7 @@ def agent_mtx(client):
         json={
             "id": "cam1",
             "label": "CAM1",
-            "media": {"via": "media_server", "media_instance_id": "mtx", "path": "cam1"},
+            "media": {"path": "media_server", "media_instance_id": "mtx", "stream_id": "cam1"},
         },
     )
     return client

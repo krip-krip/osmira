@@ -5,13 +5,10 @@ import pytest
 SOURCE_FORM = {
     "id": "cam1",
     "label": "CAM 1",
-    "via": "direct",  # with an imposed URL below
+    "path": "direct",  # with an imposed URL below
     "srt_url": "srt://192.168.104.253:8890?mode=caller&streamid=read:cam1",
     "latency_ms": "20",
     "codec": "hevc",
-    "width": "1920",
-    "height": "1080",
-    "fps": "50",
     "controllable": "true",
     "driver": "panasonic_aw",
     "host": "192.168.105.51",
@@ -94,7 +91,7 @@ def test_edit_page_never_shows_the_password(client):
     page = client.get("/sources/cam1").text
 
     assert "secret" not in page
-    assert "A password is stored. Leave empty to keep it." in page
+    assert "Stored. Empty: kept." in page
     assert 'value="192.168.105.51"' in page
 
 
@@ -285,7 +282,7 @@ def test_rights_change_reaches_the_instance(setup):
 def test_source_forms_have_no_placeholder_and_help_behind_a_button(client):
     client.post("/sources/new", data=SOURCE_FORM)
 
-    for url in ("/sources/new", "/sources/cam1", "/sources/new?via=media_server"):
+    for url in ("/sources/new", "/sources/cam1", "/sources/new?path=media_server"):
         page = client.get(url).text
         assert "placeholder" not in page, url
         assert 'class="os-info"' in page and 'class="os-popover"' in page and "hidden" in page

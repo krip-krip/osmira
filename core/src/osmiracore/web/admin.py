@@ -66,26 +66,26 @@ def source_list(
 def source_new(
     request: Request,
     session: SessionDep,
-    via: str | None = None,
+    path: str | None = None,
     media_instance_id: str = "",
-    path: str = "",
+    stream_id: str = "",
     id: str = "",  # noqa: A002  (form field name)
     label: str = "",
 ) -> HTMLResponse:
     """Empty form, or prefilled from a media exposed by a media server."""
-    form = SourceForm(id=id, label=label, media_instance_id=media_instance_id, path=path)
-    if via in ("media_server", "direct"):
-        form.via = via
+    form = SourceForm(id=id, label=label, media_instance_id=media_instance_id, stream_id=stream_id)
+    if path in ("media_server", "direct"):
+        form.path = path
     return _source_form(request, session, form, is_new=True)
 
 
-@router.post("/sources/via")
-def source_via(
+@router.post("/sources/path")
+def source_path(
     request: Request, session: SessionDep, form: Annotated[SourceForm, Form()]
 ) -> HTMLResponse:
-    """The Via block alone, redrawn while the user changes it (htmx)."""
+    """The Path block alone, redrawn while the user changes it (htmx)."""
     return TEMPLATES.TemplateResponse(
-        request, "_source_via.html", {"form": form, **_via_context(session, form)}
+        request, "_source_path.html", {"form": form, **_path_context(session, form)}
     )
 
 
@@ -164,10 +164,10 @@ def _control_context(session: Session, form: SourceForm) -> dict[str, object]:
     return {"drivers": drivers, "driver": drivers.get(form.driver.strip())}
 
 
-def _via_context(session: Session, form: SourceForm) -> dict[str, object]:
+def _path_context(session: Session, form: SourceForm) -> dict[str, object]:
     servers = mediamtx.list_servers(session)
     server = next((s for s in servers if s.id == form.media_instance_id), None)
-    if form.via == "media_server" and server is None and servers:
+    if form.path == "media_server" and server is None and servers:
         server = servers[0]
         form.media_instance_id = server.id
     computed = sources.computed_url(
@@ -194,7 +194,7 @@ def _source_form(
             "is_new": is_new,
             "password_set": password_set,
             "errors": errors or [],
-            **_via_context(session, form),
+            **_path_context(session, form),
             **_control_context(session, form),
         },
         status_code=422 if errors else 200,

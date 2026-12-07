@@ -35,15 +35,13 @@ driven.
 | `label` | text | `CAM 1` | shown name: the UMD text by default |
 | **media** | | | |
 | `media.type` | `srt` | `srt` | stream type; only SRT for now |
-| `media.via` | `direct` \| `media_server` | `direct` | where the stream comes from: the sender itself (default) or a media server (ADR 0011) |
-| `media.media_instance_id`, `media.path` | text | `mtx`, `cam1` | via `media_server`: an instance of module `mediamtx` and its path |
-| `media.mode` | `caller` \| `listener` | `caller` | via `direct`: role of the receiving instance |
-| `media.host`, `media.port` | text, integer | `192.168.105.51`, `2020` | via `direct` (host optional in listener) |
+| `media.path` | `direct` \| `media_server` | `direct` | where the stream comes from: the sender itself (default) or a media server (ADR 0011, 0017) |
+| `media.media_instance_id`, `media.stream_id` | text | `mtx`, `cam1` | path `media_server`: an instance of module `mediamtx` and the stream there (its MediaMTX path) |
+| `media.mode` | `caller` \| `listener` | `caller` | path `direct`: role of the receiving instance |
+| `media.host`, `media.port` | text, integer | `192.168.105.51`, `2020` | path `direct` (host optional in listener) |
 | `media.srt_url` | text | `srt://192.168.104.253:8890?mode=caller&streamid=read:cam1` | **effective** URL: computed, or imposed (override); no `latency=` |
 | `media.latency_ms` | integer | `20` | milliseconds |
 | `media.codec` | `hevc` \| `h264` \| empty | empty | empty = auto |
-| `media.width` / `media.height` | integer \| empty | empty | empty = auto |
-| `media.fps` | integer \| empty | empty | empty = auto |
 | **control** | | | |
 | `control.driver` | text | `panasonic_aw` | driver name (built into a module, or declarative, ADR 0018); `none` = no control |
 | `control.host`, `control.port` | text, integer | `192.168.105.51`, `80` | |

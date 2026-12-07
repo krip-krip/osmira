@@ -19,9 +19,9 @@ SrtUrl = Annotated[str, Field(pattern=r"^srt://", max_length=500)]
 class Media(StrictModel):
     """How the instances receive the picture.
 
-    via "media_server": a path of a media server, an instance of module
-    mediamtx (the instance calls it).
-    via "direct": straight from the source, the instance as SRT caller (it
+    path "media_server": a stream of a media server (its stream_id, the
+    MediaMTX path name), an instance of module mediamtx (the instance calls it).
+    path "direct": straight from the source, the instance as SRT caller (it
     calls host:port) or listener (it waits for the source on port).
     srt_url: send it only to impose a URL instead of the computed one; null or
     the computed URL itself means "use the computed URL".
@@ -29,31 +29,28 @@ class Media(StrictModel):
 
     # Type of stream: only SRT for now, others may come (ADR 0017).
     type: Literal["srt"] = "srt"
-    via: Literal["media_server", "direct"] = "direct"
+    path: Literal["media_server", "direct"] = "direct"
     media_instance_id: Identifier | None = None
-    path: Annotated[str, Field(pattern=r"^[^\s:?&]{1,200}$")] | None = None
+    stream_id: Annotated[str, Field(pattern=r"^[^\s:?&]{1,200}$")] | None = None
     mode: Literal["caller", "listener"] = "caller"
     host: Annotated[str, Field(pattern=r"^[A-Za-z0-9.\-\[\]:]{1,253}$")] | None = None
     port: Annotated[int, Field(ge=1, le=65535)] | None = None
     srt_url: SrtUrl | None = None
     latency_ms: Annotated[int, Field(ge=0, le=10_000)] = 20
-    # Expected format. None = auto: nothing declared, the instances play what
-    # they receive and the Core shows what was actually received.
+    # Expected codec. None = auto: the instances play what they receive and
+    # the Core shows what was actually received.
     codec: Literal["hevc", "h264"] | None = None
-    width: Annotated[int, Field(gt=0, le=7680)] | None = None
-    height: Annotated[int, Field(gt=0, le=4320)] | None = None
-    fps: Annotated[int, Field(gt=0, le=120)] | None = None
 
     @model_validator(mode="after")
-    def check_via(self) -> Self:
-        if self.via == "media_server":
+    def check_path(self) -> Self:
+        if self.path == "media_server":
             if not self.media_instance_id:
-                raise ValueError("a media server is required for via 'media_server'")
-            if not self.path and not self.srt_url:
-                raise ValueError("a path (or an SRT URL) is required for via 'media_server'")
+                raise ValueError("a media server is required for path 'media_server'")
+            if not self.stream_id and not self.srt_url:
+                raise ValueError("a stream_id (or an SRT URL) is required for path 'media_server'")
         elif not self.srt_url:
             if not self.port:
-                raise ValueError("a port (or an SRT URL) is required for via 'direct'")
+                raise ValueError("a port (or an SRT URL) is required for path 'direct'")
             if self.mode == "caller" and not self.host:
                 raise ValueError("a host (or an SRT URL) is required in caller mode")
         return self
@@ -62,12 +59,12 @@ class Media(StrictModel):
 class MediaOut(Media):
     # Effective URL sent to the instances (override or computed).
     srt_url: str
-    # URL computed from "via" (None if it cannot be computed).
+    # URL computed from "path" (None if it cannot be computed).
     srt_url_computed: str | None
     srt_url_overridden: bool
 
     @model_validator(mode="after")
-    def check_via(self) -> Self:  # stored data is already valid
+    def check_path(self) -> Self:  # stored data is already valid
         return self
 
 
@@ -78,9 +75,6 @@ class ConfigMedia(StrictModel):
     srt_url: str
     latency_ms: int
     codec: str | None
-    width: int | None
-    height: int | None
-    fps: int | None
 
 
 class ReceivedMedia(StrictModel):
