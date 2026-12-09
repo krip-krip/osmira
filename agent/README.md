@@ -57,9 +57,16 @@ the environment; on an OsmiraCam node (the Pi):
 
 ```
 cd ~/osmira/modules/osmiracam && uv sync
-cd ~/osmira/agent && cp agent.toml.example agent.toml   # then set core_url
+cd ~/osmira/agent && cp agent.toml.example agent.toml   # then set core_url and label
 cd ~/osmira/modules/osmiracam && uv run osmira-agent -c ../../agent/agent.toml
 ```
+
+At its first start the agent draws the node's id (`node-xxxxxx`), keeps it in
+`state/node_id` and **announces itself** to the Core (ADR 0023): the node
+appears on the Nodes page by itself, with its `label` (the hostname when not
+set) and capacities prefilled from its hardware model. A label already used by
+another node is refused: the agent logs it and the Nodes page shows it until
+`label` is changed and the agent restarted.
 
 On the MediaMTX machine, run it from `modules/mediamtx` instead (see its
 README; works on Windows).

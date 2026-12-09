@@ -17,7 +17,6 @@ from osmiracore.schemas import (
     InstanceControlOut,
     InstanceCreate,
     InstanceUpdate,
-    NodeCreate,
     NodeUpdate,
     RightIn,
     SourceCreate,
@@ -215,12 +214,9 @@ class NodeForm(BaseModel):
     def to_update(self) -> NodeUpdate:
         return _validate(NodeUpdate, self._body())
 
-    def to_create(self) -> NodeCreate:
-        return _validate(NodeCreate, {"id": self.id.strip() or None, **self._body()})
-
     def _body(self) -> dict[str, Any]:
+        # No label: it comes from the agent's settings (ADR 0023).
         return {
-            "label": self.label.strip(),
             "max_decoders": self.max_decoders,
             "max_h264_decoders": self.max_h264_decoders,
             "outputs": self.outputs,

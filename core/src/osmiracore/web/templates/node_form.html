@@ -1,21 +1,20 @@
 {% extends "base.html" %}
-{% block title %}{{ "New node" if is_new else form.id }}{% endblock %}
+{% block title %}{{ form.label or form.id }}{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="/nodes">Nodes</a> /</p>
-<h1>{{ "New node" if is_new else "Node " ~ form.id }}</h1>
+<h1>{{ form.label or form.id }}</h1>
 {% include "_errors.html" %}
 <form method="post" class="form">
   <fieldset>
     <legend>Node (a machine with an Osmira agent)</legend>
     <label>Id
-      {% if is_new %}
-        <input name="id" value="{{ form.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" placeholder="panelTest">
-        <small>The <code>node_id</code> in the agent.toml of the machine (its hostname by default). Cannot be changed later.</small>
-      {% else %}
-        <input value="{{ form.id }}" disabled>
-      {% endif %}
+      <span class="os-field__row"><input id="node-id" value="{{ form.id }}" readonly class="mono"><button type="button" data-copy="node-id">Copy</button></span>
+      <small>Drawn by the agent at its first start (kept in its state folder).</small>
     </label>
-    <label>Label <input name="label" value="{{ form.label }}" required maxlength="64" placeholder="Pi régie 1"></label>
+    <label>Label
+      <input value="{{ form.label }}" readonly>
+      <small>Set by <code>label</code> in the agent.toml of the machine (its hostname by default).</small>
+    </label>
     <label>Max decoders
       <input name="max_decoders" value="{{ form.max_decoders }}" type="number" min="0">
       <small>Streams decoded permanently, all its instances together: 4 for a Pi 4 in 1080p50.</small>
@@ -30,17 +29,16 @@
     </label>
   </fieldset>
   <div class="buttons">
-    <button type="submit" class="primary">{{ "Create" if is_new else "Save" }}</button>
+    <button type="submit" class="primary">Save</button>
     <a class="button" href="/nodes">Cancel</a>
-    {% if not is_new %}<a class="button" href="/nodes/{{ form.id }}/metrics">Metrics</a>{% endif %}
+    <a class="button" href="/nodes/{{ form.id }}/metrics">Metrics</a>
   </div>
 </form>
 
-{% if not is_new %}
 <section>
   <h2>Instances on this node</h2>
   {% for i in instances %}
-    <p><a href="/instances/{{ i.id }}">{{ i.label }} <code>{{ i.id }}</code></a> <span class="muted">{{ i.module }}, {{ i.outputs }} output{{ "s" if i.outputs > 1 }}{% if not i.enabled %}, disabled{% endif %}</span></p>
+    <p><a href="/instances/{{ i.id }}" title="{{ i.id }}">{{ i.label }}</a> <span class="muted">{{ i.module }}, {{ i.outputs }} output{{ "s" if i.outputs > 1 }}{% if not i.enabled %}, disabled{% endif %}</span></p>
   {% else %}
     <p class="empty">None yet.</p>
   {% endfor %}
@@ -69,5 +67,4 @@
   <button type="submit" class="danger">Delete this node</button>
   <small>Refused while instances run on it.</small>
 </form>
-{% endif %}
 {% endblock %}

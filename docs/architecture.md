@@ -122,8 +122,10 @@ Adapter ── the module's language (local HTTP, file, API) ─► Module
 
 ## Communication Core ↔ agent (ADR 0005, API: [api.md](api.md))
 
-1. At start: `GET /api/nodes/<id>/config` → node configuration with its
-   versions; saved locally. Without the Core, the node starts on its saved
+1. At start: `POST /api/nodes/<id>/announce` (id drawn by the agent, label
+   from its settings: an unknown node is added, ADR 0023), then
+   `GET /api/nodes/<id>/config` → node configuration with its versions;
+   saved locally. Without the Core, the node starts on its saved
    configuration.
 2. Permanent `GET /api/nodes/<id>/events` (SSE): `state` (at connection),
    `config_changed`, `select`, `tally`, `umd`.

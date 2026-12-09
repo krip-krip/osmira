@@ -1,13 +1,16 @@
 """Nodes: the machines of the system (ADR 0019). Their capacities (decoders,
 H.264 decoders, HDMI outputs) are shared by the instances they run."""
 
+import time
 from collections.abc import Callable
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import Instance, Node, NodeLimits, Right, Source
-from osmiracore.schemas import NodeCreate, NodeOut, NodeUpdate
+from osmiracore import hardware, ids
+from osmiracore.models import Instance, Node, NodeLimits, RefusedAgent, Right, Source
+from osmiracore.schemas import NodeAnnounce, NodeCreate, NodeOut, NodeUpdate
+from osmiracore.services import labels
 from osmiracore.services.errors import ConflictError, NotFoundError
 
 # Known codec of a source ("hevc", "h264", None: not known); built per request
@@ -50,13 +53,62 @@ def get_node(session: Session, node_id: str) -> Node:
 
 
 def create_node(session: Session, data: NodeCreate) -> Node:
-    if session.get(Node, data.id) is not None:
+    if data.id is not None and session.get(Node, data.id) is not None:
         raise ConflictError(f"node '{data.id}' already exists")
-    node = Node(id=data.id, label=data.label, max_decoders=data.max_decoders, outputs=data.outputs)
+    labels.check_free(session, Node, data.label, "node")
+    node_id = data.id or ids.new_id(ids.NODE, lambda i: session.get(Node, i) is not None)
+    node = Node(
+        id=node_id,
+        label=data.label.strip(),
+        max_decoders=data.max_decoders,
+        outputs=data.outputs,
+    )
     node.limits = NodeLimits(max_h264_decoders=data.max_h264_decoders)
     session.add(node)
     session.commit()
     return node
+
+
+def announce(session: Session, node_id: str, data: NodeAnnounce) -> tuple[Node, bool]:
+    """An agent tells who it is (ADR 0023). Unknown: it becomes a node at once,
+    its capacities prefilled from its hardware model. Known: its label follows
+    the agent's settings. A label used by another node is refused (409) and
+    the agent is listed as refused until that is fixed. True if created."""
+    node = session.get(Node, node_id)
+    try:
+        labels.check_free(session, Node, data.label, "node", node_id)
+    except ConflictError as exc:
+        refused = session.get(RefusedAgent, node_id) or RefusedAgent(node_id=node_id)
+        refused.label = data.label.strip()
+        refused.hostname = data.hostname
+        refused.reason = str(exc)
+        refused.last_seen = time.time()
+        session.merge(refused)
+        session.commit()
+        raise
+    session.execute(delete(RefusedAgent).where(RefusedAgent.node_id == node_id))
+    if node is not None:
+        node.label = data.label.strip()
+        session.commit()
+        return node, False
+    model = data.hardware.get("model")
+    capacities = hardware.capacities(model if isinstance(model, str) else None)
+    node = Node(
+        id=node_id,
+        label=data.label.strip(),
+        max_decoders=capacities.max_decoders,
+        outputs=capacities.outputs,
+    )
+    node.limits = NodeLimits(max_h264_decoders=capacities.max_h264_decoders)
+    session.add(node)
+    session.commit()
+    return node, True
+
+
+def refused_agents(session: Session, since: float) -> list[RefusedAgent]:
+    """Agents refused and still trying (seen after `since`), for the Nodes page."""
+    query = select(RefusedAgent).where(RefusedAgent.last_seen >= since)
+    return list(session.scalars(query.order_by(func.lower(RefusedAgent.label))))
 
 
 def update_node(
@@ -66,10 +118,12 @@ def update_node(
     used = used_outputs(session, node_id)
     if data.outputs < used:
         raise ConflictError(
-            f"the instances of node '{node_id}' use {used} outputs: "
+            f"the instances of node '{node.label}' use {used} outputs: "
             f"change them before lowering outputs to {data.outputs}"
         )
-    node.label = data.label
+    if data.label is not None:
+        labels.check_free(session, Node, data.label, "node", node_id)
+        node.label = data.label.strip()
     node.max_decoders = data.max_decoders
     node.outputs = data.outputs
     if node.limits is None:
@@ -82,9 +136,11 @@ def update_node(
 
 def delete_node(session: Session, node_id: str) -> None:
     node = get_node(session, node_id)
-    names = list(session.scalars(select(Instance.id).where(Instance.node_id == node_id)))
+    names = list(session.scalars(select(Instance.label).where(Instance.node_id == node_id)))
     if names:
-        raise ConflictError(f"node '{node_id}' runs {', '.join(names)}: move or delete them first")
+        raise ConflictError(
+            f"node '{node.label}' runs {', '.join(names)}: move or delete them first"
+        )
     session.delete(node)
     session.commit()
 

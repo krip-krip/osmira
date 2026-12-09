@@ -151,7 +151,7 @@ def test_unknown_source_page_is_404(client):
 
 # --- nodes and instances --------------------------------------------------------
 
-NODE_FORM = {"id": "panelTest", "label": "Pi 1", "max_decoders": "4", "outputs": "2"}
+NODE = {"id": "panelTest", "label": "Pi 1", "max_decoders": 4, "outputs": 2}
 INSTANCE_FORM = {
     "id": "panelTest",
     "label": "Cadreur 1",
@@ -162,17 +162,29 @@ INSTANCE_FORM = {
 }
 
 
-def test_create_node_then_add_an_instance(client):
-    response = client.post("/nodes/new", data=NODE_FORM, follow_redirects=False)
+def add_node(client, **fields) -> None:
+    """Nodes come from their agent (ADR 0023): the API stands in for it."""
+    assert client.post("/api/nodes", json={**NODE, **fields}).status_code == 201
 
-    assert response.status_code == 303
-    assert response.headers["location"] == "/instances/new?node_id=panelTest"
+
+def test_no_node_is_created_by_hand(client):
+    page = client.get("/nodes").text
+
+    assert "/nodes/new" not in page
+    assert "start an Osmira agent" in page
+    assert client.get("/nodes/new").status_code == 404
+
+
+def test_add_an_instance_on_a_node(client):
+    add_node(client)
+
     page = client.get("/instances/new?node_id=panelTest").text
+
     assert '<option value="panelTest" selected>' in page
 
 
 def test_node_list_shows_capacity(client):
-    client.post("/nodes/new", data=NODE_FORM)
+    add_node(client)
     client.post("/instances/new", data=INSTANCE_FORM)
 
     client.post("/api/nodes/panelTest/status", json={"agent_version": "0.1.0"})
@@ -183,7 +195,7 @@ def test_node_list_shows_capacity(client):
 
 
 def test_node_with_instances_is_not_deleted(client):
-    client.post("/nodes/new", data=NODE_FORM)
+    add_node(client)
     client.post("/instances/new", data=INSTANCE_FORM)
 
     page = client.post("/nodes/panelTest/delete")
@@ -193,7 +205,7 @@ def test_node_with_instances_is_not_deleted(client):
 
 
 def test_create_instance_then_go_to_its_page(client):
-    client.post("/nodes/new", data=NODE_FORM)
+    add_node(client)
     response = client.post("/instances/new", data=INSTANCE_FORM, follow_redirects=False)
 
     assert response.status_code == 303
@@ -207,7 +219,7 @@ def test_create_instance_then_go_to_its_page(client):
 
 
 def test_edit_instance_and_refuse_bad_values(client):
-    client.post("/nodes/new", data=NODE_FORM)
+    add_node(client)
     client.post("/instances/new", data=INSTANCE_FORM)
 
     ok = client.post("/instances/panelTest", data={**INSTANCE_FORM, "outputs": "2"})
@@ -218,13 +230,13 @@ def test_edit_instance_and_refuse_bad_values(client):
 
     assert ok.status_code == 200  # after the redirect
     assert bad.status_code == 422 and "outputs:" in bad.text
-    assert too_many.status_code == 422 and "node &#39;panelTest&#39; has 2 outputs" in too_many.text
+    assert too_many.status_code == 422 and "node &#39;Pi 1&#39; has 2 outputs" in too_many.text
     assert disabled.status_code == 200
     assert client.get("/api/instances/panelTest").json()["enabled"] is False
 
 
 def test_delete_instance(client):
-    client.post("/nodes/new", data=NODE_FORM)
+    add_node(client)
     client.post("/instances/new", data=INSTANCE_FORM)
 
     client.post("/instances/panelTest/delete")
@@ -237,7 +249,7 @@ def test_delete_instance(client):
 
 @pytest.fixture
 def setup(client):
-    client.post("/nodes/new", data={**NODE_FORM, "max_decoders": "1"})
+    add_node(client, max_decoders=1)
     client.post("/instances/new", data=INSTANCE_FORM)
     for n in (1, 2):
         client.post("/sources/new", data={**SOURCE_FORM, "id": f"cam{n}", "label": f"CAM {n}"})

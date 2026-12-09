@@ -28,17 +28,20 @@
 </a>
 {%- endmacro %}
 <div id="node-groups" class="os-stack" hx-get="/nodes/groups" hx-trigger="every 5s" hx-swap="outerHTML">
+{% for r in refused %}
+  {% call ui.alert("danger") %}Agent refused: label “{{ r.label }}” is already used by another node{% if r.hostname %} (machine {{ r.hostname }}){% endif %}. Set another <code>label</code> in its agent.toml and restart the agent.{% endcall %}
+{% endfor %}
 {% if not groups and not direct %}
-  <section class="os-panel"><div class="os-panel__body">No node yet. Add one, then start its agent with the same node ID.</div></section>
+  <section class="os-panel"><div class="os-panel__body">No node yet: start an Osmira agent on a machine, it appears here by itself.</div></section>
 {% endif %}
 {% for g in groups %}
-<section class="os-node{% if not g.online %} os-node--offline{% endif %}" aria-label="Node {{ g.id }}">
+<section class="os-node{% if not g.online %} os-node--offline{% endif %}" aria-label="Node {{ g.label }}">
   <div class="os-node__head">
     <div class="os-node__id">
       <span class="os-dot{% if g.online %} os-dot--success{% endif %}" aria-hidden="true"></span>
       <div>
-        <div class="os-node__name">{{ g.label or g.id }}</div>
-        <div class="os-node__platform"><span class="os-mono">{{ g.id }}</span>{% if g.platform %} · {{ g.platform }}{% endif %}</div>
+        <div class="os-node__name" title="{{ g.id }}">{{ g.label }}</div>
+        {% if g.platform %}<div class="os-node__platform">{{ g.platform }}</div>{% endif %}
       </div>
     </div>
     <div class="os-node__stats">{% for s in g.stats %}{{ stat(s) }}{% endfor %}</div>

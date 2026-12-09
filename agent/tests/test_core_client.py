@@ -2,7 +2,14 @@ import httpx2
 import pytest
 from conftest import node_config
 
-from osmira_agent.core_client import CoreClient, CoreEvent, CoreUnavailable, parse_sse
+from osmira_agent.core_client import (
+    CoreClient,
+    CoreEvent,
+    CoreRefused,
+    CoreUnavailable,
+    CoreUnknownNode,
+    parse_sse,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -25,6 +32,36 @@ async def test_fetch_config():
     assert data["instances"][0]["id"] == "panelTest"
     assert seen[0].url.path == "/api/nodes/panelTest/config"
     assert "if-none-match" not in seen[0].headers
+
+
+async def test_announce_tells_label_hostname_and_hardware():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx2.Response(201, json={})
+
+    created = await client_with(handler).announce("Pi", "paneltest", {"model": "m"})
+
+    assert created is True
+    assert seen[0].url.path == "/api/nodes/panelTest/announce"
+    assert seen[0].read() == b'{"label":"Pi","hostname":"paneltest","hardware":{"model":"m"}}'
+
+
+async def test_announce_refused_gives_the_reason():
+    def handler(request):
+        return httpx2.Response(409, json={"detail": "label 'Pi' is already used by another node"})
+
+    with pytest.raises(CoreRefused, match="already used by another node"):
+        await client_with(handler).announce("Pi", "h", {})
+
+
+async def test_unknown_node_is_told_apart():
+    def handler(request):
+        return httpx2.Response(404, json={"detail": "node 'panelTest' not found"})
+
+    with pytest.raises(CoreUnknownNode):
+        await client_with(handler).fetch_config(None)
 
 
 async def test_unchanged_config_returns_none():

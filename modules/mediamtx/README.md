@@ -25,9 +25,10 @@ credentials in the node configuration: nothing to set in `agent.toml`.
 
 ## Install on the MediaMTX machine (Windows 11 or Linux)
 
-1. In the Core, **Nodes** page: declare the machine (id = its `node_id`,
-   decoders 0). **Media servers** page: choose *Through an agent*, the node,
-   and the SRT address the instances call (e.g. `192.168.1.20:8890`).
+1. Install and start the agent (steps 3 and 4): the machine appears by
+   itself on the **Nodes** page of the Core (ADR 0023). Then **Media
+   servers** page: choose *Through an agent*, the node, and the SRT address
+   the instances call (e.g. `192.168.1.20:8890`).
 2. MediaMTX: the API must be on (`api: yes`); it may listen on the machine
    only (`apiAddress: 127.0.0.1:9997`).
 3. Install [uv](https://docs.astral.sh/uv/) and get the code. Tested on
@@ -48,7 +49,7 @@ credentials in the node configuration: nothing to set in `agent.toml`.
    PATH). The TLS line is needed by older PowerShell. With `git`, `git clone
    https://github.com/krip-krip/osmira.git` does the same as the download.
    uv uses the Python already installed (3.11 or newer) or downloads one.
-   In `agent.toml`: set `core_url` and `node_id` (the id declared in the
+   In `agent.toml`: set `core_url` and `label` (the name of the node in the
    Core; default: the hostname). The `[osmiracam...]` tables are not used
    here and can stay.
 4. Run the agent **from this folder** (it installs only the agent and this

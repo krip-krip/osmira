@@ -11,6 +11,8 @@ LENGTH = 6
 # Prefixes per type of object.
 SOURCE = "src"
 INSTANCE = "ins"
+# Nodes draw their id themselves, in their agent, with the same format.
+NODE = "node"
 
 
 def new_id(prefix: str, taken: Callable[[str], bool]) -> str:

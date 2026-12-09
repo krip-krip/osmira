@@ -20,7 +20,7 @@ def profile(profile_id: str = "soft", **data_changes) -> dict:
 @pytest.fixture
 def setup(client):
     add_node_instance(client, INSTANCE)
-    add_node_instance(client, {**INSTANCE, "id": "other", "outputs": 1})
+    add_node_instance(client, {**INSTANCE, "id": "other", "label": "Other", "outputs": 1})
     return client
 
 

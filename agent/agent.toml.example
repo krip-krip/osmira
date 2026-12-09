@@ -3,9 +3,12 @@
 
 # Address of OsmiraCore (through NetBird if remote).
 core_url = "http://192.168.104.10:8000"
-# Identifier of this node (machine), as declared in the Core.
-# Default: the hostname. "station_id" of older files is read as node_id.
-# node_id = "panelTest"
+# Name of this node (machine) in the Core, unique among nodes (ADR 0023).
+# Default: the hostname. Change it here and restart the agent: the Core follows.
+# label = "Pi régie 1"
+# The node's id is drawn at the first start and kept in <state_dir>/node_id:
+# nothing to set. Deleting that file makes the machine a new node in the Core.
+# node_id forces another id (tests, special cases; "station_id" is read too).
 # Local copy of the last configuration (used when the Core is unreachable);
 # each instance keeps its own files in state/<instance id>/.
 state_dir = "state"

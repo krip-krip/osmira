@@ -63,7 +63,7 @@ def test_limit_can_be_changed(setup):
 
 
 def test_new_node_takes_its_limit(client):
-    client.post("/api/nodes", json={**NODE, "id": "big", "max_h264_decoders": 3})
+    client.post("/api/nodes", json={**NODE, "id": "big", "label": "Big", "max_h264_decoders": 3})
     assert client.get("/api/nodes/big").json()["max_h264_decoders"] == 3
 
 
@@ -101,7 +101,7 @@ def test_too_many_h264_decodes_are_shown_as_a_warning(setup):
 
 
 def test_moving_an_instance_is_not_limited_by_decoders(setup):
-    setup.post("/api/nodes", json={**NODE, "id": "other"})
+    setup.post("/api/nodes", json={**NODE, "id": "other", "label": "Other"})
     setup.post("/api/instances", json=instance("cam-op2", node_id="other"))
     assert put_right(setup, "h1", 1).status_code == 200
     assert put_right(setup, "h2", 1, inst="cam-op2").status_code == 200
