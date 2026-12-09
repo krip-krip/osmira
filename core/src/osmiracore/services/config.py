@@ -7,7 +7,7 @@ import json
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import Driver, InputProfile, Right, Source
+from osmiracore.models import InputProfile, Right, Source
 from osmiracore.schemas import (
     ConfigControl,
     ConfigInput,
@@ -119,12 +119,9 @@ def build_instance_config(session: Session, instance_id: str) -> InstanceConfig:
 
 
 def _control(session: Session, source: Source) -> ConfigControl | None:
-    """Sent only to instances with the "control" right (credentials included).
-    A declarative driver goes with its definition (ADR 0018): changing it
-    changes the version of the configs that use it."""
+    """Sent only to instances with the "control" right (credentials included)."""
     if source.control_driver == "none":
         return None
-    declarative = session.get(Driver, source.control_driver)
     return ConfigControl(
         driver=source.control_driver,
         host=source.control_host,
@@ -132,7 +129,6 @@ def _control(session: Session, source: Source) -> ConfigControl | None:
         username=source.control_username,
         password=source.control_password,
         options=source.control_options or {},
-        definition=declarative.definition if declarative else None,
     )
 
 

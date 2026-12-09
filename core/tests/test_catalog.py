@@ -1,9 +1,12 @@
-"""Catalog reported by the nodes (ADR 0015, 0019): storage, union, driver options."""
+"""Drivers of the release (ADR 0024) and catalogs reported by the nodes (ADR 0015, 0019)."""
 
 import pytest
 from conftest import add_node_instance
+from osmira_drivers import CAMERA_DRIVERS
 
+from osmiracore.schemas import DriverInfo
 from osmiracore.services import catalog as service
+from osmiracore.services.errors import InvalidError
 
 PANASONIC = {
     "name": "panasonic_aw",
@@ -57,7 +60,10 @@ def two_instances(client):
 
 def test_no_catalog_yet(two_instances):
     assert two_instances.get("/api/nodes/p1/catalog").json() is None
-    assert two_instances.get("/api/catalog").json() == {"drivers": [], "nodes": []}
+    # The drivers of the release are known with no agent connected.
+    got = two_instances.get("/api/catalog").json()
+    assert [d["name"] for d in got["drivers"]] == list(CAMERA_DRIVERS)
+    assert all(d["nodes"] == [] for d in got["drivers"]) and got["nodes"] == []
 
 
 def test_catalog_is_kept_from_the_status(two_instances):
@@ -88,20 +94,20 @@ def test_newer_agent_fields_are_ignored(two_instances):
     assert two_instances.get("/api/nodes/p1/catalog").json()["catalog"]["drivers"]
 
 
-def test_union_of_the_instances(two_instances):
+def test_each_driver_names_the_nodes_that_reported_it(two_instances):
     post_status(two_instances, "p1", catalog(PANASONIC))
     post_status(two_instances, "p2", catalog(PANASONIC, FAKE))
 
-    drivers = two_instances.get("/api/catalog").json()["drivers"]
-    assert [d["name"] for d in drivers] == ["fake", "panasonic_aw"]
-    assert drivers[0]["nodes"] == ["p2"]
-    assert drivers[1]["nodes"] == ["p1", "p2"]
+    drivers = {d["name"]: d for d in two_instances.get("/api/catalog").json()["drivers"]}
+    assert drivers["fake"]["nodes"] == ["p2"]
+    assert drivers["panasonic_aw"]["nodes"] == ["p1", "p2"]
+    assert drivers["sony_cgi"]["nodes"] == []
 
 
-def test_most_recent_description_wins(two_instances):
-    post_status(two_instances, "p1", catalog(PANASONIC))
-    post_status(two_instances, "p2", catalog({**PANASONIC, "label": "Panasonic AW v2"}))
-    assert two_instances.get("/api/catalog").json()["drivers"][0]["label"] == "Panasonic AW v2"
+def test_the_release_describes_the_drivers_not_the_nodes(two_instances):
+    post_status(two_instances, "p1", catalog({**PANASONIC, "label": "Panasonic AW v2"}))
+    drivers = {d["name"]: d for d in two_instances.get("/api/catalog").json()["drivers"]}
+    assert drivers["panasonic_aw"]["label"] == CAMERA_DRIVERS["panasonic_aw"].label
 
 
 def test_unknown_instance(client):
@@ -111,28 +117,27 @@ def test_unknown_instance(client):
 # --- driver options -----------------------------------------------------------
 
 
-def test_options_of_a_known_driver_are_checked(two_instances):
-    post_status(two_instances, "p1", catalog(PANASONIC))
-
-    ok = source(
-        two_instances,
-        "cam1",
-        "panasonic_aw",
-        {"min_interval_ms": 60, "auth": "basic", "ratio": 2, "tcp": True, "note": "x"},
-    )
+def test_options_are_checked_with_no_node_connected(two_instances):
+    ok = source(two_instances, "cam1", "panasonic_aw", {"min_interval_ms": 60, "auth": "basic"})
     assert ok.status_code == 201, ok.text
 
     for bad in (
         {"min_interval_ms": "60"},
         {"min_interval_ms": True},
         {"auth": "ntlm"},
-        {"ratio": "fast"},
-        {"tcp": 1},
-        {"note": 3},
         {"colour": "red"},
     ):
         response = source(two_instances, "cam2", "panasonic_aw", bad)
         assert response.status_code == 422, bad
+
+
+def test_option_types():
+    driver = DriverInfo.model_validate(PANASONIC)
+    good = {"min_interval_ms": 60, "auth": "basic", "ratio": 2, "tcp": True, "note": "x"}
+    assert service.validate_options(driver, good) == good
+    for bad in ({"ratio": "fast"}, {"ratio": float("nan")}, {"tcp": 1}, {"note": 3}):
+        with pytest.raises(InvalidError):
+            service.validate_options(driver, bad)
 
 
 def test_null_option_means_driver_default(two_instances):
@@ -142,23 +147,15 @@ def test_null_option_means_driver_default(two_instances):
     assert options == {"auth": "basic"}
 
 
-def test_driver_nobody_reported_is_accepted_as_is(two_instances):
-    response = source(two_instances, "cam1", "sony_fr7", {"anything": [1, 2]})
-    assert response.status_code == 201
-    assert two_instances.get("/api/sources/cam1").json()["control"]["options"] == {
-        "anything": [1, 2]
-    }
+def test_driver_not_in_the_release_is_refused(two_instances):
+    response = source(two_instances, "cam1", "panasonic_aw_http")
+    assert response.status_code == 422
+    assert "not in this release" in response.text
 
 
 def test_no_driver_has_no_options(two_instances):
     source(two_instances, "cam1", "none", {"min_interval_ms": 40})
     assert two_instances.get("/api/sources/cam1").json()["control"]["options"] == {}
-
-
-def test_unknown_option_types_from_a_newer_agent_are_accepted(two_instances):
-    newer = {**PANASONIC, "options": [{"name": "addr", "type": "ip"}]}
-    post_status(two_instances, "p1", catalog(newer))
-    assert source(two_instances, "cam1", "panasonic_aw", {"addr": "10.0.0.2"}).status_code == 201
 
 
 # --- warnings -----------------------------------------------------------------

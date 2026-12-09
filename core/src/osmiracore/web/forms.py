@@ -5,7 +5,6 @@ models receive the raw fields, then the same Pydantic schemas as the REST API
 validate them, so both interfaces apply exactly the same rules.
 """
 
-import json
 from typing import Any, TypeVar
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -41,7 +40,7 @@ OPTION_PREFIX = "opt_"
 
 
 class SourceForm(BaseModel):
-    # Extra fields are the driver options (opt_<name>), described by the catalog.
+    # Extra fields are the driver options (opt_<name>), described by the release.
     model_config = ConfigDict(extra="allow")
 
     id: str = ""
@@ -66,8 +65,6 @@ class SourceForm(BaseModel):
     username: str = ""
     password: str = ""  # empty on edit: keep the stored password
     clear_password: bool = False
-    # JSON, for a driver no instance reported: its options are not described.
-    options: str = "{}"
 
     @classmethod
     def from_source(cls, source: Source) -> "SourceForm":
@@ -88,7 +85,6 @@ class SourceForm(BaseModel):
             host=source.control_host or "",
             port="" if source.control_port is None else str(source.control_port),
             username=source.control_username or "",
-            options=json.dumps(source.control_options),
             **{
                 OPTION_PREFIX + name: _option_text(value)
                 for name, value in (source.control_options or {}).items()
@@ -100,7 +96,7 @@ class SourceForm(BaseModel):
         return str((self.model_extra or {}).get(OPTION_PREFIX + name, ""))
 
     def to_update(self, driver: DriverInfo | None = None) -> SourceUpdate:
-        """`driver`: description of the chosen driver, None if no instance reported it."""
+        """`driver`: description of the chosen driver, None if not in the release."""
         return _validate(SourceUpdate, self._body(driver))
 
     def to_create(self, driver: DriverInfo | None = None) -> SourceCreate:
@@ -113,7 +109,7 @@ class SourceForm(BaseModel):
         if self._driver_name() == "none":
             return {}
         if driver is None:
-            return _json_object(self.options)
+            return {}  # not in the release: refused when saved
         options: dict[str, Any] = {}
         problems: list[str] = []
         for spec in driver.options:
@@ -163,16 +159,6 @@ class SourceForm(BaseModel):
                 "options": options,
             },
         }
-
-
-def _json_object(text: str) -> dict[str, Any]:
-    try:
-        options = json.loads(text or "{}")
-    except ValueError as exc:
-        raise FormError([f"control options: not valid JSON ({exc})"]) from exc
-    if not isinstance(options, dict):
-        raise FormError(['control options: must be a JSON object, like {"key": "value"}'])
-    return options
 
 
 def _option_text(value: object) -> str:

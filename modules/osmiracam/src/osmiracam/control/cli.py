@@ -8,8 +8,6 @@
     uv run osmiracam-ptz monitor     # their events, live (Ctrl+C to quit)
     uv run osmiracam-ptz --host 192.168.105.51 drive   # drive with a gamepad
     uv run osmiracam-ptz profile > p.json             # built-in profile, to edit
-    uv run osmiracam-ptz --definition my_driver.json --host 192.168.105.51 stop
-                                     # try a declarative driver before saving it in the Core
 
 drive: built-in profile (or --profile file.json); a long press on a preset
 button does NOT store the preset unless --allow-store is given (it would
@@ -34,7 +32,6 @@ from osmiracam.control.actions import Action, Axis, SelectSource, Speed
 from osmiracam.control.catalog import build_catalog
 from osmiracam.control.controller import Controller
 from osmiracam.control.drivers.base import CameraDriver, ControlParams
-from osmiracam.control.drivers.definition import parse as parse_definition
 from osmiracam.control.feedback import Feedback
 from osmiracam.control.mapping import Mapper, Profile, ProfileError
 
@@ -56,12 +53,6 @@ def _option(text: str) -> tuple[str, object]:
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="osmiracam-ptz", description="Try a PTZ camera driver.")
     p.add_argument("--driver", default="panasonic_aw", help="driver name (see: catalog)")
-    p.add_argument(
-        "--definition",
-        type=Path,
-        metavar="FILE.json",
-        help="declarative driver to try (JSON, ADR 0018) instead of a built-in one",
-    )
     p.add_argument("--host", help="camera address")
     p.add_argument("--port", type=int)
     p.add_argument("--user")
@@ -124,22 +115,13 @@ async def run(args: argparse.Namespace) -> int:
     if args.command == "profile":
         print(json.dumps(profiles.DS4_DEFAULT, indent=2))
         return 0
-    definition = None
-    if args.definition is not None:
-        try:
-            definition = json.loads(args.definition.read_text())
-            parse_definition(definition)
-        except (OSError, ValueError) as exc:  # unreadable, not JSON, or not valid
-            print(f"osmiracam-ptz: {args.definition}: {exc}", file=sys.stderr)
-            return 2
     params = ControlParams(
-        driver=definition["name"] if definition else args.driver,
+        driver=args.driver,
         host=args.host,
         port=args.port,
         username=args.user,
         password=args.password,
         options=dict(args.option),
-        definition=definition,
     )
     if args.command == "drive":
         return await drive(params, args.profile, args.allow_store, feedback=not args.no_feedback)

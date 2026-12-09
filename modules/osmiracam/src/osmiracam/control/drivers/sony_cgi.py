@@ -28,9 +28,7 @@ from osmiracam.control.drivers import register
 from osmiracam.control.drivers.base import (
     CameraDriver,
     CameraError,
-    Capabilities,
     ControlParams,
-    OptionSpec,
 )
 
 log = logging.getLogger(__name__)
@@ -63,35 +61,6 @@ def pan_tilt_param(pan: float, tilt: float, maximum: int) -> str:
 @register
 class SonyCGI(CameraDriver):
     name = "sony_cgi"
-    label = "Sony FR7 (HTTP CGI)"
-    capabilities = Capabilities(
-        pan_tilt=True, zoom=True, focus=True, autofocus=True, presets=PRESETS
-    )
-    options = (
-        OptionSpec("min_interval_ms", "int", "Minimum gap between commands (ms)", default=40),
-        OptionSpec("timeout_ms", "int", "Answer timeout (ms)", default=1000),
-        OptionSpec(
-            "auth",
-            "choice",
-            "Authentication (when a username is set)",
-            default="digest",
-            choices=("digest", "basic"),
-        ),
-        OptionSpec(
-            "pan_tilt_max_speed",
-            "choice",
-            "Highest pan/tilt speed (auto: read from the camera's speed step)",
-            default="auto",
-            choices=("auto", "24", "50"),
-        ),
-        OptionSpec("preset_speed", "int", "Preset recall speed (1 to 25)", default=25),
-        OptionSpec(
-            "focus_max_step",
-            "int",
-            "Focus step at full speed (AbsoluteFocus units, range 0 to 65535)",
-            default=5120,
-        ),
-    )
     min_interval_s = 0.04
     # Each AbsoluteFocus takes ~0.23 s to be answered: repeats follow at that pace.
     focus_repeat_s = 0.1

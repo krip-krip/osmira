@@ -2,15 +2,12 @@
 
 import asyncio
 from dataclasses import dataclass
-from typing import ClassVar
 
 from osmiracam.control.drivers import register
 from osmiracam.control.drivers.base import (
     CameraDriver,
     CameraError,
-    Capabilities,
     ControlParams,
-    OptionSpec,
 )
 
 
@@ -24,11 +21,6 @@ class Sent:
 @register
 class FakeCamera(CameraDriver):
     name = "fake"
-    label = "Fake camera (tests)"
-    capabilities = Capabilities(pan_tilt=True, zoom=True, focus=True, autofocus=True, presets=100)
-    options: ClassVar[tuple[OptionSpec, ...]] = (
-        OptionSpec("fail", "int", "Commands to refuse first", default=0),
-    )
     min_interval_s = 0.02
     retry_s = 0.02
 

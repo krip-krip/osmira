@@ -414,20 +414,6 @@ class ConfigControl(StrictModel):
     username: str | None
     password: str | None
     options: dict[str, Any]
-    # Declarative driver of the Core (ADR 0018): run by the agent's engine.
-    # None: a built-in driver of the agent, found by name.
-    definition: dict[str, Any] | None = None
-
-
-class DriverOut(StrictModel):
-    """A declarative driver (ADR 0018, docs/drivers/declarative.md)."""
-
-    name: str
-    label: str
-    definition: dict[str, Any]
-    capabilities: dict[str, Any]
-    # Sources that use it (a used driver cannot be deleted).
-    sources: list[str] = Field(default_factory=list)
 
 
 class ConfigProfile(ProfileData):
@@ -585,7 +571,7 @@ class PlayerStatus(LenientModel):
 
 
 class DriverOption(LenientModel):
-    """One setting of a camera driver, as the agent describes it (control.options)."""
+    """One setting of a camera driver (control.options)."""
 
     name: str
     type: str = "str"  # int | float | bool | str | choice
@@ -595,7 +581,7 @@ class DriverOption(LenientModel):
 
 
 class DriverInfo(LenientModel):
-    """A camera driver an agent knows (osmiracam.control.drivers)."""
+    """A camera driver: of the release (osmira_drivers, ADR 0024) or as a node reports it."""
 
     name: str
     label: str = ""
@@ -625,9 +611,6 @@ class Catalog(LenientModel):
     drivers: list[DriverInfo] = Field(default_factory=list)
     inputs: list[InputInfo] = Field(default_factory=list)
     gamepads: list[GamepadInfo] = Field(default_factory=list)
-    # Engines for the declarative drivers of the Core, with their version
-    # ({"http": 1}); empty: agent older than ADR 0018.
-    engines: dict[str, int] = Field(default_factory=dict)
 
 
 class InstanceRuntime(LenientModel):
@@ -702,15 +685,19 @@ class NodeCatalogOut(StrictModel):
 
 
 class KnownDriver(DriverInfo):
-    """A driver reported by at least one node (most recent description),
-    or a declarative driver of the Core (`declarative`, ADR 0018)."""
+    """A camera driver of the release (ADR 0024), with the nodes that reported it."""
 
     nodes: list[str] = Field(default_factory=list)
-    declarative: bool = False
+
+
+class DriverOut(KnownDriver):
+    """A camera driver of the release, the nodes that have it and the sources using it."""
+
+    sources: list[str] = Field(default_factory=list)
 
 
 class CatalogOut(StrictModel):
-    """Union of the node catalogs: what the Core offers in its forms."""
+    """Drivers of the release and the catalog of each node."""
 
     drivers: list[KnownDriver]
     nodes: list[NodeCatalogOut]

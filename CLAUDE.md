@@ -112,6 +112,8 @@ pages pas encore passées au système de design.
 
 ```
 core/                      OsmiraCore : serveur central (Python, FastAPI) + interface web
+drivers/                   paquet commun osmira-drivers (Python, osmira_drivers) : description
+                           des pilotes de la release, lue par le Core et les modules (ADR 0024)
 agent/                     agent générique du node (Python, osmira_agent) : lien Core,
                            config locale, supervision des instances, ModuleAdapter
 modules/osmiracam/         module OsmiraCam (Python, osmiracam) : adapter, instance,
@@ -145,8 +147,9 @@ docs/                      vision, architecture, decisions/ (ADR), mesures/, roa
 - Agent et modules : un **workspace uv** (`pyproject.toml` et `uv.lock` à la
   racine), un seul environnement. Mêmes commandes que le Core
   (`uv sync`, `uv run pytest`, `uv run ruff check`, `uv run ruff format`),
-  dans `agent/` (agent seul, faux adapters) ou `modules/osmiracam/` (module
-  avec l'agent). Lancement depuis `modules/osmiracam` :
+  dans `agent/` (agent seul, faux adapters), `drivers/` (description des
+  pilotes) ou `modules/osmiracam/` (module avec l'agent). Le Core dépend de
+  `drivers/` par un chemin (`core/pyproject.toml`). Lancement depuis `modules/osmiracam` :
   `uv run osmira-agent -c ../../agent/agent.toml` (voir les READMEs).
   CI : `.github/workflows/agent.yml` (jobs `agent` et `agent-windows`),
   `.github/workflows/osmiracam.yml` (job `osmiracam`),

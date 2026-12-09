@@ -21,7 +21,9 @@ from abc import ABC, abstractmethod
 from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar
+
+from osmira_drivers import Capabilities, OptionSpec, camera_driver
 
 from osmiracam.control.actions import Axis, clamp
 
@@ -30,26 +32,6 @@ log = logging.getLogger(__name__)
 
 class CameraError(Exception):
     """The camera refused a command or did not answer."""
-
-
-@dataclass(frozen=True)
-class Capabilities:
-    pan_tilt: bool = False
-    zoom: bool = False
-    focus: bool = False
-    autofocus: bool = False
-    presets: int = 0  # number of presets, 0 = none
-
-
-@dataclass(frozen=True)
-class OptionSpec:
-    """One driver-specific setting, stored in control.options in the Core."""
-
-    name: str
-    type: Literal["int", "float", "bool", "str", "choice"]
-    label: str
-    default: object = None
-    choices: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -62,9 +44,6 @@ class ControlParams:
     username: str | None = None
     password: str | None = None
     options: dict[str, Any] = field(default_factory=dict)
-    # Declarative driver (ADR 0018): its definition, sent by the Core. None:
-    # a built-in driver of this agent, found by name.
-    definition: dict[str, Any] | None = None
 
 
 # Axis groups sent by one command each: pan and tilt travel together.
@@ -72,8 +51,11 @@ _GROUPS: tuple[tuple[Axis, ...], ...] = ((Axis.PAN, Axis.TILT), (Axis.ZOOM,), (A
 
 
 class CameraDriver(ABC):
-    name: ClassVar[str]  # value of control.driver, e.g. "panasonic_aw"
-    label: ClassVar[str]  # shown in the Core's list
+    # Value of control.driver, e.g. "panasonic_aw". Label, capabilities and
+    # options come from the description of the release (osmira_drivers,
+    # ADR 0024), filled in when a class sets its name.
+    name: ClassVar[str]
+    label: ClassVar[str]
     capabilities: ClassVar[Capabilities] = Capabilities()
     options: ClassVar[tuple[OptionSpec, ...]] = ()
     # Between two commands, set by the brand; a driver may set it per camera
@@ -85,6 +67,14 @@ class CameraDriver(ABC):
     # seconds (counted from the start of the previous send), after pan/tilt
     # and zoom.
     focus_repeat_s: ClassVar[float | None] = None
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        super().__init_subclass__(**kwargs)
+        if "name" in cls.__dict__:  # subclasses keep the description of their parent
+            info = camera_driver(cls.name)  # UnknownDriver: describe it in osmira_drivers
+            cls.label = info.label
+            cls.capabilities = info.capabilities
+            cls.options = info.options
 
     def __init__(self, params: ControlParams) -> None:
         self.params = params

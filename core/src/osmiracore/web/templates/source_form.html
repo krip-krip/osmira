@@ -50,15 +50,15 @@
         <span>Controllable (PTZ camera)</span></label>
       <div class="os-fields control-fields">
         {% call ui.field("driver", "Driver", wide=true,
-                         info="Drivers written in the Core (Drivers page) and drivers built into the agents that reported them.") %}
+                         info="Camera drivers of this release (Drivers page).") %}
           <select id="driver" name="driver" hx-post="/sources/driver-options" hx-include="closest form"
                   hx-target="#driver-options" hx-swap="outerHTML">
             <option value="none" {% if form.driver == "none" %}selected{% endif %}>None (no PTZ control)</option>
             {% for d in drivers.values() %}
-              <option value="{{ d.name }}" title="{{ d.name }}" {% if form.driver == d.name %}selected{% endif %}>{{ d.label or d.name }}{% if d.declarative %} (Core){% endif %}</option>
+              <option value="{{ d.name }}" title="{{ d.name }}" {% if form.driver == d.name %}selected{% endif %}>{{ d.label or d.name }}</option>
             {% endfor %}
             {% if form.driver != "none" and form.driver not in drivers %}
-              <option value="{{ form.driver }}" selected>{{ form.driver }} (not reported by any instance)</option>
+              <option value="{{ form.driver }}" selected>{{ form.driver }} (not in this release)</option>
             {% endif %}
           </select>
         {% endcall %}

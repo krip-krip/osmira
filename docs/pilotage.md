@@ -279,14 +279,12 @@ qu'il sait faire :
 Ajouter une marque se fait donc dans l'agent seulement : le Core la découvre
 au signal de vie suivant.
 
-Depuis l'ADR 0018, il existe aussi des **pilotes déclaratifs**, écrits dans
-le Core (page Drivers) : une description JSON du protocole (requêtes par
-commande, encodage des valeurs, lecture de la réponse), envoyée aux postes
-dans le bloc `control` de leur configuration et exécutée par le moteur HTTP de
-l'agent (`control/drivers/declarative.py`). Rien n'y est exécuté comme du
-code ; la base commune (débit, stop prioritaire, homme mort) reste la même.
-Les deux sortes coexistent dans le menu des pilotes. Format :
-`drivers/declarative.md`.
+Depuis l'ADR 0024 (qui remplace l'ADR 0018 et ses pilotes déclaratifs), les
+pilotes d'une release sont décrits une seule fois dans le paquet commun
+`osmira-drivers` (`drivers/`) : nom, libellé, capacités, options. Le Core les
+connaît sans aucun agent connecté ; le code de chaque pilote reste dans le
+module, et un test vérifie que les deux listes sont identiques. Ajouter une
+marque : la décrire dans `osmira-drivers`, écrire son code dans OsmiraCam.
 
 Fait (D2) : le catalogue part à chaque signal de vie (environ 4 Ko) ; table
 `station_catalog`, `GET /api/catalog` et `GET /api/stations/{id}/catalog`

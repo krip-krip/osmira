@@ -120,8 +120,8 @@ affichée depuis le Core. Pas de pilotage PTZ à cette étape.
 - [x] Pilotes déclaratifs écrits dans le Core (ADR 0018) : page Drivers,
   `/api/drivers`, moteur HTTP de l'agent, exemple Panasonic identique au pilote
   intégré, `osmiracam-ptz --definition`.
-- [ ] Essai du pilote déclaratif Panasonic sur l'UE150 (`osmiracam-ptz
-  --definition`, puis par l'agent).
+- [x] ~~Essai du pilote déclaratif Panasonic sur l'UE150~~ : abandonné, les
+  pilotes déclaratifs sont retirés (ADR 0024).
 
 ## Refonte nodes / agent / modules / instances (ADR 0019)
 Une PR par étape, système fonctionnel et CI verte après chacune.
@@ -159,6 +159,12 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
   ne sait pas produire ; latence mesurée en direct
   (`mesures/2026-12-09-canon-cr-n300.md`). À faire : H.265, SRT, chemin
   MediaMTX → Pi, enregistrement de preset.
+- [x] Pilotes connus par release (ADR 0024) : paquet commun `osmira-drivers`
+  lu par le Core et les modules, le Core connaît les pilotes sans agent ;
+  pilotes déclaratifs retirés (aucune vraie marque n'a pu s'en servir).
+- [ ] Input drivers (modèle DS4) dans `osmira-drivers`, à la place de la
+  copie du Core ; puis nouvelle page Drivers (Camera drivers, Input drivers,
+  Input profiles).
 - [ ] Pilote VISCA over IP (multi-marques, focus en vitesse sur la FR7).
 - [ ] Pupitre du fabricant (AW-RP150…) : comme entrée d'Osmira ou en cohabitation.
 - [ ] Modules de tally (mélangeur…).

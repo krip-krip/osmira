@@ -19,9 +19,7 @@ from osmiracam.control.drivers import register
 from osmiracam.control.drivers.base import (
     CameraDriver,
     CameraError,
-    Capabilities,
     ControlParams,
-    OptionSpec,
 )
 
 log = logging.getLogger(__name__)
@@ -42,21 +40,6 @@ def speed_code(value: float) -> str:
 @register
 class PanasonicAW(CameraDriver):
     name = "panasonic_aw"
-    label = "Panasonic AW (HTTP)"
-    capabilities = Capabilities(
-        pan_tilt=True, zoom=True, focus=True, autofocus=True, presets=PRESETS
-    )
-    options = (
-        OptionSpec("min_interval_ms", "int", "Minimum gap between commands (ms)", default=40),
-        OptionSpec("timeout_ms", "int", "Answer timeout (ms)", default=1000),
-        OptionSpec(
-            "auth",
-            "choice",
-            "Authentication (when a username is set)",
-            default="digest",
-            choices=("digest", "basic"),
-        ),
-    )
     min_interval_s = 0.04
 
     def __init__(

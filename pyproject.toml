@@ -1,5 +1,6 @@
 # uv workspace of the programs that run on a node (ADR 0019): the generic
-# agent and the modules it can load. One lock file (uv.lock) for all of them.
+# agent, the modules it can load and the drivers of the release (ADR 0024).
+# One lock file (uv.lock) for all of them.
 # The Core (core/) is a separate project.
 [tool.uv.workspace]
-members = ["agent", "modules/osmiracam", "modules/mediamtx"]
+members = ["agent", "drivers", "modules/osmiracam", "modules/mediamtx"]

@@ -1,15 +1,17 @@
 """Registry of the camera drivers.
 
 Each module of this folder is imported automatically: adding a driver is
-adding a file with a class decorated by @register, nothing else. The
-catalogue (names, labels, capabilities, options) is announced to the Core,
-which offers the drivers in a list (ADR 0015).
+describing it in osmira_drivers (ADR 0024) and adding a file here with a
+class of the same name decorated by @register. The catalogue of what this
+module can drive is still announced to the Core, which flags a node that
+lacks a driver of the release (another version).
 """
 
 import importlib
 import pkgutil
-from dataclasses import asdict
 from typing import Any, TypeVar
+
+from osmira_drivers import camera_driver
 
 from osmiracam.control.drivers.base import CameraDriver, ControlParams
 
@@ -18,7 +20,7 @@ D = TypeVar("D", bound=type[CameraDriver])
 
 
 class UnknownDriver(Exception):
-    """No driver of that name in this agent (agent older than the Core's setting?)."""
+    """No driver of that name in this module (node of another version?)."""
 
 
 def register(cls: D) -> D:
@@ -38,28 +40,15 @@ def driver_class(name: str) -> type[CameraDriver]:
 
 
 def create(params: ControlParams) -> CameraDriver:
-    """New, not yet started driver for one camera: the declarative engine when
-    the Core sent a definition (ADR 0018), else the built-in driver of that name."""
-    if params.definition is not None:
-        from osmiracam.control.drivers.declarative import DeclarativeDriver
-
-        return DeclarativeDriver(params)
+    """New, not yet started driver for one camera, found by name."""
     return driver_class(params.driver)(params)
 
 
 def catalog() -> list[dict[str, Any]]:
     """What this agent can drive, as sent to the Core."""
-    return [
-        {
-            "name": cls.name,
-            "label": cls.label,
-            "capabilities": asdict(cls.capabilities),
-            "options": [asdict(option) for option in cls.options],
-        }
-        for cls in sorted(_DRIVERS.values(), key=lambda c: c.name)
-    ]
+    return [camera_driver(name).as_dict() for name in sorted(_DRIVERS)]
 
 
 for _module in pkgutil.iter_modules(__path__):
-    if _module.name not in ("base", "definition", "declarative"):
+    if _module.name != "base":
         importlib.import_module(f"{__name__}.{_module.name}")

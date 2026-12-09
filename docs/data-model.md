@@ -47,7 +47,7 @@ driven.
 | `media.latency_ms` | integer | `20` | milliseconds |
 | `media.codec` | `hevc` \| `h264` \| empty | empty | empty = auto |
 | **control** | | | |
-| `control.driver` | text | `panasonic_aw` | driver name (built into a module, or declarative, ADR 0018); `none` = no control |
+| `control.driver` | text | `panasonic_aw` | driver name, one of the release (`osmira-drivers`, ADR 0024); `none` = no control |
 | `control.host`, `control.port` | text, integer | `192.168.105.51`, `80` | |
 | `control.username` | text | `admin` | optional |
 | `control.password` | text | — | optional, **never returned** by the management API |
@@ -79,11 +79,11 @@ lowered below what its instances use.
   reports. One row per node. Online while it is less than 15 s old.
 - **NodeCatalog**: last catalog the node sent: `received_at`,
   `agent_version`, `payload` (adapters; drivers: name, label, capabilities,
-  options; input types; gamepad models; declarative engines). Updated by
+  options; input types; gamepad models). Updated by
   every status that carries one; a status without it does not erase it.
-  Used by the driver menu of the Sources page, to check `control.options`,
-  and for warnings (driver unknown on the node of an instance allowed to
-  drive the source).
+  Used for warnings (driver missing on the node of an instance allowed to
+  drive the source: a node of another version). The driver menu and the
+  check of `control.options` use the drivers of the release (ADR 0024).
 - **NodeMetric**: one row per status (5 s): CPU, load, frequency,
   temperature, Pi power/throttling flags, RAM, swap, CMA, disk, uptime,
   CPU and memory of the agent, `processes` (JSON: the programs the modules
@@ -172,11 +172,6 @@ sensitivity, stick or trigger; or source switch for the D-pad) and
 format as OsmiraCam (`modules/osmiracam/src/osmiracam/control/mapping.py`),
 checked by the Core (`ProfileData`). Gamepad models (controls, drawing,
 default profile): `core/src/osmiracore/gamepads/`.
-
-## Driver (declarative camera driver, ADR 0018)
-
-`name`, `label`, `definition` (JSON, format `docs/drivers/declarative.md`).
-Sent with the control block of the sources that use it.
 
 ## SourceState (tally and UMD of a source)
 
