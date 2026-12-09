@@ -38,8 +38,8 @@ label change, the id would still carry the old name and mislead.
 - **API**: `id` is optional on creation; absent, the Core generates it. Tests
   and scripts may still give one (same format rules as before).
 - Lists are sorted by label (case ignored), no longer by id.
-- **Nodes announce themselves** (second step, its own PR): the agent draws its
-  id at first start and keeps it in its state folder (it never writes
+- **Nodes announce themselves** (`POST /api/nodes/{id}/announce`): the agent
+  draws its id at first start and keeps it in its state folder (it never writes
   `agent.toml`); its label comes from `label` in `agent.toml` (hostname when
   absent) and the Core follows it; an unknown agent becomes a node at once,
   its capacities prefilled from a table per hardware model; a label already

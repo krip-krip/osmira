@@ -11,13 +11,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from osmira_agent import legacy
+from osmira_agent import identity, legacy
 
 
 @dataclass(frozen=True)
 class Settings:
     core_url: str
-    # This machine, as declared in the Core.
+    # This machine: drawn at the first start and kept in state_dir (ADR 0023),
+    # unless agent.toml sets node_id.
     node_id: str
     # Where the last configuration received from the Core is kept; each
     # instance has its own folder below it (state/<instance_id>/).
@@ -34,6 +35,9 @@ class Settings:
     restart_delay_s: float = 5.0
     # Local settings of each module, by module name (the TOML tables).
     modules: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # Name of the node in the Core (ADR 0023): label in agent.toml, the
+    # hostname by default. The Core follows it at each start.
+    label: str = ""
 
 
 def load_settings(path: Path) -> Settings:
@@ -46,11 +50,14 @@ def load_settings(path: Path) -> Settings:
         p = Path(value).expanduser()
         return p if p.is_absolute() else (base / p).resolve()
 
+    state_dir = resolve(data.get("state_dir", "state"))
     return Settings(
         core_url=data["core_url"].rstrip("/"),
-        # Defaults to the hostname (panelTest...). "station_id": before ADR 0019.
-        node_id=data.get("node_id") or data.get("station_id") or socket.gethostname(),
-        state_dir=resolve(data.get("state_dir", "state")),
+        # Set by hand only for tests or special cases ("station_id": before
+        # ADR 0019); otherwise drawn once and kept in the state folder.
+        node_id=data.get("node_id") or data.get("station_id") or identity.node_id(state_dir),
+        label=str(data.get("label") or socket.gethostname()).strip(),
+        state_dir=state_dir,
         settings_dir=base,
         poll_interval_s=float(data.get("poll_interval_s", 10.0)),
         request_timeout_s=float(data.get("request_timeout_s", 5.0)),

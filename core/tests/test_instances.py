@@ -56,7 +56,7 @@ def test_node_with_instances_cannot_be_deleted(setup):
     response = setup.delete("/api/nodes/panelTest")
 
     assert response.status_code == 409
-    assert "cam-op1" in response.json()["detail"]
+    assert "Cadreur 1" in response.json()["detail"]  # labels, not ids
     assert [i["id"] for i in setup.get("/api/nodes/panelTest/instances").json()] == ["cam-op1"]
 
 
@@ -101,7 +101,7 @@ def test_moving_an_instance_is_not_limited_by_decoders(setup):
     """ADR 0022: an instance decodes a window of its sources."""
     for n in range(1, 4):
         put_right(setup, f"cam{n}", n, decode=True)
-    setup.post("/api/nodes", json={**NODE, "id": "small", "max_decoders": 2})
+    setup.post("/api/nodes", json={**NODE, "id": "small", "label": "Small", "max_decoders": 2})
 
     moved = setup.put("/api/instances/cam-op1", json={"label": "Cadreur 1", "node_id": "small"})
 

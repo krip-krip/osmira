@@ -31,7 +31,7 @@ l'instance OsmiraCam, qui garde ses propres fichiers dans
 7. si le Core est injoignable, continue avec la dernière configuration et la
    dernière caméra choisie ;
 8. **pilote la caméra affichée** sur la sortie suivie par la manette
-   (`pilot.py`) : profil et sortie suivie viennent du Core (page Stations ;
+   (`pilot.py`) : profil et sortie suivie viennent du Core (page Nodes ;
    sinon profil intégré, sortie 1), seulement pour les caméras où le poste a
    le droit `control`. La croix (ou L1/R1) change de caméra : l'image bascule
    tout de suite, puis l'agent envoie le choix au Core (`PUT
@@ -53,12 +53,13 @@ voir), le poste affiche sa première caméra visible (ADR 0009).
 L'agent envoie aussi l'**état** du poste au Core toutes les 5 s (`POST /api/nodes/<node>/status`,
 c'est son signal de vie) : versions de l'agent et de la config, caméra
 affichée, flux reçus par `osmiracam-player` (i/s, débit, résolution, erreurs),
-matériel (modèle du Pi, RAM, OS), température, CMA libre. La page Stations du
+matériel (modèle du Pi, RAM, OS), température, CMA libre. La page Nodes du
 Core l'affiche (en ligne / hors ligne).
 
-Identifiant du node : `node_id` dans `agent.toml` (`station_id` accepté),
-ou à défaut le **hostname** du Pi. L'instance (ex. `cam-op1`) est créée dans
-le Core, page Nodes (« Add instance » sur ce node).
+Le node s'annonce seul au Core (ADR 0023) : identifiant tiré au premier
+démarrage et gardé dans `state/node_id`, nom donné par `label` dans
+`agent.toml` (à défaut le **hostname** du Pi). L'instance est créée dans le
+Core, page Nodes (« Add instance » sur ce node).
 
 Chaque connexion SRT est signée avec l'identifiant du poste
 (`streamid=read:cam1:::instance=cam-op1`) : le Core attribue ainsi les

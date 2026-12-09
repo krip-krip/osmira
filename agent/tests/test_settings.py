@@ -1,3 +1,4 @@
+import re
 import socket
 from pathlib import Path
 
@@ -8,14 +9,38 @@ from osmira_agent.settings import load_settings
 EXAMPLE = Path(__file__).parent.parent / "agent.toml.example"
 
 
-def test_example_file_loads():
-    settings = load_settings(EXAMPLE)
+def test_example_file_loads(tmp_path):
+    copy = tmp_path / "agent.toml"  # its state folder goes to tmp_path, not the repo
+    copy.write_text(EXAMPLE.read_text())
 
-    assert settings.node_id == socket.gethostname()  # not set: the hostname
+    settings = load_settings(copy)
+
+    assert re.fullmatch(r"node-[23456789abcdefghjkmnpqrstuvwxyz]{6}", settings.node_id)
+    assert (tmp_path / "state" / "node_id").read_text().strip() == settings.node_id
+    assert settings.label == socket.gethostname()  # not set: the hostname
     assert settings.status_interval_s == 5
     # Module tables are kept as they are, for the adapters.
     assert settings.modules["osmiracam"]["player"]["http_port"] == 8081
     assert settings.modules["osmiracam"]["control"]["enabled"] is True
+
+
+def test_the_drawn_id_is_kept_across_starts(tmp_path):
+    (tmp_path / "agent.toml").write_text('core_url = "http://core:8000"\nlabel = " Pi régie "\n')
+
+    first = load_settings(tmp_path / "agent.toml")
+    second = load_settings(tmp_path / "agent.toml")
+
+    assert first.node_id == second.node_id
+    assert first.label == "Pi régie"
+
+
+def test_node_id_in_the_file_wins(tmp_path):
+    (tmp_path / "agent.toml").write_text('core_url = "http://core:8000"\nnode_id = "n1"\n')
+
+    settings = load_settings(tmp_path / "agent.toml")
+
+    assert settings.node_id == "n1"
+    assert not (tmp_path / "state" / "node_id").exists()
 
 
 def test_relative_paths_are_relative_to_the_file(tmp_path):

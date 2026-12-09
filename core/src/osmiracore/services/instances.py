@@ -75,7 +75,7 @@ def _check_fits(
     outputs = data.outputs or 0
     if used + outputs > node.outputs:
         raise ConflictError(
-            f"node '{node.id}' has {node.outputs} outputs, {used} already used by its "
+            f"node '{node.label}' has {node.outputs} outputs, {used} already used by its "
             f"other instances: {outputs} more do not fit"
         )
     # Decoders are not counted: each instance decodes a window of its sources (ADR 0022).

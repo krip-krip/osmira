@@ -304,7 +304,7 @@ def test_the_nodes_page_says_who_reads_each_server(agent_mtx):
     page = agent_mtx.get("/nodes").text
     node, direct = page.split('aria-label="Direct instances"')
 
-    assert 'aria-label="Node mtx-pc"' in node and 'href="/media-servers/mtx"' in node
+    assert 'aria-label="Node PC MediaMTX"' in node and 'href="/media-servers/mtx"' in node
     assert "Reachable" in node and "Agent" in node
     assert 'href="/media-servers/direct"' in direct and "Not read yet" in direct
 

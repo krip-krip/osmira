@@ -2,6 +2,7 @@
 installed, no hardware)."""
 
 import asyncio
+import dataclasses
 import json
 
 import httpx2
@@ -34,11 +35,22 @@ class FakeCore:
         self.down = False
         self.statuses: list[dict] = []
         self.selections: list[tuple[str, dict]] = []
+        self.announces: list[dict] = []
+        self.known = False  # the node is known once announced (ADR 0023)
+        self.refuse_label = False  # answer 409: label used by another node
 
     def handler(self, request: httpx2.Request) -> httpx2.Response:
         if self.down or self.config is None:
             raise httpx2.ConnectError("connection refused")
         path = request.url.path
+        if path.endswith("/announce"):
+            self.announces.append(json.loads(request.content))
+            if self.refuse_label:
+                return httpx2.Response(409, json={"detail": "label 'Pi' is already used"})
+            created, self.known = not self.known, True
+            return httpx2.Response(201 if created else 200, json={})
+        if path.endswith("/config") and not self.known:
+            return httpx2.Response(404, json={"detail": "node not found"})
         if path.endswith("/status"):
             self.statuses.append(json.loads(request.content))
             return httpx2.Response(204)
@@ -80,6 +92,47 @@ async def test_configuration_starts_the_instance(settings):
     assert adapter.context.state_dir == settings.state_dir / "panelTest"
     assert adapter.context.state_dir.is_dir()
     assert NodeConfigStore(settings.state_dir).load()["version"] == "sha256:v1"
+
+
+async def test_the_node_announces_itself_before_asking_its_configuration(settings):
+    core = FakeCore(node_config(ONE_CAM))
+    agent = make_agent(dataclasses.replace(settings, label="Pi régie"), core)
+
+    assert await agent.refresh() is True
+    await agent.refresh()
+
+    [announce] = core.announces  # once per start
+    assert announce["label"] == "Pi régie"
+    assert announce["hardware"] == {"model": "test"}
+    assert announce["hostname"]
+
+
+async def test_a_refused_label_gets_no_configuration_and_is_tried_again(settings, caplog):
+    core = FakeCore(node_config(ONE_CAM))
+    core.refuse_label = True
+    agent = make_agent(settings, core)
+
+    assert await agent.refresh() is False
+    assert await agent.refresh() is False
+
+    assert not FakeAdapter.created
+    assert len(core.announces) == 2
+    assert caplog.text.count("set another label in agent.toml") == 1  # logged once
+    core.refuse_label = False
+    assert await agent.refresh() is True
+
+
+async def test_a_node_deleted_in_the_core_announces_itself_again(settings):
+    core = FakeCore(node_config(ONE_CAM))
+    agent = make_agent(settings, core)
+    await agent.refresh()
+
+    core.known = False  # deleted in the Core
+    assert await agent.refresh() is False
+    assert await agent.refresh() is False  # announced again, same version: nothing new
+
+    assert len(core.announces) == 2
+    assert core.known
 
 
 async def test_adapter_gets_its_module_table(settings):

@@ -65,8 +65,8 @@ only program that talks to the Core.
 
 | Field | Type | Example | Notes |
 |---|---|---|---|
-| `id` | text | `panelTest` | the `node_id` of its `agent.toml` (hostname by default) |
-| `label` | text | `Pi régie 1` | |
+| `id` | text | `node-p3n6tz` | drawn by its agent at first start, kept in its `state/node_id` (ADR 0023) |
+| `label` | text | `Pi régie 1` | from `label` in its `agent.toml` (hostname by default), **unique** among nodes; the Core follows it |
 | `max_decoders` | integer ≥ 0 | `4` | streams the node can decode at once (player inputs); each instance decodes a window of its sources (ADR 0022) |
 | `max_h264_decoders` | integer ≥ 0 | `1` | among them, H.264 sources (ADR 0020, applied by the instance's window); stored in table `node_limits` (no row: `1`) |
 | `outputs` | integer ≥ 0 | `2` | physical video outputs (HDMI), shared by its instances |

@@ -54,6 +54,8 @@ class FakeCore:
     def handler(self, request: httpx2.Request) -> httpx2.Response:
         if self.down or self.config is None:
             raise httpx2.ConnectError("connection refused")
+        if request.url.path.endswith("/announce"):
+            return httpx2.Response(200, json={})  # a known node (ADR 0023)
         if request.url.path.endswith("/events"):
             return self._events()
         if request.url.path.endswith("/status"):
@@ -630,8 +632,9 @@ async def test_status_goes_at_once_after_a_switch(settings):
 
 async def test_unknown_node_is_logged_once(settings, caplog):
     core = FakeCore(core_config(TWO_CAMS))
-    core.unknown_node = True
     agent = make_agent(settings, core, FakeSpawner())
+    await agent.refresh()  # announced, then deleted in the Core
+    core.unknown_node = True
     stop = asyncio.Event()
 
     task = asyncio.create_task(agent.report(stop))

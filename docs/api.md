@@ -67,7 +67,15 @@ options. `control.password` is write only: reading gives
 one, `""` clears it.
 
 ## Nodes (ADR 0019)
-- `GET /api/nodes` · `POST /api/nodes` (`201`) · `GET|PUT|DELETE /api/nodes/{id}`
+- `POST /api/nodes/{id}/announce` — the agent at start (ADR 0023):
+  `{"label", "hostname", "hardware": {"model", …}}`. Unknown id: the node is
+  added (`201`), capacities from its hardware model (Raspberry Pi 4: 4
+  decoders, 1 H.264, 2 outputs; unknown model: 0). Known: its label follows
+  (`200`). Label used by another node: `409`, and the agent is listed as
+  refused on the Nodes page while it keeps trying.
+- `GET /api/nodes` · `POST /api/nodes` (`201`, for scripts and tests: nodes
+  normally come from their agent) · `GET|PUT|DELETE /api/nodes/{id}`
+  (`PUT` without `label` keeps it: it comes from the agent)
 - `GET /api/nodes/{id}/instances` → the instances it runs
 
 ```

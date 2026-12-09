@@ -1,5 +1,6 @@
 """Pages to manage sources, nodes, instances and instance rights."""
 
+import time
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Request, status
@@ -214,7 +215,9 @@ def node_list(
 ) -> HTMLResponse:
     groups, direct = node_groups(session, settings, codec_of, collector)
     return TEMPLATES.TemplateResponse(
-        request, "nodes.html", {"active": "nodes", "groups": groups, "direct": direct}
+        request,
+        "nodes.html",
+        {"active": "nodes", "groups": groups, "direct": direct, "refused": _refused(session)},
     )
 
 
@@ -229,32 +232,27 @@ def node_group_list(
     """The node groups alone: htmx reloads them every few seconds."""
     groups, direct = node_groups(session, settings, codec_of, collector)
     return TEMPLATES.TemplateResponse(
-        request, "_node_groups.html", {"groups": groups, "direct": direct}
+        request,
+        "_node_groups.html",
+        {"groups": groups, "direct": direct, "refused": _refused(session)},
     )
 
 
-@router.get("/nodes/new")
-def node_new(request: Request) -> HTMLResponse:
-    return _node_form(request, None, NodeForm(), is_new=True)
+# A refused agent tries again every poll (10 s by default): shown while it does.
+REFUSED_SHOWN_S = 60.0
 
 
-@router.post("/nodes/new")
-def node_create(
-    request: Request, session: SessionDep, bus: BusDep, form: Annotated[NodeForm, Form()]
-) -> Response:
-    try:
-        node = nodes.create_node(session, form.to_create())
-    except FormErrors as exc:
-        session.rollback()
-        return _node_form(request, None, form, is_new=True, errors=_messages(exc))
-    bus.sync(session)
-    return _done(f"/instances/new?node_id={node.id}")
+def _refused(session: Session) -> list[dict[str, str | None]]:
+    return [
+        {"label": r.label, "hostname": r.hostname, "node_id": r.node_id, "reason": r.reason}
+        for r in nodes.refused_agents(session, time.time() - REFUSED_SHOWN_S)
+    ]
 
 
 @router.get("/nodes/{node_id}")
 def node_edit(request: Request, session: SessionDep, node_id: str) -> HTMLResponse:
     node = nodes.get_node(session, node_id)
-    return _node_form(request, session, NodeForm.from_node(node), is_new=False)
+    return _node_form(request, session, NodeForm.from_node(node))
 
 
 @router.post("/nodes/{node_id}")
@@ -271,7 +269,7 @@ def node_update(
         nodes.update_node(session, node_id, form.to_update(), codec_of)
     except FormErrors as exc:
         session.rollback()
-        return _node_form(request, session, form, is_new=False, errors=_messages(exc))
+        return _node_form(request, session, form, errors=_messages(exc))
     bus.sync(session)
     return _done("/nodes")
 
@@ -283,35 +281,28 @@ def node_delete(request: Request, session: SessionDep, bus: BusDep, node_id: str
     except FormErrors as exc:
         session.rollback()
         node = nodes.get_node(session, node_id)
-        return _node_form(
-            request, session, NodeForm.from_node(node), is_new=False, errors=_messages(exc)
-        )
+        return _node_form(request, session, NodeForm.from_node(node), errors=_messages(exc))
     bus.sync(session)
     return _done("/nodes")
 
 
 def _node_form(
     request: Request,
-    session: Session | None,
+    session: Session,
     form: NodeForm,
     *,
-    is_new: bool,
     errors: list[str] | None = None,
 ) -> HTMLResponse:
+    """A node comes from its agent (ADR 0023): no creation form, only this one."""
     return TEMPLATES.TemplateResponse(
         request,
         "node_form.html",
         {
             "active": "nodes",
             "form": form,
-            "is_new": is_new,
             "errors": errors or [],
-            "catalog": None
-            if is_new or session is None
-            else catalog.node_catalog(session, form.id),
-            "instances": []
-            if is_new or session is None
-            else nodes.node_instances(session, form.id),
+            "catalog": catalog.node_catalog(session, form.id),
+            "instances": nodes.node_instances(session, form.id),
         },
         status_code=422 if errors else 200,
     )

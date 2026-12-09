@@ -22,6 +22,10 @@ class CoreRefused(Exception):
     """The Core answered, but refused the request (e.g. a source not viewable)."""
 
 
+class CoreUnknownNode(CoreUnavailable):
+    """The Core does not know this node (never announced, or deleted there)."""
+
+
 @dataclass(frozen=True)
 class CoreEvent:
     name: str  # "state" | "select" | "config_changed" | "tally" | "umd"
@@ -34,6 +38,22 @@ class CoreClient:
         self._http = http
         self._node_id = node_id
 
+    async def announce(self, label: str, hostname: str, hardware: dict[str, Any]) -> bool:
+        """Tell the Core who this node is (ADR 0023). True if the Core added it
+        now. CoreRefused: its label is used by another node."""
+        body = {"label": label, "hostname": hostname, "hardware": hardware}
+        try:
+            response = await self._http.post(f"/api/nodes/{self._node_id}/announce", json=body)
+        except httpx2.HTTPError as exc:
+            raise CoreUnavailable(f"cannot reach the Core: {exc!r}") from exc
+        if response.status_code == 409:
+            raise CoreRefused(f"Core refused this node: {_detail(response)}")
+        if response.status_code not in (200, 201):
+            raise CoreUnavailable(
+                f"Core answered {response.status_code} to the announce: {response.text[:200]}"
+            )
+        return response.status_code == 201
+
     async def fetch_config(self, known_version: str | None) -> dict[str, Any] | None:
         """New node configuration, or None if it has not changed since known_version."""
         headers = {"If-None-Match": f'"{known_version}"'} if known_version else {}
@@ -43,6 +63,8 @@ class CoreClient:
             raise CoreUnavailable(f"cannot reach the Core: {exc!r}") from exc
         if response.status_code == 304:
             return None
+        if response.status_code == 404:
+            raise CoreUnknownNode(f"Core does not know node '{self._node_id}'")
         if response.status_code != 200:
             raise CoreUnavailable(
                 f"Core answered {response.status_code} for node "
@@ -101,6 +123,15 @@ class CoreClient:
                     yield event
         except httpx2.HTTPError as exc:
             raise CoreUnavailable(f"event stream lost: {exc!r}") from exc
+
+
+def _detail(response: httpx2.Response) -> str:
+    """The "detail" of a FastAPI error, or the start of the body."""
+    try:
+        detail = response.json().get("detail")
+    except (ValueError, AttributeError):
+        detail = None
+    return str(detail) if detail else response.text[:200]
 
 
 async def parse_sse(lines: AsyncIterator[str]) -> AsyncIterator[CoreEvent]:

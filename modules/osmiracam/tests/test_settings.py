@@ -14,7 +14,9 @@ EXAMPLE = Path(__file__).parents[3] / "agent" / "agent.toml.example"
 
 
 def test_example_file_gives_the_module_settings(tmp_path):
-    agent = load_settings(EXAMPLE)
+    copy = tmp_path / "agent.toml"  # the node id it draws goes to tmp_path, not the repo
+    copy.write_text(EXAMPLE.read_text())
+    agent = load_settings(copy)
 
     loaded = cam_settings.load(agent.modules["osmiracam"], agent.settings_dir, tmp_path)
 

@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from osmiracore.api.deps import BusDep, CodecsDep, CollectorDep, SessionDep, SettingsDep
 from osmiracore.schemas import (
     InstanceOut,
+    NodeAnnounce,
     NodeCatalogOut,
     NodeConfig,
     NodeCreate,
@@ -37,6 +38,24 @@ def list_nodes(session: SessionDep) -> list[NodeOut]:
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_node(data: NodeCreate, session: SessionDep, bus: BusDep) -> NodeOut:
     node = nodes.create_node(session, data)
+    bus.sync(session)
+    return nodes.to_out(node)
+
+
+@router.post("/{node_id}/announce")
+def announce_node(
+    node_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,32}$")],
+    data: NodeAnnounce,
+    session: SessionDep,
+    bus: BusDep,
+    response: Response,
+) -> NodeOut:
+    """An agent tells who it is at start (ADR 0023): an unknown node is added at
+    once (201), a known one takes the label of its settings (200); a label used
+    by another node is refused (409)."""
+    node, created = nodes.announce(session, node_id, data)
+    if created:
+        response.status_code = status.HTTP_201_CREATED
     bus.sync(session)
     return nodes.to_out(node)
 

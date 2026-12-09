@@ -28,7 +28,7 @@ from typing import Any
 
 from osmira_agent import __version__, node_info
 from osmira_agent.adapter import AdapterClass, Event, InstanceContext
-from osmira_agent.core_client import CoreClient, CoreRefused, CoreUnavailable
+from osmira_agent.core_client import CoreClient, CoreRefused, CoreUnavailable, CoreUnknownNode
 from osmira_agent.instances import Instance
 from osmira_agent.metrics import SystemMetrics, throttled_flags
 from osmira_agent.settings import Settings
@@ -63,6 +63,9 @@ class Agent:
         # Local switches not yet accepted by the Core: {(instance, output): source}.
         self._pending: dict[tuple[str, int], str] = {}
         self._pending_error: str | None = None
+        # The Core knows this node (announced since the start, ADR 0023).
+        self._announced = False
+        self._announce_error: str | None = None
 
     @property
     def version(self) -> str | None:
@@ -80,12 +83,38 @@ class Agent:
             log.info("starting from the local configuration %s", stored["version"])
             await self._apply(stored)
 
+    async def announce(self) -> bool:
+        """Tell the Core who this node is, once per start and again when the
+        Core no longer knows it (ADR 0023). True when the Core accepted it."""
+        label = self._settings.label or node_info.hostname()
+        try:
+            created = await self._core.announce(label, node_info.hostname(), self._hardware)
+        except (CoreUnavailable, CoreRefused) as exc:
+            if str(exc) != self._announce_error:  # log each new problem once
+                if isinstance(exc, CoreRefused):
+                    log.error("%s: set another label in agent.toml and restart", exc)
+                else:
+                    log.warning("announce not delivered: %s", exc)
+            self._announce_error = str(exc)
+            return False
+        self._announce_error = None
+        self._announced = True
+        log.info("%s by the Core as '%s'", "added" if created else "known", label)
+        return True
+
     async def refresh(self) -> bool:
         """Ask the Core for a newer configuration. True if one was applied."""
         async with self._refresh_lock:  # polling and SSE may ask at the same time
+            if not self._announced and not await self.announce():
+                return False
             known = self.version
             try:
                 data = await self._core.fetch_config(known)
+            except CoreUnknownNode as exc:
+                # Deleted in the Core meanwhile: announce again at the next poll.
+                log.warning("%s; announcing again", exc)
+                self._announced = False
+                return False
             except CoreUnavailable as exc:
                 if self._core_reachable is not False:  # log once per outage
                     log.warning("%s; keeping the current configuration", exc)
@@ -208,6 +237,9 @@ class Agent:
     async def listen(self, stop: asyncio.Event) -> None:
         """Follow the event stream, reopening it after any break."""
         while not stop.is_set():
+            if not self._announced:  # the Core does not know this node yet
+                await _wait(stop, self._settings.events_retry_s)
+                continue
             try:
                 async for event in self._core.events():
                     if not self._events_connected:
@@ -300,6 +332,9 @@ class Agent:
         right after an instance asks for it (a switch)."""
         while not stop.is_set():
             self._report_now.clear()
+            if not self._announced:  # the Core does not know this node yet
+                await _wait_either(stop, self._report_now, self._settings.status_interval_s)
+                continue
             try:
                 await self._core.post_status(await self.status())
             except CoreUnavailable as exc:
