@@ -1,5 +1,5 @@
 {#- Reloaded every 5 s: node health and instance states follow the heartbeats.
-    Order is stable (nodes and instances by id): nothing moves on its own. -#}
+    Order is stable (nodes and instances by label): nothing moves on its own. -#}
 {% import "_ui.html" as ui %}
 {% macro stat(s) -%}
 <div class="os-stat"{% if s.title %} title="{{ s.title }}"{% endif %}>
@@ -9,9 +9,9 @@
 </div>
 {%- endmacro %}
 {% macro card(c) -%}
-<a class="os-instance" href="{{ c.href }}" aria-label="Instance {{ c.id }}">
+<a class="os-instance" href="{{ c.href }}" aria-label="Instance {{ c.label }}" title="{{ c.id }}">
   <div class="os-instance__head">
-    <div><div class="os-instance__name">{{ c.id }}</div><div class="os-instance__module">{{ c.module }}</div></div>
+    <div><div class="os-instance__name">{{ c.label }}</div><div class="os-instance__module">{{ c.module }}</div></div>
     {{ ui.badge(c.badge.kind, c.badge.text, c.badge.title) }}
   </div>
   {%- if c.facts %}

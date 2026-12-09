@@ -39,7 +39,7 @@ def to_out(node: Node) -> NodeOut:
 
 
 def list_nodes(session: Session) -> list[Node]:
-    return list(session.scalars(select(Node).order_by(Node.id)))
+    return list(session.scalars(select(Node).order_by(func.lower(Node.label))))
 
 
 def get_node(session: Session, node_id: str) -> Node:
@@ -90,7 +90,7 @@ def delete_node(session: Session, node_id: str) -> None:
 
 
 def node_instances(session: Session, node_id: str, enabled_only: bool = False) -> list[Instance]:
-    query = select(Instance).where(Instance.node_id == node_id).order_by(Instance.id)
+    query = select(Instance).where(Instance.node_id == node_id).order_by(func.lower(Instance.label))
     if enabled_only:
         query = query.where(Instance.enabled)
     return list(session.scalars(query))

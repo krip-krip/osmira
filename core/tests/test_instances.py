@@ -1,5 +1,7 @@
 """Nodes and instances (ADR 0019): CRUD, capacities, rights of an instance."""
 
+import re
+
 import pytest
 from conftest import instance_config
 
@@ -104,6 +106,35 @@ def test_moving_an_instance_is_not_limited_by_decoders(setup):
     moved = setup.put("/api/instances/cam-op1", json={"label": "Cadreur 1", "node_id": "small"})
 
     assert moved.status_code == 200
+
+
+def test_instance_id_is_generated_when_absent(setup):
+    body = {key: value for key, value in INSTANCE.items() if key != "id"}
+
+    response = setup.post("/api/instances", json={**body, "label": "Cadreur 2"})
+
+    assert response.status_code == 201
+    assert re.fullmatch(r"ins-[23456789abcdefghjkmnpqrstuvwxyz]{6}", response.json()["id"])
+
+
+def test_instance_duplicate_label_is_a_conflict(setup):
+    body = {**INSTANCE, "id": "cam-op2", "label": "cadreur 1"}
+
+    response = setup.post("/api/instances", json=body)
+
+    assert response.status_code == 409
+    assert "already used" in response.json()["detail"]
+
+
+def test_instance_label_change_keeps_id_and_rights(setup):
+    put_right(setup, "cam1", 1, **FULL)
+    body = {key: value for key, value in INSTANCE.items() if key != "id"}
+
+    response = setup.put("/api/instances/cam-op1", json={**body, "label": "Plateau"})
+
+    assert response.json()["id"] == "cam-op1"
+    rights = setup.get("/api/instances/cam-op1/rights").json()
+    assert [r["source_id"] for r in rights] == ["cam1"]
 
 
 # --- rights -----------------------------------------------------------------

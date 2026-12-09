@@ -42,6 +42,7 @@ Règles :
 | [0020](0020-h264-decoding.md) | H.264 sources decoded in hardware by the player (`h264_v4l2m2m`), limit per node | Accepted |
 | [0021](0021-control-right-on-its-own.md) | The control right stands on its own (set ahead; acts only on the shown source) | Accepted |
 | [0022](0022-decoding-window.md) | Decoding window: many sources per operator, three decoded (amends 0002) | Accepted |
+| [0023](0023-generated-ids-unique-labels.md) | Generated ids, unique labels, nodes that announce themselves (amends 0019) | Accepted |
 
 ## Modèle
 

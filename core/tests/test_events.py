@@ -204,7 +204,7 @@ def test_shutdown_signal_closes_then_calls_the_previous_handler():
 def test_one_stream_per_node_with_each_instance(setup):
     """Two instances on one node: one stream, events name their instance."""
     setup.put("/api/nodes/panelTest", json={"label": "Pi", "outputs": 2})
-    body = {"id": "cam-op2", "label": "Cadreur 2", "node_id": "panelTest"}
+    body = {"id": "cam-op2", "label": "Cadreur 3", "node_id": "panelTest"}
     assert setup.post("/api/instances", json=body).status_code == 201
     setup.put(
         "/api/instances/cam-op2/rights/cam2", json={"position": 1, "decode": True, "view": True}
@@ -213,7 +213,7 @@ def test_one_stream_per_node_with_each_instance(setup):
         events = EventReader(response.iter_lines())
         name, data = events.next()
         assert set(data["instances"]) == {"cam-op2", "panelTest"}
-        assert [s["source_id"] for s in data["sources"]] == ["cam2", "cam1"]
+        assert [s["source_id"] for s in data["sources"]] == ["cam1", "cam2"]  # instances by label
 
         select(setup, "cam2", instance="cam-op2")
 

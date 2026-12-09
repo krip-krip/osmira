@@ -37,4 +37,24 @@
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") closeAll(null);
   });
+
+  // "Copy" next to a read-only value (data-copy = id of its input). The
+  // Clipboard API needs HTTPS or localhost: plain HTTP selects and copies.
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-copy]");
+    if (!button) return;
+    var input = document.getElementById(button.getAttribute("data-copy"));
+    if (!input) return;
+    var text = button.textContent;
+    function done() {
+      button.textContent = "Copied";
+      setTimeout(function () { button.textContent = text; }, 1500);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(input.value).then(done);
+    } else {
+      input.select();
+      if (document.execCommand("copy")) done();
+    }
+  });
 })();

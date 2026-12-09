@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui %}
-{% block title %}{{ "Add source" if is_new else form.id }}{% endblock %}
+{% block title %}{{ "Add source" if is_new else form.label or form.id }}{% endblock %}
 {% block content %}
 <a class="os-btn os-btn--ghost os-btn--sm" href="/sources">← Sources</a>
 <header class="os-page-header">
@@ -14,14 +14,8 @@
   <section class="os-panel">
     <div class="os-panel__header"><h2 class="os-panel__title">Source</h2></div>
     <div class="os-panel__body os-fields">
-      {% if is_new %}
-        {% call ui.field("id", "ID",
-                         info="Unique name of the source in the system: letters, digits, - and _ (32 at most). Cannot be changed later.",
-                         example="cam1") %}
-          <input id="id" name="id" value="{{ form.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" class="os-mono" autocomplete="off">
-        {% endcall %}
-      {% else %}
-        {{ ui.readonly_field("id", "ID", form.id, mono=true) }}
+      {% if not is_new %}
+        {{ ui.readonly_field("id", "ID", form.id, mono=true, copy=true) }}
       {% endif %}
       {% call ui.field("label", "Label", info="Name shown in the interface and, by default, under the picture (UMD).",
                        example="CAM 1") %}
@@ -100,7 +94,7 @@
 <section class="os-panel">
   <div class="os-panel__header"><h2 class="os-panel__title">Delete this source</h2></div>
   <form method="post" action="/sources/{{ form.id }}/delete" class="os-panel__body os-stack"
-        onsubmit="return confirm('Delete source {{ form.id }}? Its instance rights and matrix selections go with it.')">
+        onsubmit="return confirm('Delete this source? Its instance rights and matrix selections go with it.')">
     <div><button type="submit" class="os-btn os-btn--danger">Delete source</button></div>
   </form>
 </section>

@@ -14,7 +14,7 @@
       <tbody>
         {% for s in states %}
         <tr>
-          <th scope="row" class="source">{{ s.label }} <span class="source-id">{{ s.source_id }}</span></th>
+          <th scope="row" class="source" title="{{ s.source_id }}">{{ s.label }}</th>
           <td>
             <div class="tally-buttons" role="group" aria-label="tally of {{ s.label }}">
               {% for value, text in [("off", "OFF"), ("pvw", "PVW"), ("pgm", "PGM")] %}
@@ -33,8 +33,8 @@
               <button type="submit">Set</button>
             </form>
           </td>
-          <td class="mono">
-            {% for instance_id in instances.get(s.source_id, []) %}{{ instance_id }}{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor %}
+          <td>
+            {% for instance_id, instance_label in instances.get(s.source_id, []) %}<span title="{{ instance_id }}">{{ instance_label }}</span>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor %}
           </td>
         </tr>
         {% endfor %}

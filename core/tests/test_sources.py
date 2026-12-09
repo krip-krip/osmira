@@ -1,4 +1,5 @@
 import copy
+import re
 
 CAM1 = {
     "id": "cam1",
@@ -69,13 +70,44 @@ def test_only_srt_streams_for_now(client):
     assert client.post("/api/sources", json=body).status_code == 422
 
 
-def test_list_is_sorted_by_id(client):
-    for source_id in ("cam3", "cam1", "cam2"):
-        client.post("/api/sources", json={**CAM1, "id": source_id})
+def test_list_is_sorted_by_label(client):
+    for source_id, label in (("a", "cam 3"), ("b", "CAM 1"), ("c", "Cam 2")):
+        client.post("/api/sources", json={**CAM1, "id": source_id, "label": label})
 
-    ids = [c["id"] for c in client.get("/api/sources").json()]
+    labels = [c["label"] for c in client.get("/api/sources").json()]
 
-    assert ids == ["cam1", "cam2", "cam3"]
+    assert labels == ["CAM 1", "Cam 2", "cam 3"]
+
+
+def test_id_is_generated_when_absent(client):
+    body = {key: value for key, value in CAM1.items() if key != "id"}
+
+    response = client.post("/api/sources", json=body)
+
+    assert response.status_code == 201
+    assert re.fullmatch(r"src-[23456789abcdefghjkmnpqrstuvwxyz]{6}", response.json()["id"])
+
+
+def test_duplicate_label_is_a_conflict(client):
+    client.post("/api/sources", json=CAM1)
+
+    response = client.post("/api/sources", json={**CAM1, "id": "cam2", "label": " cam 1 "})
+
+    assert response.status_code == 409
+    assert "already used" in response.json()["detail"]
+
+
+def test_label_change_keeps_the_id_and_refuses_a_taken_label(client):
+    client.post("/api/sources", json=CAM1)
+    client.post("/api/sources", json={**CAM1, "id": "cam2", "label": "CAM 2"})
+    body = {key: value for key, value in CAM1.items() if key != "id"}
+
+    renamed = client.put("/api/sources/cam1", json={**body, "label": "Plateau gauche"})
+    taken = client.put("/api/sources/cam1", json={**body, "label": "cam 2"})
+
+    assert renamed.status_code == 200
+    assert renamed.json()["id"] == "cam1"
+    assert taken.status_code == 409
 
 
 def test_duplicate_id_is_a_conflict(client):

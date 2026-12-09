@@ -1,8 +1,9 @@
 """Source management."""
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from osmiracore import ids
 from osmiracore.models import Instance, Source
 from osmiracore.schemas import (
     ControlOut,
@@ -14,7 +15,7 @@ from osmiracore.schemas import (
     SourceOut,
     SourceUpdate,
 )
-from osmiracore.services import catalog
+from osmiracore.services import catalog, labels
 from osmiracore.services.errors import ConflictError, NotFoundError
 
 
@@ -67,7 +68,7 @@ def media_warnings(media: Media, server: ServerStream | None = None) -> list[str
 
 
 def list_sources(session: Session) -> list[Source]:
-    return list(session.scalars(select(Source).order_by(Source.id)))
+    return list(session.scalars(select(Source).order_by(func.lower(Source.label))))
 
 
 def get_source(session: Session, source_id: str) -> Source:
@@ -78,9 +79,11 @@ def get_source(session: Session, source_id: str) -> Source:
 
 
 def create_source(session: Session, data: SourceCreate) -> Source:
-    if session.get(Source, data.id) is not None:
+    if data.id is not None and session.get(Source, data.id) is not None:
         raise ConflictError(f"source '{data.id}' already exists")
-    source = Source(id=data.id, control_password=None)
+    labels.check_free(session, Source, data.label, "source")
+    source_id = data.id or ids.new_id(ids.SOURCE, lambda i: session.get(Source, i) is not None)
+    source = Source(id=source_id, control_password=None)
     _apply(session, source, data)  # fill it before adding: no half-filled row
     session.add(source)
     session.commit()
@@ -89,6 +92,7 @@ def create_source(session: Session, data: SourceCreate) -> Source:
 
 def update_source(session: Session, source_id: str, data: SourceUpdate) -> Source:
     source = get_source(session, source_id)
+    labels.check_free(session, Source, data.label, "source", source_id)
     _apply(session, source, data)
     session.commit()
     return source
@@ -131,14 +135,18 @@ def refresh_url(source: Source) -> None:
 
 def sources_of_server(session: Session, instance_id: str) -> list[Source]:
     """Sources read through this media server (instance of module mediamtx)."""
-    query = select(Source).where(Source.media_instance_id == instance_id).order_by(Source.id)
+    query = (
+        select(Source)
+        .where(Source.media_instance_id == instance_id)
+        .order_by(func.lower(Source.label))
+    )
     return list(session.scalars(query))
 
 
 def _apply(session: Session, source: Source, data: SourceUpdate) -> None:
     """Copy request data onto the table row (full replacement, except the password)."""
     media = data.media
-    source.label = data.label
+    source.label = data.label.strip()
     source.media_path = media.path
     if media.path == "media_server":
         server = session.get(Instance, media.media_instance_id)

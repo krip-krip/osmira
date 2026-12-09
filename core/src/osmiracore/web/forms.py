@@ -105,7 +105,7 @@ class SourceForm(BaseModel):
         return _validate(SourceUpdate, self._body(driver))
 
     def to_create(self, driver: DriverInfo | None = None) -> SourceCreate:
-        return _validate(SourceCreate, {"id": self.id.strip(), **self._body(driver)})
+        return _validate(SourceCreate, {"id": self.id.strip() or None, **self._body(driver)})
 
     def _driver_name(self) -> str:
         return (self.driver.strip() or "none") if self.controllable else "none"
@@ -216,7 +216,7 @@ class NodeForm(BaseModel):
         return _validate(NodeUpdate, self._body())
 
     def to_create(self) -> NodeCreate:
-        return _validate(NodeCreate, {"id": self.id.strip(), **self._body()})
+        return _validate(NodeCreate, {"id": self.id.strip() or None, **self._body()})
 
     def _body(self) -> dict[str, Any]:
         return {
@@ -262,7 +262,7 @@ class InstanceForm(BaseModel):
         return _validate(InstanceUpdate, self._body())
 
     def to_create(self) -> InstanceCreate:
-        return _validate(InstanceCreate, {"id": self.id.strip(), **self._body()})
+        return _validate(InstanceCreate, {"id": self.id.strip() or None, **self._body()})
 
     def _body(self) -> dict[str, Any]:
         return {
@@ -343,7 +343,7 @@ class MediaServerForm(BaseModel):
         return _validate(InstanceUpdate, self._body())
 
     def to_create(self) -> InstanceCreate:
-        return _validate(InstanceCreate, {"id": self.id.strip(), **self._body()})
+        return _validate(InstanceCreate, {"id": self.id.strip() or None, **self._body()})
 
     def _body(self) -> dict[str, Any]:
         password = "" if self.clear_password else (self.api_password or None)
