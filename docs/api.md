@@ -151,7 +151,7 @@ with at most `max_h264_decoders` H.264 sources, applied by the instance.
             "media":   {"type": "srt", "srt_url": "srt://192.168.104.253:8890?mode=caller&streamid=read:cam1",
                         "latency_ms": 20, "codec": "hevc", "width": 1920, "height": 1080, "fps": 50},
             "control": {"driver": "panasonic_aw", "host": "192.168.105.51", "port": null,
-                        "username": null, "password": null, "options": {}, "definition": null}
+                        "username": null, "password": null, "options": {}}
           }
         ],
         "input": {
@@ -187,8 +187,6 @@ its own shape: where its agent reads the MediaMTX API, credentials included.
 - **`control` block** (driver, address, credentials of the camera): only for
   the sources the instance may control and whose driver is not `none`;
   `null` otherwise. The instance drives the camera itself (ADR 0004).
-  `definition`: a declarative driver's definition (ADR 0018), `null` for a
-  driver built into the module.
 - **`input` block**: output whose camera the gamepad drives, and the gamepad
   profile (`null`: the module's built-in profile).
 - **Versions**: `sha256:` + fingerprint of the canonical JSON (sorted keys,
@@ -387,28 +385,23 @@ curl -N localhost:8000/api/nodes/panelTest/events
 
 - `GET /api/nodes/{id}/catalog` → the node's last catalog: `node_id`,
   `received_at` (UTC), `agent_version`, `catalog`; `null` if none yet.
-- `GET /api/catalog` → `drivers`: union of the nodes' drivers, sorted by
-  name, each with `nodes` (those that know it), the description of the most
-  recent catalog; `nodes`: each node's catalog.
-- Web: the Driver menu of the Sources page, option fields drawn from the
-  driver's description; free JSON for a driver no node reported. The source
-  list flags (⚠) an instance allowed to drive a source whose node does not
-  know its driver (or cannot run declarative drivers, or has sent no catalog
-  yet). The node page shows its catalog.
+- `GET /api/catalog` → `drivers`: the camera drivers of the release
+  (ADR 0024), sorted by name, each with `nodes` (those that reported it);
+  `nodes`: each node's catalog.
+- Web: the Driver menu of the Sources page offers the drivers of the
+  release, with option fields drawn from their description; a driver that is
+  not in the release is refused (`422`). The source list flags (⚠) an
+  instance allowed to drive a source whose node does not have its driver (a
+  node of another version) or has sent no catalog yet. The node page shows
+  its catalog.
 
-## Declarative drivers (ADR 0018)
+## Camera drivers (ADR 0024)
 
-A declarative driver is a JSON definition written in the Core (format:
-`docs/drivers/declarative.md`). The body of `POST` and `PUT` **is** the
-definition.
-- `GET /api/drivers` → `name`, `label`, `definition`, `capabilities`,
-  `sources` (sources that use it).
-- `POST /api/drivers` (`201`) · `GET|PUT|DELETE /api/drivers/{name}`. `422`:
-  definition refused, with the place (`commands.zoom.query.cmd: unknown value
-  encoding 'sped'`); `409`: name taken, `none`, or the name of a driver built
-  into a module of a node; `DELETE` refused (`409`) while a source uses it.
-- `GET /api/drivers/examples` → examples shipped with the Core.
-- Changing a driver in use changes the version of the instances that use it.
+Read only: the drivers of the release (package `osmira-drivers`), known even
+with no node connected. A driver is added by a new release, never in the Core.
+- `GET /api/drivers` → `name`, `label`, `capabilities`, `options`, `nodes`
+  (nodes that reported it), `sources` (sources that use it).
+- `GET /api/drivers/{name}` → one of them; `404` if not in the release.
 
 ## Media servers and SRT statistics (ADR 0010)
 

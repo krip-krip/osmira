@@ -4,10 +4,9 @@ hover (`title`), never the visible text (ADR 0023)."""
 import re
 
 from conftest import add_mediamtx, add_node_instance
-from test_catalog import PANASONIC, catalog, post_status
-from test_drivers import NAME as DRIVER
-from test_drivers import create as create_driver
 from test_input_profiles import profile
+
+DRIVER = "panasonic_aw"
 
 
 def visible(page: str) -> str:
@@ -42,16 +41,14 @@ def test_sources_page_names_the_media_server_by_its_label(client):
 
 
 def test_sources_page_shows_the_driver_label(client):
-    create_driver(client)
     source(client, media_server(client), driver=DRIVER, host="10.0.0.1")
 
     page = client.get("/sources").text
 
-    assert f'<span title="{DRIVER}">Panasonic AW (HTTP, declarative)</span>' in page
+    assert f'<span title="{DRIVER}">Panasonic AW (HTTP)</span>' in page
 
 
 def test_drivers_page_names_the_sources_that_use_a_driver(client):
-    create_driver(client)
     source_id = source(client, media_server(client), driver=DRIVER, host="10.0.0.1")
 
     page = client.get("/drivers").text
@@ -87,14 +84,4 @@ def test_node_metrics_page_uses_the_node_label(client):
     page = client.get("/nodes/node-abc123/metrics").text
 
     assert '<h1 title="node-abc123">Pi régie: system</h1>' in page
-    assert "node-abc123" not in visible(page)
-
-
-def test_driver_known_by_names_the_nodes_by_their_label(client):
-    add_node_instance(client, {"id": "node-abc123", "label": "Pi régie"})
-    post_status(client, "node-abc123", catalog(PANASONIC))
-
-    page = client.post("/sources/driver-options", data={"driver": "panasonic_aw"}).text
-
-    assert '<span title="node-abc123">Pi régie</span>' in page
     assert "node-abc123" not in visible(page)

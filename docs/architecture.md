@@ -45,7 +45,7 @@ Adapter ── the module's language (local HTTP, file, API) ─► Module
   (machines: decoders, HDMI outputs), **instances** (a module on a node:
   outputs, enabled), **rights** per instance and source (decode, view,
   control), **gamepad profiles** and the profile/followed output of each
-  instance (ADR 0016), **declarative drivers** (ADR 0018), **catalogs**
+  instance (ADR 0016), the **drivers of the release** (ADR 0024), **catalogs**
   reported by the nodes, **tally and UMD** per source, **media servers**
   (instances of module `mediamtx`, read directly or through an agent).
 - Computes the configuration of each node: its enabled instances, each with
@@ -101,9 +101,9 @@ Adapter ── the module's language (local HTTP, file, API) ─► Module
     goes, when the controlled camera changes, when the instance or the agent
     stops);
   - **camera drivers**: one interface, one implementation per brand chosen by
-    `control.driver`, or a declarative driver from the Core (ADR 0018). A
-    common base handles the minimum gap between commands (only the last value
-    goes), stop first, reconnection.
+    `control.driver`, described in the shared package `osmira-drivers`
+    (ADR 0024). A common base handles the minimum gap between commands (only
+    the last value goes), stop first, reconnection.
 - **osmiracam-player** (C, `modules/osmiracam/player/`, ex-`ptzview`):
   - receives N SRT streams (MPEG-TS, HEVC or H.264, 4 by default, 1 to 16)
     and decodes them all the time in hardware (FFmpeg `+rpt`; HEVC: hwaccel

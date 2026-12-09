@@ -37,12 +37,13 @@ Règles :
 | [0015](0015-architecture-pilotage.md) | Architecture du pilotage : entrées, mappage, contrôleur, pilotes, catalogue remonté | Accepté |
 | [0016](0016-manette-dualshock4.md) | Manette DualShock 4 : mappage, retour et bascule | Accepté |
 | [0017](0017-sources.md) | Sources instead of cameras (stream type, via, controllable source) | Accepted |
-| [0018](0018-declarative-drivers.md) | Declarative camera drivers stored in the Core (HTTP engine) | Accepted |
+| [0018](0018-declarative-drivers.md) | Declarative camera drivers stored in the Core (HTTP engine) | Superseded by 0024 |
 | [0019](0019-nodes-agents-modules-instances.md) | Nodes, agent, modules, instances (one generic agent per node, module adapters) | Accepted |
 | [0020](0020-h264-decoding.md) | H.264 sources decoded in hardware by the player (`h264_v4l2m2m`), limit per node | Accepted |
 | [0021](0021-control-right-on-its-own.md) | The control right stands on its own (set ahead; acts only on the shown source) | Accepted |
 | [0022](0022-decoding-window.md) | Decoding window: many sources per operator, three decoded (amends 0002) | Accepted |
 | [0023](0023-generated-ids-unique-labels.md) | Generated ids, unique labels, nodes that announce themselves (amends 0019) | Accepted |
+| [0024](0024-drivers-known-per-release.md) | Drivers known per release (shared package `osmira-drivers`), declarative drivers removed (supersedes 0018) | Accepted |
 
 ## Modèle
 

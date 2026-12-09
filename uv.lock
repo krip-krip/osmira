@@ -9,6 +9,7 @@ resolution-markers = [
 [manifest]
 members = [
     "osmira-agent",
+    "osmira-drivers",
     "osmira-mediamtx",
     "osmiracam",
 ]
@@ -131,6 +132,25 @@ dev = [
 ]
 
 [[package]]
+name = "osmira-drivers"
+version = "0.1.0"
+source = { editable = "drivers" }
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "ruff", specifier = ">=0.17.6" },
+]
+
+[[package]]
 name = "osmira-mediamtx"
 version = "0.1.0"
 source = { editable = "modules/mediamtx" }
@@ -165,6 +185,7 @@ dependencies = [
     { name = "evdev" },
     { name = "httpx2" },
     { name = "osmira-agent" },
+    { name = "osmira-drivers" },
 ]
 
 [package.dev-dependencies]
@@ -178,6 +199,7 @@ requires-dist = [
     { name = "evdev", specifier = ">=2.0.0" },
     { name = "httpx2", specifier = ">=2.16.2" },
     { name = "osmira-agent", editable = "agent" },
+    { name = "osmira-drivers", editable = "drivers" },
 ]
 
 [package.metadata.requires-dev]

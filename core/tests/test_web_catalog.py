@@ -1,4 +1,4 @@
-"""Source form with the drivers the nodes reported (menu, option fields)."""
+"""Source form with the drivers of the release (menu, option fields, ADR 0024)."""
 
 import pytest
 from conftest import add_node_instance
@@ -13,7 +13,7 @@ def reported(client):
     return client
 
 
-def test_menu_offers_the_reported_drivers(reported):
+def test_menu_offers_the_drivers_of_the_release(reported):
     page = reported.get("/sources/new").text
     assert '<option value="panasonic_aw"' in page and "Panasonic AW (HTTP)" in page
     assert '<option value="fake"' in page
@@ -23,7 +23,7 @@ def test_menu_offers_the_reported_drivers(reported):
 def test_menu_without_any_catalog(client):
     page = client.get("/sources/new").text
 
-    assert 'value="none" selected' in page and 'href="/drivers"' in page
+    assert 'value="none" selected' in page and '<option value="sony_cgi"' in page
 
 
 def test_option_fields_follow_the_driver(reported):
@@ -31,14 +31,12 @@ def test_option_fields_follow_the_driver(reported):
     page = reported.post("/sources/driver-options", data=form).text
     assert 'name="opt_min_interval_ms"' in page and "Empty: driver default (40)" in page
     assert '<option value="basic"' in page and "Driver default (digest)" in page
-    assert "Driver default (no)" in page  # bool option
-    assert 'name="options"' not in page  # no JSON for a described driver
 
     page = reported.post("/sources/driver-options", data={**form, "driver": "fake"}).text
-    assert "no option" in page
+    assert 'name="opt_fail"' in page and "opt_min_interval_ms" not in page
 
     page = reported.post("/sources/driver-options", data={**form, "driver": "none"}).text
-    assert "opt_" not in page and 'name="options"' not in page
+    assert "opt_" not in page
 
 
 def test_options_are_saved_typed_and_empty_ones_dropped(reported):
@@ -46,20 +44,17 @@ def test_options_are_saved_typed_and_empty_ones_dropped(reported):
         **SOURCE_FORM,
         "opt_min_interval_ms": "60",
         "opt_auth": "basic",
-        "opt_ratio": "1.5",
-        "opt_tcp": "true",
-        "opt_note": "",
+        "opt_timeout_ms": "",
     }
     response = reported.post("/sources/new", data=form, follow_redirects=False)
     assert response.status_code == 303, response.text
     options = reported.get("/api/sources/cam1").json()["control"]["options"]
-    assert options == {"min_interval_ms": 60, "auth": "basic", "ratio": 1.5, "tcp": True}
+    assert options == {"min_interval_ms": 60, "auth": "basic"}
 
     # The edit page shows them back.
     page = reported.get("/sources/cam1").text
     assert 'name="opt_min_interval_ms" value="60"' in page
     assert '<option value="basic" selected' in page
-    assert '<option value="true" selected' in page
 
 
 def test_bad_option_value_is_reported(reported):
@@ -76,12 +71,12 @@ def test_refused_choice_is_reported(reported):
     assert "one of digest, basic" in response.text
 
 
-def test_unreported_driver_keeps_json_options(reported):
-    form = {**SOURCE_FORM, "driver": "sony_fr7", "options": '{"x": 1}'}
-    assert reported.post("/sources/new", data=form, follow_redirects=False).status_code == 303
-    page = reported.get("/sources/cam1").text
-    assert "sony_fr7 (not reported by any instance)" in page
-    assert 'name="options"' in page
+def test_driver_not_in_the_release_is_refused(reported):
+    form = {**SOURCE_FORM, "driver": "panasonic_aw_http"}
+    response = reported.post("/sources/new", data=form)
+    assert response.status_code == 422
+    assert "not in this release" in response.text
+    assert "panasonic_aw_http (not in this release)" in response.text
 
 
 def test_node_page_shows_its_catalog(reported):
@@ -94,7 +89,8 @@ def test_node_page_shows_its_catalog(reported):
 
 
 def test_source_list_flags_a_driver_unknown_to_a_instance(reported):
-    reported.post("/sources/new", data={**SOURCE_FORM, "driver": "sony_fr7"})
+    # p1 reported Panasonic and fake only: a node of another version.
+    reported.post("/sources/new", data={**SOURCE_FORM, "driver": "sony_cgi"})
     full = {"position": 1, "decode": True, "view": True, "control": True}
     reported.put("/api/instances/p1/rights/cam1", json=full)
-    assert "driver sony_fr7 unknown on node p1" in reported.get("/sources").text
+    assert "driver sony_cgi unknown on node p1" in reported.get("/sources").text

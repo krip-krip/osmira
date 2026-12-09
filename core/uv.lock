@@ -292,6 +292,19 @@ wheels = [
 ]
 
 [[package]]
+name = "osmira-drivers"
+version = "0.1.0"
+source = { editable = "../drivers" }
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "ruff", specifier = ">=0.17.6" },
+]
+
+[[package]]
 name = "osmiracore"
 version = "0.1.0"
 source = { editable = "." }
@@ -299,6 +312,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "httpx2" },
     { name = "jinja2" },
+    { name = "osmira-drivers" },
     { name = "python-multipart" },
     { name = "sqlalchemy" },
     { name = "uvicorn" },
@@ -315,6 +329,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.165.0" },
     { name = "httpx2", specifier = ">=2.16.2" },
     { name = "jinja2", specifier = ">=3.1.6" },
+    { name = "osmira-drivers", editable = "../drivers" },
     { name = "python-multipart", specifier = ">=0.0.34" },
     { name = "sqlalchemy", specifier = ">=2.1.9" },
     { name = "uvicorn", specifier = ">=0.54.0" },

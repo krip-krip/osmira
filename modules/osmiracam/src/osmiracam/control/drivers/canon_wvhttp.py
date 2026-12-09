@@ -25,9 +25,7 @@ from osmiracam.control.drivers import register
 from osmiracam.control.drivers.base import (
     CameraDriver,
     CameraError,
-    Capabilities,
     ControlParams,
-    OptionSpec,
 )
 
 log = logging.getLogger(__name__)
@@ -65,27 +63,6 @@ def pan_tilt_params(pan: float, tilt: float, maximum: int) -> dict[str, str]:
 @register
 class CanonWvhttp(CameraDriver):
     name = "canon_wvhttp"
-    label = "Canon CR-N (WebView HTTP)"
-    capabilities = Capabilities(
-        pan_tilt=True, zoom=True, focus=True, autofocus=True, presets=PRESETS
-    )
-    options = (
-        OptionSpec("min_interval_ms", "int", "Minimum gap between commands (ms)", default=40),
-        OptionSpec("timeout_ms", "int", "Answer timeout (ms)", default=1000),
-        OptionSpec(
-            "auth",
-            "choice",
-            "Authentication (when a username is set)",
-            default="digest",
-            choices=("digest", "basic"),
-        ),
-        OptionSpec(
-            "pan_tilt_max_speed",
-            "int",
-            "Pan/tilt speed at full stick (1/100 degree per second, 20 to 10000)",
-            default=PAN_TILT_MAX,
-        ),
-    )
     min_interval_s = 0.04
 
     def __init__(

@@ -47,17 +47,6 @@ class Source(Base):
     control_options: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
 
-class Driver(Base):
-    """Declarative camera driver written in the Core (ADR 0018): a JSON
-    definition sent to the instances with the control block."""
-
-    __tablename__ = "drivers"
-
-    name: Mapped[str] = mapped_column(String(32), primary_key=True)
-    label: Mapped[str]
-    definition: Mapped[dict[str, Any]] = mapped_column(JSON)
-
-
 class Node(Base):
     """A machine of the system (ADR 0019): a Raspberry Pi, a PC, a server.
     Its agent is the only program that talks to the Core."""

@@ -78,12 +78,12 @@ def test_controllable_source_shows_checked(client):
 
 
 def test_invalid_source_form_shows_errors_and_keeps_input(client):
-    bad = {**SOURCE_FORM, "id": "cam 1", "srt_url": "rtsp://x", "options": "{bad"}
+    bad = {**SOURCE_FORM, "id": "cam 1", "srt_url": "rtsp://x", "opt_min_interval_ms": "fast"}
 
     response = client.post("/sources/new", data=bad)
 
     assert response.status_code == 422
-    assert "not valid JSON" in response.text
+    assert "is not a valid int" in response.text
     assert 'value="CAM 1"' in response.text  # what was typed is kept
     assert client.get("/api/sources").json() == []
 

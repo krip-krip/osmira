@@ -1,21 +1,19 @@
-"""What this agent can do, announced to the Core in every status (ADR 0015).
+"""What this module can do, announced to the Core in every status (ADR 0015).
 
-The Core keeps the last catalog of each node and offers the drivers in the
-camera form: adding a driver to the agent is enough for the Core to know it.
+The Core knows the drivers of the release by itself (osmira_drivers, ADR
+0024); it keeps the last catalog of each node to flag a node that lacks one
+(a node of another version).
 """
 
 from typing import Any
 
 from osmiracam.control import controllers, drivers, inputs
-from osmiracam.control.drivers import declarative
 
 
 def build_catalog() -> dict[str, Any]:
-    """Camera drivers, input types and gamepad models of this agent, and the
-    engines that run the declarative drivers of the Core (ADR 0018)."""
+    """Camera drivers, input types and gamepad models of this module."""
     return {
         "drivers": drivers.catalog(),
-        "engines": {declarative.ENGINE: declarative.ENGINE_VERSION},
         "inputs": inputs.catalog(),
         "gamepads": controllers.catalog(),
     }

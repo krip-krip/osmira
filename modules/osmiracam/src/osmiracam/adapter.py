@@ -69,7 +69,7 @@ class OsmiraCamAdapter:
 
     @staticmethod
     def catalog() -> dict[str, Any]:
-        """Camera drivers, input types, gamepad models, declarative engines."""
+        """Camera drivers, input types and gamepad models of this module."""
         return build_catalog()
 
     async def apply_config(self, config: dict[str, Any]) -> None:

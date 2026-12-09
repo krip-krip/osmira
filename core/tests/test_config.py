@@ -59,7 +59,6 @@ def test_control_block_only_with_the_control_right(setup):
         "username": None,
         "password": "secret",  # the instance drives the source itself (ADR 0004)
         "options": {},
-        "definition": None,  # a driver built into the agent
     }
     assert cam2["control"] is None
     assert "192.168.105.52" not in response.text  # no right: nothing about cam2's control

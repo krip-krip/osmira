@@ -18,7 +18,7 @@ commits. Decision: [ADR 0019](decisions/0019-nodes-agents-modules-instances.md).
 | **Engine** | Internal component of a module, invisible to the Core. | `osmiracam-player` is the engine of OsmiraCam | moteur | module |
 | **Player** | Video engine of OsmiraCam, in C: receives and decodes the SRT sources permanently, displays through DRM/KMS, draws tally/UMD/NO SIGNAL, local HTTP API. **Does no PTZ.** Tied to Linux without a desktop (KMS, DRM PRIME). Formerly `ptzview`. | `osmiracam-player`, `osmiracam-player.conf` | lecteur | OsmiraCam (the whole module) |
 | **Device** | Equipment we command without installing software on it: PTZ camera, gamepad, switcher. | — | appareil | node |
-| **Driver** | Code that commands one brand of device; belongs to a module (OsmiraCam). ADR 0006, 0015, 0018. | `CameraDriver`, declarative drivers | pilote | adapter |
+| **Driver** | Code that commands one brand of device; belongs to a module (OsmiraCam). The drivers of a release are described once in `osmira-drivers`, known by the Core and the modules. ADR 0006, 0015, 0024. | `CameraDriver`, package `osmira_drivers` | pilote | adapter |
 | **Source** | A stream received in the system (ADR 0017). A source with a control block is a camera. | `source` | source | camera, input |
 | **Output** | A video output of an instance, destination of the matrix. | `output` (1…n) | sortie | node HDMI port |
 

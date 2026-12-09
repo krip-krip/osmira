@@ -72,6 +72,7 @@ Rules on the real cameras: **never store or delete a preset** (no
       Ctrl+Shift+R (versioned static files).
 
 ## 3. Declarative driver, Panasonic example (#58)
+**Dropped**: declarative drivers were removed by ADR 0024; kept for the record.
 From the PC first, no Core needed (`cd modules/osmiracam`):
 - [ ] `uv run osmiracam-ptz --definition ../../docs/drivers/examples/panasonic_aw_http.json --host 192.168.105.51 -v move 0.3 0 --duration 1`
       → moves right, then stops.

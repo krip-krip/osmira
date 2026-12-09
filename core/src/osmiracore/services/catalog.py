@@ -1,20 +1,22 @@
-"""Catalogs reported by the nodes: adapters, drivers, input types, gamepad models.
+"""Camera drivers of the release, and the catalogs reported by the nodes.
 
-Built-in drivers are module code, so each node tells the Core what it can do
-(ADR 0015, ADR 0019). The Core keeps the last catalog of each node, offers
-the union of the drivers in the source form, checks the driver options
-against their description and flags a source whose driver is unknown to the
-node of an instance allowed to drive it.
+The Core and the modules run the same version: the drivers of the release
+are described in osmira_drivers (ADR 0024), so the Core offers them and
+checks their options even with no agent connected. Each node still reports
+its catalog (drivers, input types, gamepad models, ADR 0015): the Core keeps
+the last one and flags a source whose driver is missing on the node of an
+instance allowed to drive it (a node of another version).
 """
 
 import math
 from datetime import UTC, datetime
 from typing import Any
 
+from osmira_drivers import camera_catalog
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import Driver, Instance, NodeCatalog, Right, Source
+from osmiracore.models import Instance, NodeCatalog, Right, Source
 from osmiracore.schemas import (
     Catalog,
     CatalogOut,
@@ -80,26 +82,35 @@ def known_drivers(session: Session) -> dict[str, KnownDriver]:
 
 def full_catalog(session: Session) -> CatalogOut:
     return CatalogOut(
-        drivers=list(known_drivers(session).values()),
+        drivers=list(offered_drivers(session).values()),
         nodes=[_to_out(row) for row in _rows(session)],
     )
 
 
+def release_drivers() -> dict[str, DriverInfo]:
+    """Camera drivers of this release (ADR 0024), by name, sorted."""
+    return {d["name"]: DriverInfo.model_validate(d) for d in camera_catalog()}
+
+
 def offered_drivers(session: Session) -> dict[str, KnownDriver]:
-    """What the source form offers: the declarative drivers of the Core
-    (always there, ADR 0018) and the built-in drivers the nodes reported."""
-    offered = known_drivers(session)
-    for row in session.scalars(select(Driver).order_by(Driver.name)):
-        offered[row.name] = KnownDriver(name=row.name, label=row.label, declarative=True)
-    return dict(sorted(offered.items()))
+    """What the source form offers: the drivers of the release, each with the
+    nodes that reported it."""
+    reported = known_drivers(session)
+    return {
+        name: KnownDriver(
+            **driver.model_dump(), nodes=reported[name].nodes if name in reported else []
+        )
+        for name, driver in release_drivers().items()
+    }
 
 
 def driver_warnings(session: Session) -> dict[str, list[str]]:
-    """Per source id: instances allowed to drive it whose node does not know
-    its driver (built-in driver missing, or no engine for a declarative one)."""
-    catalogs = {row.node_id: Catalog.model_validate(row.payload) for row in _rows(session)}
-    reported = {nid: {d.name for d in c.drivers} for nid, c in catalogs.items()}
-    declarative = set(session.scalars(select(Driver.name)))
+    """Per source id: instances allowed to drive it whose node does not have
+    its driver (a node of another version)."""
+    reported = {
+        row.node_id: {d.name for d in Catalog.model_validate(row.payload).drivers}
+        for row in _rows(session)
+    }
     query = (
         select(Right.instance_id, Instance.node_id, Source.id, Source.control_driver)
         .join(Source, Source.id == Right.source_id)
@@ -112,10 +123,6 @@ def driver_warnings(session: Session) -> dict[str, list[str]]:
         names = reported.get(node_id)
         if names is None:
             message = f"no catalog from node {node_id} yet ({instance_id})"
-        elif driver in declarative:
-            if "http" in catalogs[node_id].engines:
-                continue
-            message = f"node {node_id} cannot run declarative drivers ({instance_id})"
         elif driver not in names:
             message = f"driver {driver} unknown on node {node_id} ({instance_id})"
         else:
@@ -125,20 +132,16 @@ def driver_warnings(session: Session) -> dict[str, list[str]]:
 
 
 def check_options(session: Session, driver: str, options: dict[str, Any]) -> dict[str, Any]:
-    """Options of a source, checked against its driver's description.
-
-    A driver no node reported (yet) is accepted as is: a module may be
-    newer than what the Core has seen. A None value means "driver default"
-    and is not stored.
+    """Options of a source, checked against the description of its driver in
+    the release; a driver the release does not have is refused. A None value
+    means "driver default" and is not stored.
     """
     options = {k: v for k, v in options.items() if v is not None}
     if driver == NO_DRIVER:
         return {}
-    if session.get(Driver, driver) is not None:  # declarative: everything is in its definition
-        return validate_options(DriverInfo(name=driver), options)
-    known = known_drivers(session).get(driver)
+    known = release_drivers().get(driver)
     if known is None:
-        return options
+        raise InvalidError(f"driver '{driver}' is not in this release")
     return validate_options(known, options)
 
 
@@ -173,4 +176,4 @@ def _type_error(kind: str, value: object, choices: list[str]) -> str | None:
         return None if value in choices else f"one of {', '.join(choices)} is expected"
     if kind == "str":
         return None if isinstance(value, str) else "text is expected"
-    return None  # a type this Core does not know yet (newer agent): accepted
+    return None

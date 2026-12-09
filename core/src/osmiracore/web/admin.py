@@ -166,7 +166,7 @@ def source_delete(session: SessionDep, bus: BusDep, source_id: str) -> RedirectR
 
 
 def _driver(session: Session, form: SourceForm) -> DriverInfo | None:
-    """Description of the chosen driver, None if no instance reported it."""
+    """Description of the chosen driver, None if not in the release."""
     return catalog.offered_drivers(session).get(form.driver.strip())
 
 

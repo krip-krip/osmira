@@ -31,3 +31,12 @@ jobs:
 
       - name: Tests
         run: uv run pytest
+
+      # The drivers of the release (ADR 0024), shared with the Core.
+      - name: Lint the drivers package
+        working-directory: drivers
+        run: uv run ruff check && uv run ruff format --check
+
+      - name: Test the drivers package
+        working-directory: drivers
+        run: uv run pytest

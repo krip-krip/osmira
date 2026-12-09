@@ -1,6 +1,6 @@
 # 0018 — Declarative camera drivers stored in the Core
 
-- Status: Accepted
+- Status: Superseded by [ADR 0024](0024-drivers-known-per-release.md) (declarative drivers removed)
 - Date: 2026-11-29
 
 ## Context

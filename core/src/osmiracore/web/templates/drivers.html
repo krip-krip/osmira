@@ -5,33 +5,20 @@
   <h1>Drivers</h1>
   <div class="buttons">
     <a class="os-btn os-btn--secondary" href="/profiles">Input profiles</a>
-    <a class="button primary" href="/drivers/new">New driver</a>
   </div>
 </div>
-<p class="hint">
-  Camera drivers written here, as a JSON description of the protocol
-  (requests per command, value encodings, answer checks): nothing is run as
-  code. They are sent to the instances with the sources that use them. Drivers
-  built into the agents (panasonic_aw…) are not listed here: they appear in the
-  source form once an instance reported them. Format: <code>docs/drivers/declarative.md</code>.
-</p>
-{% if not drivers %}
-  <p class="empty">No driver yet. <a href="/drivers/new?example=panasonic_aw_http">Start from the Panasonic example</a>.</p>
-{% else %}
 <div class="scroll">
   <table class="list">
-    <thead><tr><th>Driver</th><th>Can do</th><th>Used by</th><th></th></tr></thead>
+    <thead><tr><th>Camera driver</th><th>Can do</th><th>Used by</th></tr></thead>
     <tbody>
       {% for d in drivers %}
       <tr>
-        <td><a href="/drivers/{{ d.name }}" title="{{ d.name }}">{{ d.label or d.name }}</a></td>
+        <td title="{{ d.name }}">{{ d.label or d.name }}</td>
         <td>{{ d.capabilities|dictsort|selectattr(1)|map("first")|join(", ")|replace("_", " ") }}</td>
         <td>{% for s in d.sources %}<a href="/sources/{{ s }}" title="{{ s }}">{{ source_labels.get(s, s) }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">–</span>{% endfor %}</td>
-        <td class="actions"><a href="/drivers/{{ d.name }}">Edit</a></td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
-{% endif %}
 {% endblock %}

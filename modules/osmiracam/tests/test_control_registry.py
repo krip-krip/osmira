@@ -1,4 +1,5 @@
 import pytest
+from osmira_drivers import CAMERA_DRIVERS, UnknownDriver
 
 from osmiracam.control import drivers
 from osmiracam.control.drivers.base import ControlParams
@@ -33,3 +34,21 @@ def test_a_name_cannot_be_taken_twice():
     with pytest.raises(ValueError, match="already used"):
         drivers.register(Other)
     assert drivers.driver_class("fake") is FakeCamera
+
+
+def test_every_driver_of_the_release_has_its_code_and_back():
+    # ADR 0024: osmira_drivers lists the drivers of the release, this module
+    # holds their code; the two lists are the same.
+    assert [d["name"] for d in drivers.catalog()] == list(CAMERA_DRIVERS)
+
+
+def test_a_driver_takes_its_description_from_the_release():
+    assert FakeCamera.label == CAMERA_DRIVERS["fake"].label
+    assert FakeCamera.options == CAMERA_DRIVERS["fake"].options
+
+
+def test_a_driver_missing_from_the_release_is_refused():
+    with pytest.raises(UnknownDriver):
+
+        class Undescribed(FakeCamera):
+            name = "undescribed"
