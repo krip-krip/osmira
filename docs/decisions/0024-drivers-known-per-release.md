@@ -62,5 +62,16 @@ nodes report: with no agent connected, the driver menu was empty.
 - Deploying means updating the Core and every node together (systemd/CD on
   the roadmap). Sources using a removed declarative driver must be moved to
   a built-in one before the update (`panasonic_aw_http` → `panasonic_aw`).
-- Input drivers (gamepad models) follow next: same package, replacing the
-  copy kept by hand in the Core (`core/src/osmiracore/gamepads/`).
+
+## Input drivers (2026-12-09)
+- The input devices (first the DualShock 4) are described in the same
+  package (`osmira_drivers.inputs`): controls with their evdev codes, how
+  the device is connected, its USB ids and its **default profile**, kept in
+  one place. They replace the two copies kept by hand (module
+  `controllers/ds4.py` and `profiles.py`, Core `gamepads/ds4.py`).
+- The reading code stays in the module (`control/inputs/`); the drawing of
+  each device stays in the Core (`core/src/osmiracore/gamepads/<id>.svg`),
+  as it only serves the profile editor.
+- Camera drivers also say what they were **tested with** (model and
+  firmware) and whether they are **test only** (`fake`: never offered in
+  the interface).

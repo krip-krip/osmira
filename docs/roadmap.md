@@ -162,9 +162,11 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [x] Pilotes connus par release (ADR 0024) : paquet commun `osmira-drivers`
   lu par le Core et les modules, le Core connaît les pilotes sans agent ;
   pilotes déclaratifs retirés (aucune vraie marque n'a pu s'en servir).
-- [ ] Input drivers (modèle DS4) dans `osmira-drivers`, à la place de la
-  copie du Core ; puis nouvelle page Drivers (Camera drivers, Input drivers,
-  Input profiles).
+- [x] Input drivers (modèle DS4, profil par défaut) dans `osmira-drivers`, à
+  la place des copies du module et du Core ; « Tested with » et « test only »
+  pour les camera drivers.
+- [ ] Nouvelle page Drivers (Camera drivers, Input drivers, Input profiles),
+  `fake` et « None » cachés dans l'interface.
 - [ ] Pilote VISCA over IP (multi-marques, focus en vitesse sur la FR7).
 - [ ] Pupitre du fabricant (AW-RP150…) : comme entrée d'Osmira ou en cohabitation.
 - [ ] Modules de tally (mélangeur…).

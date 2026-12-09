@@ -170,8 +170,9 @@ default), `axes` (action, dead zone, curve, inversion, max speed =
 sensitivity, stick or trigger; or source switch for the D-pad) and
 `buttons` (preset, previous/next/n-th source, stop, autofocus, speed). Same
 format as OsmiraCam (`modules/osmiracam/src/osmiracam/control/mapping.py`),
-checked by the Core (`ProfileData`). Gamepad models (controls, drawing,
-default profile): `core/src/osmiracore/gamepads/`.
+checked by the Core (`ProfileData`). `gamepad` is an input driver of the
+release (controls, default profile: `osmira_drivers.inputs`, ADR 0024); its
+drawing is in `core/src/osmiracore/gamepads/`.
 
 ## SourceState (tally and UMD of a source)
 

@@ -34,6 +34,8 @@ def test_api_lists_the_release_with_its_users(instance):
     assert got["sony_cgi"]["sources"] == ["cam1"]
     assert got["sony_cgi"]["options"][3]["name"] == "pan_tilt_max_speed"
     assert got["panasonic_aw"]["nodes"] == ["panelTest"] and got["panasonic_aw"]["sources"] == []
+    assert got["sony_cgi"]["tested_with"] == ["Sony ILME-FR7 (firmware 4.00)"]
+    assert got["fake"]["test_only"] and not got["sony_cgi"]["test_only"]
 
 
 def test_api_one_driver(client):

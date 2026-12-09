@@ -331,7 +331,7 @@ class InputProfile(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     label: Mapped[str]
-    gamepad: Mapped[str]  # gamepad model, osmiracore.gamepads ("ds4")
+    gamepad: Mapped[str]  # input driver of the release, osmira_drivers ("ds4")
     # ProfileData: match, long_press_s, rumble, axes, buttons (docs/api.md).
     data: Mapped[dict[str, Any]] = mapped_column(JSON)
 
