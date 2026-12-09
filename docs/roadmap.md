@@ -162,6 +162,12 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [ ] Agent sous Windows : infos matériel et métriques (CPU, mémoire, réseau,
   processus, uptime) vides car lues dans `/proc` ; piste `psutil` (nouvelle
   dépendance, à valider). Service Windows pour l'agent.
+- [ ] Trouver un moyen plus simple de gérer l'agent sur Windows (démarrer,
+  arrêter, relancer, voir son log) : aujourd'hui lancé à la main par `wmic`
+  depuis SSH (sinon Windows l'arrête à la fermeture de la session) et arrêté
+  par `taskkill /T /F` sur le PID du `cmd` parent ; aucun redémarrage
+  automatique. Pistes à comparer : service Windows, tâche planifiée, outil
+  de l'agent lui-même.
 
 ## Questions ouvertes
 - Origine des pertes SRT MediaMTX → Pi : trouvée le 2026-11-28, c'était le
