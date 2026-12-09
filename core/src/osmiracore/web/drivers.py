@@ -7,7 +7,7 @@ from fastapi import APIRouter, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from osmiracore.api.deps import BusDep, SessionDep
-from osmiracore.services import drivers
+from osmiracore.services import drivers, sources
 from osmiracore.services.errors import ConflictError, InvalidError
 from osmiracore.web.templating import TEMPLATES
 
@@ -21,8 +21,11 @@ def _done() -> RedirectResponse:
 @router.get("/drivers")
 def driver_list(request: Request, session: SessionDep) -> HTMLResponse:
     rows = [drivers.to_out(session, d) for d in drivers.list_drivers(session)]
+    labels = {s.id: s.label for s in sources.list_sources(session)}
     return TEMPLATES.TemplateResponse(
-        request, "drivers.html", {"active": "drivers", "drivers": rows}
+        request,
+        "drivers.html",
+        {"active": "drivers", "drivers": rows, "source_labels": labels},
     )
 
 

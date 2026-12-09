@@ -8,7 +8,7 @@
   {%- elif b is not none -%}{{ b|num(digits) }}{{ unit }}<span class="sub">instance</span>
   {%- else -%}–{%- endif -%}
 {%- endmacro -%}
-{%- macro stn(id) -%}{% if id and id.startswith("?") %}unknown reader {{ id[1:] }}{% else %}{{ id }}{% endif %}{%- endmacro -%}
+{%- macro stn(id) -%}{% if id and id.startswith("?") %}unknown reader {{ id[1:] }}{% else %}{{ names.instance.get(id, id) }}{% endif %}{%- endmacro -%}
 {#- Reloaded every 10 s when the period runs up to now. -#}
 <div id="links" {% if live %}hx-get="/links/table?{{ period.query }}" hx-trigger="every 10s" hx-swap="outerHTML"{% endif %}>
 {% if not groups %}
@@ -29,7 +29,7 @@
     </thead>
     {% for source_id, items in groups %}
     <tbody>
-      <tr class="group"><th colspan="13">{{ cam(source_id) }}{% if source_id %} <span class="muted">{{ source_id }}</span>{% endif %}</th></tr>
+      <tr class="group"><th colspan="13"{% if source_id %} title="{{ source_id }}"{% endif %}>{{ cam(source_id) }}</th></tr>
       {% for x in items %}
       <tr class="{{ 'ended' if not x.active }}">
         <td>
@@ -38,7 +38,7 @@
           {% elif x.kind == "server_instance" %}{{ srv(x.media_instance_id) }} → {{ stn(x.instance_id) }}
           {% else %}{{ cam(x.source_id) }} → {{ stn(x.instance_id) }}{% endif %}</a>
           {% if x.kind == "source_instance" %}<span class="badge">direct</span>{% endif %}
-          {% if x.path %}<span class="sub mono">{{ x.media_instance_id }}/{{ x.path }}</span>{% endif %}
+          {% if x.path %}<span class="sub mono">{{ srv(x.media_instance_id) }}/{{ x.path }}</span>{% endif %}
         </td>
         <td>
           {% if x.active %}<span class="dot online" aria-hidden="true"></span> active

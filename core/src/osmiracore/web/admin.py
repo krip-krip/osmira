@@ -10,7 +10,15 @@ from sqlalchemy.orm import Session
 from osmiracore.api.deps import BusDep, CodecsDep, CollectorDep, SessionDep, SettingsDep
 from osmiracore.models import Instance, Right
 from osmiracore.schemas import DriverInfo
-from osmiracore.services import catalog, input_profiles, instances, mediamtx, nodes, sources
+from osmiracore.services import (
+    catalog,
+    input_profiles,
+    instances,
+    labels,
+    mediamtx,
+    nodes,
+    sources,
+)
 from osmiracore.services import status as heartbeat
 from osmiracore.services.errors import ConflictError, InvalidError, NotFoundError
 from osmiracore.services.nodes import CodecOf
@@ -57,6 +65,8 @@ def source_list(
         {
             "active": "sources",
             "sources": views,
+            # Media servers are instances too: one map gives every label.
+            "instance_labels": {i.id: i.label for i in instances.list_instances(session)},
             "drivers": catalog.offered_drivers(session),
             "driver_warnings": catalog.driver_warnings(session),
         },
@@ -162,7 +172,11 @@ def _driver(session: Session, form: SourceForm) -> DriverInfo | None:
 
 def _control_context(session: Session, form: SourceForm) -> dict[str, object]:
     drivers = catalog.offered_drivers(session)
-    return {"drivers": drivers, "driver": drivers.get(form.driver.strip())}
+    return {
+        "drivers": drivers,
+        "driver": drivers.get(form.driver.strip()),
+        "node_labels": {n.id: n.label for n in nodes.list_nodes(session)},
+    }
 
 
 def _path_context(session: Session, form: SourceForm) -> dict[str, object]:
@@ -447,7 +461,8 @@ def instance_source_save(
         instances.set_right(session, instance_id, source_id, form.to_right(), codec_of)
     except FormErrors as exc:
         session.rollback()
-        errors = [f"{source_id}: {m}" for m in _messages(exc)]
+        source = sources.get_source(session, source_id)
+        errors = [f"{labels.named(source)}: {m}" for m in _messages(exc)]
         context = _sources_context(session, codec_of, instance, errors=errors)
     else:
         bus.sync(session)
@@ -472,7 +487,7 @@ def _sources_context(
 ) -> dict[str, object]:
     """Every source with the instance's right on it."""
     if instance.node_id is None:
-        raise NotFoundError(f"instance '{instance.id}' receives no sources: no rights")
+        raise NotFoundError(f"instance {labels.named(instance)} receives no sources: no rights")
     node = nodes.get_node(session, instance.node_id)
     existing: dict[str, Right] = {
         r.source_id: r for r in instances.list_rights(session, instance.id)

@@ -101,7 +101,8 @@ def test_sources_page_shows_auto_and_received(setup):
     page = setup.get("/sources").text
 
     assert "1920x1080 · 50.0 fps" in page
-    assert "seen by panelTest" in page
+    # The instance by its label, its id on hover.
+    assert '<span class="os-table__sub" title="panelTest">seen by Cadreur 1</span>' in page
 
 
 def test_outdated_database_is_refused_with_a_clear_message(tmp_path):

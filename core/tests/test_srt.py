@@ -401,4 +401,4 @@ def test_source_page_shows_the_codec(setup):
 
     page = client.get("/sources").text
 
-    assert "HEVC" in page and "mtx/cam1" in page
+    assert "HEVC" in page and '<span class="os-table__sub" title="mtx">MediaMTX/cam1' in page

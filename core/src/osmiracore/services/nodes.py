@@ -118,7 +118,7 @@ def update_node(
     used = used_outputs(session, node_id)
     if data.outputs < used:
         raise ConflictError(
-            f"the instances of node '{node.label}' use {used} outputs: "
+            f"the instances of node {labels.named(node)} use {used} outputs: "
             f"change them before lowering outputs to {data.outputs}"
         )
     if data.label is not None:
@@ -139,7 +139,7 @@ def delete_node(session: Session, node_id: str) -> None:
     names = list(session.scalars(select(Instance.label).where(Instance.node_id == node_id)))
     if names:
         raise ConflictError(
-            f"node '{node.label}' runs {', '.join(names)}: move or delete them first"
+            f"node {labels.named(node)} runs {', '.join(names)}: move or delete them first"
         )
     session.delete(node)
     session.commit()

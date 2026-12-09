@@ -99,7 +99,7 @@ def test_name_of_a_builtin_driver_is_refused(instance):
     response = create(instance, {**DEFINITION, "name": "panasonic_aw"})
 
     assert response.status_code == 409
-    assert "built into a module (nodes panelTest)" in response.json()["detail"]
+    assert "built into a module (nodes “Cadreur 1” (panelTest))" in response.json()["detail"]
 
 
 def test_update_keeps_the_name(client):
@@ -120,7 +120,7 @@ def test_used_driver_cannot_be_deleted(client):
     client.delete("/api/sources/cam1")
     deleted = client.delete(f"/api/drivers/{NAME}")
 
-    assert refused.status_code == 409 and "used by cam1" in refused.json()["detail"]
+    assert refused.status_code == 409 and "used by “CAM 1” (cam1)" in refused.json()["detail"]
     assert deleted.status_code == 204
     assert client.get(f"/api/drivers/{NAME}").status_code == 404
 

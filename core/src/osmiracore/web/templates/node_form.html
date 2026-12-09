@@ -51,11 +51,11 @@
     <p class="note">Reported by agent {{ catalog.agent_version or "?" }}, last received {{ catalog.received_at }} UTC.</p>
     <dl class="facts">
       <dt>Camera drivers</dt>
-      <dd>{% for d in c.drivers %}{{ d.label or d.name }} <code>{{ d.name }}</code>{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</dd>
+      <dd>{% for d in c.drivers %}<span title="{{ d.name }}">{{ d.label or d.name }}</span>{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</dd>
       <dt>Input types</dt>
-      <dd>{% for i in c.inputs %}{{ i.label or i.name }} <code>{{ i.name }}</code>{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</dd>
+      <dd>{% for i in c.inputs %}<span title="{{ i.name }}">{{ i.label or i.name }}</span>{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</dd>
       <dt>Gamepad models</dt>
-      <dd>{% for g in c.gamepads %}{{ g.label or g.id }} <code>{{ g.id }}</code>{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</dd>
+      <dd>{% for g in c.gamepads %}<span title="{{ g.id }}">{{ g.label or g.id }}</span>{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</dd>
     </dl>
   {% else %}
     <p class="empty">Not reported yet: the agent sends it with its status.</p>
@@ -63,7 +63,7 @@
 </section>
 
 <form method="post" action="/nodes/{{ form.id }}/delete" class="danger-zone"
-      onsubmit="return confirm('Delete node {{ form.id }}?')">
+      onsubmit="return confirm('Delete this node?')">
   <button type="submit" class="danger">Delete this node</button>
   <small>Refused while instances run on it.</small>
 </form>

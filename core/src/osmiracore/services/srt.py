@@ -385,7 +385,7 @@ async def exposed_media(
     seconds_since = None
     if server.node_id is not None:
         if state is None or state.read_at is None:
-            return _not_exposed(server, f"no report from the agent of node {server.node_id} yet")
+            return _not_exposed(server, "no report from the agent of its node yet")
         if not state.reachable:
             return _not_exposed(server, state.last_error)
         now = time.time() if now is None else now

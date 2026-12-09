@@ -25,7 +25,7 @@
           <a class="os-table__name" href="/sources/{{ c.id }}" title="{{ c.id }}">{{ c.label }}</a>
         </td>
         <td>
-          {% if m.path == "media_server" %}<a href="/media-servers/{{ m.media_instance_id }}/media">{{ m.media_instance_id }}</a> / {{ m.stream_id or "?" }}
+          {% if m.path == "media_server" %}<a href="/media-servers/{{ m.media_instance_id }}/media" title="{{ m.media_instance_id }}">{{ instance_labels.get(m.media_instance_id, m.media_instance_id) }}</a> / {{ m.stream_id or "?" }}
           {% else %}Direct · {{ m.mode }}{% if m.host or m.port %} {{ m.host or "" }}:{{ m.port or "" }}{% endif %}{% endif %}
           <span class="os-table__sub os-mono">{{ m.srt_url }}</span>
           {% if m.srt_url_overridden %}
@@ -39,17 +39,17 @@
         <td>
           {% if r %}
             {% if src and src.codec %}{{ src.codec|upper }} {% endif %}{% if r.width and r.height %}{{ r.width }}x{{ r.height }} · {% endif %}{{ "%.1f"|format(r.fps) }} fps
-            <span class="os-table__sub">seen by {{ r.instance_id }}</span>
+            <span class="os-table__sub" title="{{ r.instance_id }}">seen by {{ instance_labels.get(r.instance_id, r.instance_id) }}</span>
           {% elif src %}
             {{ (src.codec or "")|upper }} {% if src.width and src.height %}{{ src.width }}x{{ src.height }}{% endif %}
-            <span class="os-table__sub">{{ src.media_instance_id }}/{{ src.path }}{% if not src.ready %} · not ready{% endif %}</span>
+            <span class="os-table__sub" title="{{ src.media_instance_id }}">{{ instance_labels.get(src.media_instance_id, src.media_instance_id) }}/{{ src.path }}{% if not src.ready %} · not ready{% endif %}</span>
           {% else %}<span class="os-table__sub">Nothing received</span>{% endif %}
           {% if c.warnings %}<span class="os-table__badges">{% for w in c.warnings %}{{ ui.badge("warning", w) }}{% endfor %}</span>{% endif %}
         </td>
         <td>
           {% if c.control.driver == "none" %}<span class="os-table__sub">Not a camera</span>
           {% else %}{% set d = drivers.get(c.control.driver) %}
-            <span {% if d %}title="{{ d.label }}"{% endif %}>{{ c.control.driver }}</span>
+            <span title="{{ c.control.driver }}">{{ d.label if d and d.label else c.control.driver }}</span>
             <span class="os-table__sub os-mono">{{ c.control.host or "" }}</span>
           {% endif %}
           {% set dw = driver_warnings.get(c.id, []) %}

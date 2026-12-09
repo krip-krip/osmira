@@ -34,7 +34,13 @@ label change, the id would still carry the old name and mislead.
   the same in the interface.
 - **Interface**: the label everywhere, the id on hover (`title`); in each
   object's form, the id as a read-only value with a **Copy** button. The web
-  forms never ask an id.
+  forms never ask an id. This holds wherever an object is named: tables,
+  "seen by", "used by", links, page titles and breadcrumbs. Drivers follow
+  the same rule: their label, their technical name on hover. Input profiles
+  keep a typed id for now (reviewed with the Drivers page).
+- **Messages** of the Core (API and web) name an object by its label then its
+  id: `instance “Cadreur 1” (ins-35vy69) has no output 3`. Readable by a
+  person, and the id stays for scripts and logs.
 - **API**: `id` is optional on creation; absent, the Core generates it. Tests
   and scripts may still give one (same format rules as before).
 - Lists are sorted by label (case ignored), no longer by id.

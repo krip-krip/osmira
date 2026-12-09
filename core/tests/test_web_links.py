@@ -98,8 +98,9 @@ def test_links_page_lists_every_kind(setup):
     page = setup.get("/links").text
 
     assert "CAM 1 → MediaMTX régie" in page
-    assert "MediaMTX régie → panelTest" in page
-    assert "CAM 5 → panelTest" in page and ">direct<" in page
+    # Instances by their label, never their id.
+    assert "MediaMTX régie → Cadreur 1" in page
+    assert "CAM 5 → Cadreur 1" in page and ">direct<" in page
     assert "5.00 %" in page  # 50 lost of 1000
     assert 'class="bad">3<' in page  # dropped packets stand out
     assert "3 links" in page
@@ -127,7 +128,7 @@ def test_detail_page(setup):
         "/links/detail", params={"id": "server_instance|mtx|cam1|panelTest", "period": "1h"}
     ).text
 
-    assert "MediaMTX régie → panelTest" in page
+    assert "MediaMTX régie → Cadreur 1" in page
     assert "/api/links/series?id=server_instance%7Cmtx%7Ccam1%7CpanelTest" in page
     assert 'data-chart="rtt"' in page and 'data-chart="fps"' in page
     assert "/static/uPlot.iife.min.js" in page

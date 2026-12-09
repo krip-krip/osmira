@@ -9,8 +9,8 @@ from fastapi import APIRouter, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from osmiracore.api.deps import BusDep, CollectorDep, SessionDep
-from osmiracore.models import NodeStatus
-from osmiracore.services import instances, mediamtx, nodes, sources, srt
+from osmiracore.models import Node, NodeStatus
+from osmiracore.services import instances, labels, mediamtx, nodes, sources, srt
 from osmiracore.services.errors import ConflictError, NotFoundError
 from osmiracore.services.mediamtx import MediaMtxServer
 from osmiracore.web.forms import FormError, MediaServerForm
@@ -100,12 +100,14 @@ def _detect_by_agent(
         return "not detected: SRT disabled in MediaMTX", False
     row = session.get(NodeStatus, form.node_id)
     addresses = [a for a in (row.payload.get("addresses") or [] if row else []) if _routable(a)]
+    node = session.get(Node, form.node_id)
+    name = labels.named(node) if node else form.node_id
     if not addresses:
-        return f"MediaMTX listens on port {port}: type the address of node {form.node_id}", False
+        return f"MediaMTX listens on port {port}: type the address of node {name}", False
     form.srt_address = f"{addresses[0]}:{port}"
     others = ", ".join(addresses[1:])
     hint = f" (other addresses of the node: {others})" if others else ""
-    return f"port {port} from MediaMTX, address of node {form.node_id}{hint}", True
+    return f"port {port} from MediaMTX, address of node {name}{hint}", True
 
 
 def _routable(address: str) -> bool:
@@ -130,8 +132,17 @@ async def server_media(
         sources.sources_of_server(session, server_id),
         collector.states.get(server_id),
     )
+    node = nodes.get_node(session, server.node_id) if server.node_id else None
     return TEMPLATES.TemplateResponse(
-        request, "media_exposed.html", {"active": "media", "server": server, "found": found}
+        request,
+        "media_exposed.html",
+        {
+            "active": "media",
+            "server": server,
+            "node": node,
+            "found": found,
+            "source_labels": {s.id: s.label for s in sources.list_sources(session)},
+        },
     )
 
 
@@ -147,7 +158,9 @@ async def server_path_options(
         sources.sources_of_server(session, server_id),
         collector.states.get(server_id),
     )
-    return TEMPLATES.TemplateResponse(request, "_path_options.html", {"found": found})
+    return TEMPLATES.TemplateResponse(
+        request, "_path_options.html", {"found": found, "server": server}
+    )
 
 
 @router.get("/media-servers/{server_id}")

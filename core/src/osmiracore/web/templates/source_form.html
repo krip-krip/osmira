@@ -55,7 +55,7 @@
                   hx-target="#driver-options" hx-swap="outerHTML">
             <option value="none" {% if form.driver == "none" %}selected{% endif %}>None (no PTZ control)</option>
             {% for d in drivers.values() %}
-              <option value="{{ d.name }}" {% if form.driver == d.name %}selected{% endif %}>{{ d.label or d.name }} · {{ d.name }}{% if d.declarative %} (Core){% endif %}</option>
+              <option value="{{ d.name }}" title="{{ d.name }}" {% if form.driver == d.name %}selected{% endif %}>{{ d.label or d.name }}{% if d.declarative %} (Core){% endif %}</option>
             {% endfor %}
             {% if form.driver != "none" and form.driver not in drivers %}
               <option value="{{ form.driver }}" selected>{{ form.driver }} (not reported by any instance)</option>

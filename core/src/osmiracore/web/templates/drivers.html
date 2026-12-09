@@ -20,14 +20,13 @@
 {% else %}
 <div class="scroll">
   <table class="list">
-    <thead><tr><th>Name</th><th>Label</th><th>Can do</th><th>Used by</th><th></th></tr></thead>
+    <thead><tr><th>Driver</th><th>Can do</th><th>Used by</th><th></th></tr></thead>
     <tbody>
       {% for d in drivers %}
       <tr>
-        <td class="mono"><a href="/drivers/{{ d.name }}">{{ d.name }}</a></td>
-        <td>{{ d.label }}</td>
+        <td><a href="/drivers/{{ d.name }}" title="{{ d.name }}">{{ d.label or d.name }}</a></td>
         <td>{{ d.capabilities|dictsort|selectattr(1)|map("first")|join(", ")|replace("_", " ") }}</td>
-        <td>{% for s in d.sources %}<a href="/sources/{{ s }}">{{ s }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">–</span>{% endfor %}</td>
+        <td>{% for s in d.sources %}<a href="/sources/{{ s }}" title="{{ s }}">{{ source_labels.get(s, s) }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">–</span>{% endfor %}</td>
         <td class="actions"><a href="/drivers/{{ d.name }}">Edit</a></td>
       </tr>
       {% endfor %}
