@@ -16,14 +16,41 @@ def reported(client):
 def test_menu_offers_the_drivers_of_the_release(reported):
     page = reported.get("/sources/new").text
     assert '<option value="panasonic_aw"' in page and "Panasonic AW (HTTP)" in page
-    assert '<option value="fake"' in page
-    assert '<option value="none" selected' in page
+    # No "none" (the Controllable box says it) and no test-only driver.
+    assert '<option value="fake"' not in page and '<option value="none"' not in page
+    assert '<option value="" selected></option>' in page
 
 
 def test_menu_without_any_catalog(client):
     page = client.get("/sources/new").text
 
-    assert 'value="none" selected' in page and '<option value="sony_cgi"' in page
+    assert '<option value="" selected></option>' in page and '<option value="sony_cgi"' in page
+
+
+def test_controllable_without_driver_is_refused(reported):
+    response = reported.post("/sources/new", data={**SOURCE_FORM, "driver": ""})
+    assert response.status_code == 422
+    assert "choose a driver" in response.text
+
+
+def test_not_controllable_saves_no_driver(reported):
+    form = {k: v for k, v in SOURCE_FORM.items() if k != "controllable"}
+    response = reported.post("/sources/new", data={**form, "driver": ""}, follow_redirects=False)
+    assert response.status_code == 303
+    assert reported.get("/api/sources/cam1").json()["control"]["driver"] == "none"
+
+
+def test_a_source_already_on_a_test_driver_keeps_it(reported):
+    reported.post(
+        "/api/sources",
+        json={
+            "id": "cam1",
+            "label": "CAM 1",
+            "media": {"srt_url": "srt://m"},
+            "control": {"driver": "fake"},
+        },
+    )
+    assert '<option value="fake" title="fake" selected' in reported.get("/sources/cam1").text
 
 
 def test_option_fields_follow_the_driver(reported):

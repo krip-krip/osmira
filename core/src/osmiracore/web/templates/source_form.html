@@ -53,11 +53,11 @@
                          info="Camera drivers of this release (Drivers page).") %}
           <select id="driver" name="driver" hx-post="/sources/driver-options" hx-include="closest form"
                   hx-target="#driver-options" hx-swap="outerHTML">
-            <option value="none" {% if form.driver == "none" %}selected{% endif %}>None (no PTZ control)</option>
-            {% for d in drivers.values() %}
+            <option value="" {% if form.driver in ("", "none") %}selected{% endif %}></option>
+            {% for d in drivers.values() if not d.test_only or form.driver == d.name %}
               <option value="{{ d.name }}" title="{{ d.name }}" {% if form.driver == d.name %}selected{% endif %}>{{ d.label or d.name }}</option>
             {% endfor %}
-            {% if form.driver != "none" and form.driver not in drivers %}
+            {% if form.driver not in ("", "none") and form.driver not in drivers %}
               <option value="{{ form.driver }}" selected>{{ form.driver }} (not in this release)</option>
             {% endif %}
           </select>

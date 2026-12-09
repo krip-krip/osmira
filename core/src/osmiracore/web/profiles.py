@@ -15,9 +15,9 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from markupsafe import Markup
 
 from osmiracore.api.deps import BusDep, SessionDep
-from osmiracore.gamepads import GamepadModel, drawing, get_model, models
+from osmiracore.gamepads import GamepadModel, drawing, get_model
 from osmiracore.schemas import InputProfileCreate, InputProfileUpdate
-from osmiracore.services import input_profiles, instances
+from osmiracore.services import input_profiles
 from osmiracore.services.errors import ConflictError, NotFoundError
 from osmiracore.web.admin import _done, _messages
 from osmiracore.web.forms import FormError, _validate
@@ -160,18 +160,9 @@ def _numbers(data: dict[str, Any]) -> dict[str, Any]:
 
 
 @router.get("/profiles")
-def profile_list(request: Request, session: SessionDep) -> HTMLResponse:
-    rows = [input_profiles.to_out(session, p) for p in input_profiles.list_profiles(session)]
-    return TEMPLATES.TemplateResponse(
-        request,
-        "profiles.html",
-        {
-            "active": "profiles",
-            "profiles": rows,
-            "gamepads": models(),
-            "instance_labels": {i.id: i.label for i in instances.list_instances(session)},
-        },
-    )
+def profile_list() -> RedirectResponse:
+    """The profiles are listed on the Drivers page."""
+    return _done("/drivers")
 
 
 @router.get("/profiles/new")
@@ -205,7 +196,7 @@ async def profile_create(request: Request, session: SessionDep, bus: BusDep) -> 
         session.rollback()
         return _editor(request, model, values, is_new=True, errors=_messages(exc))
     bus.sync(session)
-    return _done("/profiles")
+    return _done("/drivers")
 
 
 @router.get("/profiles/{profile_id}")
@@ -234,14 +225,14 @@ async def profile_update(
         session.rollback()
         return _editor(request, model, values, is_new=False, errors=_messages(exc))
     bus.sync(session)  # instances using it reload their configuration
-    return _done("/profiles")
+    return _done("/drivers")
 
 
 @router.post("/profiles/{profile_id}/delete")
 def profile_delete(session: SessionDep, bus: BusDep, profile_id: str) -> RedirectResponse:
     input_profiles.delete_profile(session, profile_id)
     bus.sync(session)
-    return _done("/profiles")
+    return _done("/drivers")
 
 
 async def _form_values(request: Request) -> dict[str, str]:

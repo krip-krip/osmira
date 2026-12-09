@@ -103,7 +103,12 @@ class SourceForm(BaseModel):
         return _validate(SourceCreate, {"id": self.id.strip() or None, **self._body(driver)})
 
     def _driver_name(self) -> str:
-        return (self.driver.strip() or "none") if self.controllable else "none"
+        if not self.controllable:
+            return "none"
+        name = self.driver.strip()
+        if name in ("", "none"):
+            raise FormError(["Driver: choose a driver (or uncheck Controllable)"])
+        return name
 
     def _options(self, driver: DriverInfo | None) -> dict[str, Any]:
         if self._driver_name() == "none":

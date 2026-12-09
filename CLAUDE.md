@@ -91,7 +91,10 @@ polices dans `static/fonts/`) : modifier la référence puis recopier ;
    Tally and UMD, Drivers ; puis, séparés en bas : Metrics, Core setup, API.
    Pas de page Overview pour l'instant (peut-être plus tard). **Pas de
    page Instances** : la page Nodes affiche chaque node avec ses instances
-   (composant `NodeGroup`).
+   (composant `NodeGroup`). **Pas de page Profiles** : la page Drivers
+   montre Camera drivers, Input drivers (lecture seule, ceux de la
+   release) et Input profiles ; les drivers de test (`fake`) n'apparaissent
+   jamais dans l'interface.
 5. Le Core ne reçoit pas de vidéo : aucune vignette ni zone vidéo. Les
    sorties s'affichent sous forme de données (`OutputTile`).
 6. Champs de formulaire : jamais d'exemple pré-rempli ni de placeholder ;
