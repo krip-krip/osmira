@@ -4,8 +4,7 @@ import copy
 
 import pytest
 from conftest import add_node_instance, instance_config
-
-from osmiracore.gamepads.ds4 import DS4
+from osmira_drivers.inputs import DS4
 
 INSTANCE = {"id": "panelTest", "label": "Cadreur 1", "max_decoders": 4, "outputs": 2}
 CONFIG_URL = "/api/nodes/panelTest/config"

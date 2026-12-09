@@ -290,9 +290,10 @@ Fait (D2) : le catalogue part à chaque signal de vie (environ 4 Ko) ; table
 `station_catalog`, `GET /api/catalog` et `GET /api/stations/{id}/catalog`
 (`api.md`). Les options sont vérifiées d'après la description du pilote quand
 il est connu ; un pilote qu'aucun poste n'a annoncé garde ses options en JSON
-libre. Les modèles de manette du catalogue sont gardés et affichés ; l'éditeur
-de profils utilise encore le modèle du Core (`core/src/osmiracore/gamepads/`, qui porte
-le dessin).
+libre. Depuis l'ADR 0024, les modèles de manette (input drivers : contrôles,
+codes, profil par défaut) sont décrits dans `osmira-drivers`, comme les
+pilotes de caméra ; le Core ne garde que le dessin
+(`core/src/osmiracore/gamepads/`).
 
 ## Configuration reçue par le poste
 

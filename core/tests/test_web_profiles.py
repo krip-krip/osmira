@@ -3,8 +3,8 @@
 import copy
 
 from conftest import add_node_instance
+from osmira_drivers.inputs import DS4
 
-from osmiracore.gamepads.ds4 import DS4
 from osmiracore.schemas import ProfileData
 from osmiracore.web.profiles import to_data, to_values
 

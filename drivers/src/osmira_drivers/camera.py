@@ -38,6 +38,10 @@ class CameraDriverInfo:
     label: str  # shown in the Core
     capabilities: Capabilities
     options: tuple[OptionSpec, ...] = ()
+    # Models and firmware the driver was checked on (docs/drivers/).
+    tested_with: tuple[str, ...] = ()
+    # For tests and demonstrations only: never offered in the Core's interface.
+    test_only: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         """JSON form, as in the Core's API and the nodes' catalogs."""
@@ -46,6 +50,8 @@ class CameraDriverInfo:
             "label": self.label,
             "capabilities": asdict(self.capabilities),
             "options": [asdict(option) for option in self.options],
+            "tested_with": list(self.tested_with),
+            "test_only": self.test_only,
         }
 
 
@@ -78,18 +84,21 @@ _DRIVERS = (
                 default=10000,
             ),
         ),
+        tested_with=("Canon CR-N300 (firmware 1.1.1)",),
     ),
     CameraDriverInfo(
         name="fake",
         label="Fake camera (tests)",
         capabilities=_FULL,
         options=(OptionSpec("fail", "int", "Commands to refuse first", default=0),),
+        test_only=True,
     ),
     CameraDriverInfo(
         name="panasonic_aw",
         label="Panasonic AW (HTTP)",
         capabilities=_FULL,
         options=(_MIN_INTERVAL, _TIMEOUT, _AUTH),
+        tested_with=("Panasonic AW-UE150 (firmware 3.20)",),
     ),
     CameraDriverInfo(
         name="sony_cgi",
@@ -114,6 +123,7 @@ _DRIVERS = (
                 default=5120,
             ),
         ),
+        tested_with=("Sony ILME-FR7 (firmware 4.00)",),
     ),
 )
 

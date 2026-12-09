@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from markupsafe import Markup
 
 from osmiracore.api.deps import BusDep, SessionDep
-from osmiracore.gamepads import GamepadModel, get_model, models
+from osmiracore.gamepads import GamepadModel, drawing, get_model, models
 from osmiracore.schemas import InputProfileCreate, InputProfileUpdate
 from osmiracore.services import input_profiles, instances
 from osmiracore.services.errors import ConflictError, NotFoundError
@@ -271,7 +271,7 @@ def _editor(
         {
             "active": "profiles",
             "model": model,
-            "svg": Markup(model.svg()),  # our own file, not user input
+            "svg": Markup(drawing(model.id)),  # our own file, not user input
             "values": values,
             "is_new": is_new,
             "errors": errors or [],

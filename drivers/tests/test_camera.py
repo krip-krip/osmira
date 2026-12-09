@@ -34,3 +34,10 @@ def test_option_names_are_unique_and_choices_hold_the_default():
 def test_unknown_driver():
     with pytest.raises(UnknownDriver):
         camera_driver("nope")
+
+
+def test_brands_say_what_they_were_tested_with():
+    for name in ("panasonic_aw", "sony_cgi", "canon_wvhttp"):
+        assert CAMERA_DRIVERS[name].tested_with, name
+    assert CAMERA_DRIVERS["fake"].test_only
+    assert not any(d.test_only for n, d in CAMERA_DRIVERS.items() if n != "fake")

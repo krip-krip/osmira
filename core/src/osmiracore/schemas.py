@@ -587,6 +587,9 @@ class DriverInfo(LenientModel):
     label: str = ""
     capabilities: dict[str, Any] = Field(default_factory=dict)
     options: list[DriverOption] = Field(default_factory=list)
+    # Models and firmware it was checked on; hidden from the interface if test_only.
+    tested_with: list[str] = Field(default_factory=list)
+    test_only: bool = False
 
 
 class InputInfo(LenientModel):
