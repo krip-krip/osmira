@@ -75,7 +75,7 @@ def _check_fits(
     outputs = data.outputs or 0
     if used + outputs > node.outputs:
         raise ConflictError(
-            f"node '{node.label}' has {node.outputs} outputs, {used} already used by its "
+            f"node {labels.named(node)} has {node.outputs} outputs, {used} already used by its "
             f"other instances: {outputs} more do not fit"
         )
     # Decoders are not counted: each instance decodes a window of its sources (ADR 0022).
@@ -114,7 +114,7 @@ def update_instance(
     instance = get_instance(session, instance_id)
     if data.module != instance.module:
         raise ConflictError(
-            f"instance '{instance_id}' runs module {instance.module}: a module cannot "
+            f"instance {labels.named(instance)} runs module {instance.module}: a module cannot "
             "change, delete the instance and create a new one"
         )
     labels.check_free(session, Instance, data.label, "instance", instance_id)
@@ -141,10 +141,10 @@ def delete_instance(session: Session, instance_id: str) -> None:
     """Delete an instance; its rights go with it (ON DELETE CASCADE). A media
     server used by sources is kept; its recorded samples stay (history)."""
     instance = get_instance(session, instance_id)
-    users = [s.id for s in sources.sources_of_server(session, instance_id)]
+    users = [labels.named(s) for s in sources.sources_of_server(session, instance_id)]
     if users:
         raise ConflictError(
-            f"media server '{instance_id}' is used by sources {', '.join(users)}: "
+            f"media server {labels.named(instance)} is used by sources {', '.join(users)}: "
             "change their source first"
         )
     session.delete(instance)
@@ -176,7 +176,8 @@ def set_right(
     get_source(session, source_id)  # 404 if missing
     if instance.module not in RECEIVING_MODULES or instance.node_id is None:
         raise ConflictError(
-            f"instance '{instance_id}' (module {instance.module}) receives no sources: no rights"
+            f"instance {labels.named(instance)} (module {instance.module}) receives no sources: "
+            "no rights"
         )
 
     taken = session.scalar(
@@ -188,7 +189,8 @@ def set_right(
     )
     if taken is not None:
         raise ConflictError(
-            f"position {data.position} on instance '{instance_id}' is already used by '{taken}'"
+            f"position {data.position} on instance {labels.named(instance)} is already used "
+            f"by {labels.named(get_source(session, taken))}"
         )
 
     # No decoder count: the instance decodes a window of its sources (ADR 0022).

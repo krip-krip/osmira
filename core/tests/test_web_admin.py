@@ -230,7 +230,11 @@ def test_edit_instance_and_refuse_bad_values(client):
 
     assert ok.status_code == 200  # after the redirect
     assert bad.status_code == 422 and "outputs:" in bad.text
-    assert too_many.status_code == 422 and "node &#39;Pi 1&#39; has 2 outputs" in too_many.text
+    assert (
+        too_many.status_code == 422
+        and "node “Pi 1” (" in too_many.text
+        and "has 2 outputs" in too_many.text
+    )
     assert disabled.status_code == 200
     assert client.get("/api/instances/panelTest").json()["enabled"] is False
 
@@ -323,7 +327,7 @@ def test_refused_change_shows_the_reason_and_the_stored_row(setup):
 
     taken = save_right(setup, "cam2", position="1", control="true")  # position used by cam1
 
-    assert "already used by &#39;cam1&#39;" in taken.text
+    assert "already used by “CAM 1” (cam1)" in taken.text
     assert len(rights(setup)) == 1
 
 

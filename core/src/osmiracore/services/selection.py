@@ -12,18 +12,21 @@ from osmiracore.schemas import (
     OutputSelection,
     PlayerOutput,
 )
-from osmiracore.services import instances, sources
+from osmiracore.services import instances, labels, sources
 from osmiracore.services.errors import ConflictError, NotFoundError
 
 
 def set_selection(session: Session, instance_id: str, output: int, source_id: str) -> None:
     instance = instances.get_instance(session, instance_id)
-    sources.get_source(session, source_id)
+    source = sources.get_source(session, source_id)
     if not 1 <= output <= instance.outputs:
-        raise NotFoundError(f"instance '{instance_id}' has no output {output}")
+        raise NotFoundError(f"instance {labels.named(instance)} has no output {output}")
     right = session.get(Right, (instance_id, source_id))
     if right is None or not right.view:
-        raise ConflictError(f"instance '{instance_id}' has no 'view' right on source '{source_id}'")
+        raise ConflictError(
+            f"instance {labels.named(instance)} has no 'view' right on source "
+            f"{labels.named(source)}"
+        )
 
     selection = session.get(Selection, (instance_id, output))
     if selection is None:

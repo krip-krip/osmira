@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}{{ "New driver" if is_new else driver.name }}{% endblock %}
+{% block title %}{{ "New driver" if is_new else driver.label or driver.name }}{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="/drivers">Drivers</a> /</p>
-<h1>{{ "New driver" if is_new else "Driver " ~ driver.name }}</h1>
+<h1{% if not is_new %} title="{{ driver.name }}"{% endif %}>{{ "New driver" if is_new else driver.label or driver.name }}</h1>
 {% include "_errors.html" %}
 <form method="post" class="form">
   <fieldset>
@@ -34,7 +34,7 @@
 </form>
 {% if driver %}
 <form method="post" action="/drivers/{{ driver.name }}/delete" class="danger-zone"
-      onsubmit="return confirm('Delete driver {{ driver.name }}?')">
+      onsubmit="return confirm('Delete this driver?')">
   <button type="submit" class="danger">Delete this driver</button>
 </form>
 {% endif %}

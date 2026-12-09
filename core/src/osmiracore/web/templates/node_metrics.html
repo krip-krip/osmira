@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}{{ node.id }} · metrics{% endblock %}
+{% block title %}{{ node.label }} · metrics{% endblock %}
 {% block head %}
   <link rel="stylesheet" href="{{ static_url("uPlot.min.css") }}">
   <script src="{{ static_url("uPlot.iife.min.js") }}" defer></script>
   <script src="{{ static_url("node_metrics.js") }}" defer></script>
 {% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/nodes">Nodes</a> / <a href="/nodes/{{ node.id }}">{{ node.id }}</a> /</p>
-<h1>{{ node.label }} <span class="muted">{{ node.id }}</span>: system</h1>
+<p class="crumbs"><a href="/nodes">Nodes</a> / <a href="/nodes/{{ node.id }}" title="{{ node.id }}">{{ node.label }}</a> /</p>
+<h1 title="{{ node.id }}">{{ node.label }}: system</h1>
 {% include "_period.html" %}
 {% set l = latest %}{% set s = summary %}
 {% if not l %}

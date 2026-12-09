@@ -17,7 +17,7 @@ from markupsafe import Markup
 from osmiracore.api.deps import BusDep, SessionDep
 from osmiracore.gamepads import GamepadModel, get_model, models
 from osmiracore.schemas import InputProfileCreate, InputProfileUpdate
-from osmiracore.services import input_profiles
+from osmiracore.services import input_profiles, instances
 from osmiracore.services.errors import ConflictError, NotFoundError
 from osmiracore.web.admin import _done, _messages
 from osmiracore.web.forms import FormError, _validate
@@ -165,7 +165,12 @@ def profile_list(request: Request, session: SessionDep) -> HTMLResponse:
     return TEMPLATES.TemplateResponse(
         request,
         "profiles.html",
-        {"active": "profiles", "profiles": rows, "gamepads": models()},
+        {
+            "active": "profiles",
+            "profiles": rows,
+            "gamepads": models(),
+            "instance_labels": {i.id: i.label for i in instances.list_instances(session)},
+        },
     )
 
 

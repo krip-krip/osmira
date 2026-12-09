@@ -120,7 +120,7 @@ def test_used_driver_cannot_be_deleted(client):
     client.delete("/api/sources/cam1")
     deleted = client.delete(f"/api/drivers/{NAME}")
 
-    assert refused.status_code == 409 and "used by cam1" in refused.json()["detail"]
+    assert refused.status_code == 409 and "used by “CAM 1” (cam1)" in refused.json()["detail"]
     assert deleted.status_code == 204
     assert client.get(f"/api/drivers/{NAME}").status_code == 404
 

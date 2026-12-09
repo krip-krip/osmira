@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from osmiracore import driver_format
 from osmiracore.models import Driver, Source
 from osmiracore.schemas import DriverOut
-from osmiracore.services import catalog
+from osmiracore.services import catalog, labels
 from osmiracore.services.errors import ConflictError, InvalidError, NotFoundError
 
 EXAMPLES_DIR = Path(__file__).parent.parent / "driver_examples"
@@ -103,10 +103,12 @@ def update_driver(session: Session, name: str, definition: object) -> Driver:
 
 def delete_driver(session: Session, name: str) -> None:
     driver = get_driver(session, name)
-    users = list(session.scalars(select(Source.id).where(Source.control_driver == name)))
-    if users:
+    users = session.scalars(select(Source).where(Source.control_driver == name))
+    names = sorted(labels.named(s) for s in users)
+    if names:
         raise ConflictError(
-            f"driver '{name}' is used by {', '.join(sorted(users))}: change their driver first"
+            f"driver “{driver.label}” ({name}) is used by {', '.join(names)}: "
+            "change their driver first"
         )
     session.delete(driver)
     session.commit()

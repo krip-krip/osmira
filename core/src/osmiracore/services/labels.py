@@ -7,6 +7,11 @@ from osmiracore.db import Base
 from osmiracore.services.errors import ConflictError
 
 
+def named(obj: object) -> str:
+    """How messages name an object: its label, then its id (“Cadreur 1” (ins-35vy69))."""
+    return f"“{obj.label}” ({obj.id})"  # type: ignore[attr-defined]
+
+
 def check_free(
     session: Session, model: type[Base], label: str, kind: str, own_id: str | None = None
 ) -> None:

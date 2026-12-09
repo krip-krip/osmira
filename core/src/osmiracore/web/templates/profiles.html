@@ -23,7 +23,7 @@
       <td>{{ p.label }}</td>
       <td>{{ gamepads[p.gamepad].label if p.gamepad in gamepads else p.gamepad }}</td>
       <td>{% set on = [] %}{% if p.data.rumble.camera_error %}{% set _ = on.append("error") %}{% endif %}{% if p.data.rumble.preset_store %}{% set _ = on.append("store") %}{% endif %}{% if p.data.rumble.preset_recall %}{% set _ = on.append("recall") %}{% endif %}{{ on | join(", ") if on else "off" }}</td>
-      <td>{% for s in p.instances %}<a class="instance-id" href="/instances/{{ s }}">{{ s }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</td>
+      <td>{% for s in p.instances %}<a href="/instances/{{ s }}" title="{{ s }}">{{ instance_labels.get(s, s) }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</td>
       <td><a class="button" href="/profiles/new?copy_of={{ p.id }}">Duplicate</a></td>
     </tr>
   {% endfor %}

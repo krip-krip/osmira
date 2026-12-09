@@ -298,7 +298,7 @@ def test_path_options_come_from_mediamtx(client, mtx):
     options = client.get("/media-servers/mtx/path-options").text
 
     assert '<option value="cam1">' in options and "HEVC 1920x1080" in options
-    assert "3 paths on mtx" in options
+    assert '3 paths on <span title="mtx">MediaMTX</span>' in options
 
 
 def test_exposed_media_page_offers_to_create_sources(client, mtx):
@@ -333,7 +333,7 @@ def test_deleting_a_used_server_from_the_page_explains_why(client, mtx):
     response = client.post("/media-servers/mtx/delete")
 
     assert response.status_code == 422
-    assert "used by sources cam1" in response.text
+    assert "used by sources “CAM1” (cam1)" in response.text
 
 
 def test_path_list_loader_has_its_own_target(client, mtx):

@@ -12,6 +12,7 @@ from osmiracore.schemas import (
     InstanceControlOut,
     ProfileData,
 )
+from osmiracore.services import labels
 from osmiracore.services.errors import ConflictError, NotFoundError
 from osmiracore.services.instances import get_instance
 
@@ -86,7 +87,7 @@ def set_instance_control(
     instance = get_instance(session, instance_id)
     if data.output > instance.outputs:
         raise ConflictError(
-            f"instance '{instance_id}' has {instance.outputs} output(s), not {data.output}"
+            f"instance {labels.named(instance)} has {instance.outputs} output(s), not {data.output}"
         )
     if data.profile_id is not None:
         get_profile(session, data.profile_id)

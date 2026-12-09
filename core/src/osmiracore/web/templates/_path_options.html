@@ -5,8 +5,8 @@
     {% endfor %}
   </datalist>
   {% if found.reachable %}
-    <span class="os-field__help">{{ found.paths|length }} path{{ "s" if found.paths|length != 1 }} on {{ found.media_instance_id }}: start typing or pick one.</span>
+    <span class="os-field__help">{{ found.paths|length }} path{{ "s" if found.paths|length != 1 }} on <span title="{{ server.id }}">{{ server.label }}</span>: start typing or pick one.</span>
   {% else %}
-    <span class="os-field__help os-field__help--warning">{{ found.media_instance_id }} unreachable ({{ found.error }}): type the path.</span>
+    <span class="os-field__help os-field__help--warning"><span title="{{ server.id }}">{{ server.label }}</span> unreachable ({{ found.error }}): type the path.</span>
   {% endif %}
 </span>

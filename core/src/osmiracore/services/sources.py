@@ -129,7 +129,7 @@ def refresh_url(source: Source) -> None:
     """Recompute the effective URL (after a change of path or media server)."""
     url = source.srt_url_override or computed_url(source, srt_address_of(source.media_instance))
     if url is None:
-        raise ConflictError(f"source '{source.id}': no SRT URL can be computed")
+        raise ConflictError(f"source {labels.named(source)}: no SRT URL can be computed")
     source.media_srt_url = url
 
 
