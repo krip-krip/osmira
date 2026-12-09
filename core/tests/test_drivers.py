@@ -99,7 +99,7 @@ def test_name_of_a_builtin_driver_is_refused(instance):
     response = create(instance, {**DEFINITION, "name": "panasonic_aw"})
 
     assert response.status_code == 409
-    assert "built into a module (nodes panelTest)" in response.json()["detail"]
+    assert "built into a module (nodes “Cadreur 1” (panelTest))" in response.json()["detail"]
 
 
 def test_update_keeps_the_name(client):

@@ -33,7 +33,7 @@
       <div class="os-field__help os-field--wide">This driver has no option.</div>
     {% endfor %}
     <div class="os-field__help os-field--wide">
-      Known by: {{ driver.nodes|join(", ") }}.
+      Known by: {% for n in driver.nodes %}<span title="{{ n }}">{{ node_labels.get(n, n) }}</span>{{ ", " if not loop.last }}{% endfor %}.
       {% if driver.capabilities %}Can do: {{ driver.capabilities|dictsort|selectattr(1)|map("first")|join(", ")|replace("_", " ") }}.{% endif %}
     </div>
   {% else %}

@@ -172,7 +172,11 @@ def _driver(session: Session, form: SourceForm) -> DriverInfo | None:
 
 def _control_context(session: Session, form: SourceForm) -> dict[str, object]:
     drivers = catalog.offered_drivers(session)
-    return {"drivers": drivers, "driver": drivers.get(form.driver.strip())}
+    return {
+        "drivers": drivers,
+        "driver": drivers.get(form.driver.strip()),
+        "node_labels": {n.id: n.label for n in nodes.list_nodes(session)},
+    }
 
 
 def _path_context(session: Session, form: SourceForm) -> dict[str, object]:

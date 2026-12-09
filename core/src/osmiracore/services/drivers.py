@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from osmiracore import driver_format
-from osmiracore.models import Driver, Source
+from osmiracore.models import Driver, Node, Source
 from osmiracore.schemas import DriverOut
 from osmiracore.services import catalog, labels
 from osmiracore.services.errors import ConflictError, InvalidError, NotFoundError
@@ -80,7 +80,11 @@ def create_driver(session: Session, definition: object) -> Driver:
         raise ConflictError(f"driver '{parsed.name}' already exists")
     reported = catalog.known_drivers(session)
     if parsed.name in reported:
-        names = ", ".join(reported[parsed.name].nodes)
+        names = ", ".join(
+            labels.named(node)
+            for node in (session.get(Node, n) for n in reported[parsed.name].nodes)
+            if node is not None
+        )
         raise ConflictError(
             f"'{parsed.name}' is a driver built into a module (nodes {names}): choose another name"
         )
