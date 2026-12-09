@@ -7,10 +7,10 @@ sources may be on PGM at once: the mixer knows, the Core does not judge.
 
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from osmiracore.models import Right, Source, SourceState
+from osmiracore.models import Instance, Right, Source, SourceState
 from osmiracore.schemas import SourceStateOut, Tally
 from osmiracore.services import sources
 
@@ -39,7 +39,7 @@ def list_states(session: Session) -> list[SourceStateOut]:
     states = {s.source_id: s for s in session.scalars(select(SourceState))}
     return [
         _to_out(source, states.get(source.id))
-        for source in session.scalars(select(Source).order_by(Source.id))
+        for source in session.scalars(select(Source).order_by(func.lower(Source.label)))
     ]
 
 
@@ -101,9 +101,15 @@ def node_sources(session: Session, node_id: str) -> dict[str, Shown]:
     return found
 
 
-def instances_decoding(session: Session) -> dict[str, list[str]]:
-    """source id -> ids of the instances that decode it (web page)."""
-    result: dict[str, list[str]] = {}
-    for right in session.scalars(select(Right).where(Right.decode).order_by(Right.instance_id)):
-        result.setdefault(right.source_id, []).append(right.instance_id)
+def instances_decoding(session: Session) -> dict[str, list[tuple[str, str]]]:
+    """source id -> (id, label) of the instances that decode it, by label (web page)."""
+    result: dict[str, list[tuple[str, str]]] = {}
+    query = (
+        select(Right.source_id, Instance.id, Instance.label)
+        .join(Instance, Instance.id == Right.instance_id)
+        .where(Right.decode)
+        .order_by(func.lower(Instance.label))
+    )
+    for source_id, instance_id, label in session.execute(query):
+        result.setdefault(source_id, []).append((instance_id, label))
     return result

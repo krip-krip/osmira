@@ -12,7 +12,7 @@ class Source(Base):
     __tablename__ = "sources"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
-    label: Mapped[str]
+    label: Mapped[str] = mapped_column(unique=True)  # unique per type (ADR 0023)
 
     # Media block: how an instance receives the stream.
     # Type of stream; only "srt" for now (ADR 0017).
@@ -101,7 +101,7 @@ class Instance(Base):
     __tablename__ = "instances"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
-    label: Mapped[str]
+    label: Mapped[str] = mapped_column(unique=True)  # unique per type (ADR 0023)
     module: Mapped[str] = mapped_column(default="osmiracam")
     # None: an instance the Core reaches itself (module mediamtx).
     node_id: Mapped[str | None] = mapped_column(ForeignKey("nodes.id", ondelete="RESTRICT"))

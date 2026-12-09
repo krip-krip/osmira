@@ -10,10 +10,15 @@
 {%- endmacro %}
 
 {#- A read-only value (TextField, os-field--readonly): no field box, a lock, where it comes from. -#}
-{% macro readonly_field(id, label, value, help=none, mono=false) -%}
+{#- copy=true: a "Copy" button next to the value (ui.js), e.g. a generated id. -#}
+{% macro readonly_field(id, label, value, help=none, mono=false, copy=false) -%}
 <div class="os-field os-field--readonly">
   <div class="os-field__labelrow"><label for="{{ id }}">{{ label }}</label><span class="os-field__lock">{{ lock_icon() }}Read-only</span></div>
+  {%- if copy %}
+  <div class="os-field__row"><input id="{{ id }}" value="{{ value }}" readonly{% if mono %} class="os-mono"{% endif %}><button type="button" class="os-btn os-btn--ghost os-btn--sm" data-copy="{{ id }}">Copy</button></div>
+  {%- else %}
   <input id="{{ id }}" value="{{ value }}" readonly{% if mono %} class="os-mono"{% endif %}>
+  {%- endif %}
   {%- if help %}<span class="os-field__help">{{ help }}</span>{% endif %}
 </div>
 {%- endmacro %}

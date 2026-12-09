@@ -1,6 +1,6 @@
 """Source shown on each instance output, chosen from the Core (ADR 0009)."""
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from osmiracore.models import Instance, Right, Selection, Source
@@ -82,7 +82,7 @@ def build_matrix(
     (services.status.decoded_sources)."""
     sources = [
         MatrixSource(source_id=c.id, label=c.label)
-        for c in session.scalars(select(Source).order_by(Source.id))
+        for c in session.scalars(select(Source).order_by(func.lower(Source.label)))
     ]
     destinations: list[MatrixDestination] = []
     # Rows in the order people read them: by instance name, then id.

@@ -30,8 +30,9 @@ Errors return `{"detail": "<readable message>"}`.
 - `GET /api/sources` · `POST /api/sources` (`201`) · `GET|PUT|DELETE /api/sources/{id}`
   (`PUT` replaces everything; `DELETE` also removes its rights)
 
-A **source** is a stream received in the system (ADR 0017): `id` (short,
-fixed at creation) and `label` (UMD text by default). `media.type`: stream
+A **source** is a stream received in the system (ADR 0017): `id` (generated
+by the Core when absent, `src-xxxxxx`, fixed; ADR 0023) and `label` (unique
+among sources, `409` otherwise; UMD text by default). Lists are sorted by label. `media.type`: stream
 type, `srt` only for now. A source with a driver (`control.driver` other than
 `none`) is a **camera** that can be driven.
 
@@ -89,7 +90,8 @@ curl -X POST localhost:8000/api/instances -H 'Content-Type: application/json' \
        "outputs": 1, "enabled": true}'
 ```
 
-`id` is unique in the whole system. `module`: `osmiracam` or `mediamtx`; it
+`id` is unique in the whole system: absent, the Core generates it
+(`ins-xxxxxx`, ADR 0023). `label` is unique among instances (`409` otherwise). `module`: `osmiracam` or `mediamtx`; it
 cannot change (`409`). The outputs of the instances of a node must fit in
 the node's (`409`); moving an instance (`node_id`) checks its outputs on the
 new node. A disabled instance (`enabled: false`) is not sent

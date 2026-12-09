@@ -12,12 +12,8 @@
   <section class="os-panel">
     <div class="os-panel__header"><h2 class="os-panel__title">Instance</h2></div>
     <div class="os-panel__body os-fields">
-      {% if is_new %}
-        {% call ui.field("id", "ID", info="Unique name of the instance in the whole system: letters, digits, - and _ (32 at most). Cannot be changed later.", example="cam-op1") %}
-          <input id="id" name="id" value="{{ form.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" class="os-mono" autocomplete="off">
-        {% endcall %}
-      {% else %}
-        {{ ui.readonly_field("id", "ID", form.id, mono=true) }}
+      {% if not is_new %}
+        {{ ui.readonly_field("id", "ID", form.id, mono=true, copy=true) }}
       {% endif %}
       {% call ui.field("label", "Label", info="Name shown in the interface.", example="Cadreur 1") %}
         <input id="label" name="label" value="{{ form.label }}" required maxlength="64">
@@ -73,7 +69,7 @@
 <section class="os-panel">
   <div class="os-panel__header"><h2 class="os-panel__title">Delete this instance</h2></div>
   <form method="post" action="/instances/{{ form.id }}/delete" class="os-panel__body"
-        onsubmit="return confirm('Delete instance {{ form.id }}? Its rights and routing selections go with it.')">
+        onsubmit="return confirm('Delete this instance? Its rights and routing selections go with it.')">
     <button type="submit" class="os-btn os-btn--danger">Delete instance</button>
   </form>
 </section>

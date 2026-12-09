@@ -7,12 +7,13 @@ by all its instances together must fit in it. An instance of module mediamtx
 
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from osmiracore import ids
 from osmiracore.models import Instance, Right, Selection
 from osmiracore.schemas import InstanceCreate, InstanceOut, InstanceUpdate, RightIn, RightOut
-from osmiracore.services import mediamtx, nodes, sources
+from osmiracore.services import labels, mediamtx, nodes, sources
 from osmiracore.services.errors import ConflictError, NotFoundError
 from osmiracore.services.sources import get_source
 
@@ -50,7 +51,7 @@ def right_to_out(right: Right) -> RightOut:
 
 def list_instances(session: Session, receiving_only: bool = False) -> list[Instance]:
     """All instances, or only those that receive sources (no MediaMTX)."""
-    query = select(Instance).order_by(Instance.id)
+    query = select(Instance).order_by(func.lower(Instance.label))
     if receiving_only:
         query = query.where(Instance.module.in_(RECEIVING_MODULES))
     return list(session.scalars(query))
@@ -83,12 +84,16 @@ def _check_fits(
 def create_instance(
     session: Session, data: InstanceCreate, codec_of: nodes.CodecOf = nodes.declared_codec
 ) -> Instance:
-    if session.get(Instance, data.id) is not None:
+    if data.id is not None and session.get(Instance, data.id) is not None:
         raise ConflictError(f"instance '{data.id}' already exists")
-    _check_fits(session, data, data.id, codec_of)
+    labels.check_free(session, Instance, data.label, "instance")
+    instance_id = data.id or ids.new_id(
+        ids.INSTANCE, lambda i: session.get(Instance, i) is not None
+    )
+    _check_fits(session, data, instance_id, codec_of)
     instance = Instance(
-        id=data.id,
-        label=data.label,
+        id=instance_id,
+        label=data.label.strip(),
         node_id=data.node_id,
         module=data.module,
         outputs=data.outputs or 0,
@@ -112,8 +117,9 @@ def update_instance(
             f"instance '{instance_id}' runs module {instance.module}: a module cannot "
             "change, delete the instance and create a new one"
         )
+    labels.check_free(session, Instance, data.label, "instance", instance_id)
     _check_fits(session, data, instance_id, codec_of)
-    instance.label = data.label
+    instance.label = data.label.strip()
     instance.node_id = data.node_id
     instance.outputs = data.outputs or 0
     instance.enabled = data.enabled

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from osmiracore.models import Instance, NodeStatus
@@ -152,7 +152,7 @@ def state_of(
 
 
 def list_servers(session: Session) -> list[MediaMtxServer]:
-    query = select(Instance).where(Instance.module == MODULE).order_by(Instance.id)
+    query = select(Instance).where(Instance.module == MODULE).order_by(func.lower(Instance.label))
     return [server_of(i) for i in session.scalars(query)]
 
 
@@ -161,7 +161,7 @@ def read_by_core(session: Session) -> list[MediaMtxServer]:
     query = (
         select(Instance)
         .where(Instance.module == MODULE, Instance.enabled, Instance.node_id.is_(None))
-        .order_by(Instance.id)
+        .order_by(func.lower(Instance.label))
     )
     return [server_of(i) for i in session.scalars(query)]
 

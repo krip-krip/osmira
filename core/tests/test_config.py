@@ -183,7 +183,7 @@ def test_node_config_lists_its_enabled_instances(setup):
 
     ids = [i["id"] for i in setup.get(CONFIG_URL).json()["instances"]]
 
-    assert ids == ["cam-op2", "panelTest"]  # cam-op3 is disabled
+    assert ids == ["panelTest", "cam-op2"]  # by label; cam-op3 is disabled
 
 
 def test_each_instance_has_its_own_version(setup):

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ server.id }} · exposed media{% endblock %}
+{% block title %}{{ server.label }} · exposed media{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="/nodes">Nodes</a> / <a href="/media-servers/{{ server.id }}">{{ server.id }}</a> /</p>
 <div class="title-row">
@@ -32,7 +32,7 @@
         <td>{{ p.readers }}</td>
         <td>{% for c in p.sources %}<a href="/sources/{{ c }}">{{ c }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">–</span>{% endfor %}</td>
         <td class="actions">
-          {% if not p.sources %}<a href="/sources/new?path=media_server&amp;media_instance_id={{ server.id }}&amp;stream_id={{ p.name|urlencode }}&amp;id={{ p.name|urlencode }}&amp;label={{ p.name|upper|urlencode }}">Create source</a>{% endif %}
+          {% if not p.sources %}<a href="/sources/new?path=media_server&amp;media_instance_id={{ server.id }}&amp;stream_id={{ p.name|urlencode }}&amp;label={{ p.name|upper|urlencode }}">Create source</a>{% endif %}
         </td>
       </tr>
       {% endfor %}

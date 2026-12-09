@@ -39,6 +39,28 @@ def test_create_source_from_the_form(client):
     assert "CAM 1" in page and "secret" not in page
 
 
+def test_the_form_creates_a_source_with_a_generated_id(client):
+    form = {k: v for k, v in SOURCE_FORM.items() if k != "id"}  # the page has no id field
+
+    client.post("/sources/new", data=form)
+
+    [created] = client.get("/api/sources").json()
+    assert created["id"].startswith("src-")
+    page = client.get(f"/sources/{created['id']}").text
+    assert f'value="{created["id"]}" readonly' in page
+    assert 'data-copy="id"' in page
+
+
+def test_the_form_refuses_a_label_already_used(client):
+    client.post("/sources/new", data=SOURCE_FORM)
+    form = {**SOURCE_FORM, "id": "", "label": "cam 1"}
+
+    page = client.post("/sources/new", data=form).text
+
+    assert "already used" in page
+    assert len(client.get("/api/sources").json()) == 1
+
+
 def test_unchecked_controllable_saves_no_driver(client):
     form = {k: v for k, v in SOURCE_FORM.items() if k != "controllable"}  # unchecked box
 
