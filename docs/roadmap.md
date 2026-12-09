@@ -153,8 +153,13 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [x] Fenêtre de décodage (ADR 0022) : autant de sources que voulu par
   opérateur, la source affichée et ses deux voisines décodées
   (`mesures/2026-12-07-decoding-window.md`).
-- [ ] Pilote Canon (déclaratif si son API HTTP le permet) ; pilote VISCA over
-  IP (multi-marques, focus en vitesse sur la FR7).
+- [x] Pilote Canon CR-N en HTTP (`canon_wvhttp`, `drivers/Canon_CR-N300.md`) :
+  intégré plutôt que déclaratif, car l'API veut un mot de direction
+  (`left`/`right`/`stop`) et une vitesse séparée, que le format déclaratif
+  ne sait pas produire ; latence mesurée en direct
+  (`mesures/2026-12-09-canon-cr-n300.md`). À faire : H.265, SRT, chemin
+  MediaMTX → Pi, enregistrement de preset.
+- [ ] Pilote VISCA over IP (multi-marques, focus en vitesse sur la FR7).
 - [ ] Pupitre du fabricant (AW-RP150…) : comme entrée d'Osmira ou en cohabitation.
 - [ ] Modules de tally (mélangeur…).
 - [ ] Plusieurs sites, relais local.
