@@ -2,7 +2,7 @@
 {% block title %}{{ "New profile" if is_new else values.id }}{% endblock %}
 {% block head %}<script src="{{ static_url("profile_editor.js") }}" defer></script>{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/profiles">Profiles</a> /</p>
+<p class="crumbs"><a href="/drivers">Drivers</a> /</p>
 <h1>{{ "New " ~ model.label ~ " profile" if is_new else "Profile " ~ values.id }}</h1>
 {% include "_errors.html" %}
 {% if users %}<p class="hint">Used by: {% for s in users %}<span class="instance-id">{{ s }}</span>{% if not loop.last %}, {% endif %}{% endfor %}. Saving sends it to them at once.</p>{% endif %}
@@ -97,7 +97,7 @@
 
   <div class="buttons">
     <button type="submit" class="primary">{{ "Create" if is_new else "Save" }}</button>
-    <a class="button" href="/profiles">Cancel</a>
+    <a class="button" href="/drivers">Cancel</a>
   </div>
 </form>
 

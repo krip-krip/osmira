@@ -165,8 +165,11 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [x] Input drivers (modèle DS4, profil par défaut) dans `osmira-drivers`, à
   la place des copies du module et du Core ; « Tested with » et « test only »
   pour les camera drivers.
-- [ ] Nouvelle page Drivers (Camera drivers, Input drivers, Input profiles),
-  `fake` et « None » cachés dans l'interface.
+- [x] Nouvelle page Drivers (Camera drivers, Input drivers, Input profiles ;
+  `/profiles` y renvoie), `fake` et « None » cachés dans l'interface : la
+  case Controllable suffit, un driver est alors obligatoire.
+- [ ] Éditeur de profil à passer au système de design (placeholders,
+  « Used by » en identifiants).
 - [ ] Pilote VISCA over IP (multi-marques, focus en vitesse sur la FR7).
 - [ ] Pupitre du fabricant (AW-RP150…) : comme entrée d'Osmira ou en cohabitation.
 - [ ] Modules de tally (mélangeur…).

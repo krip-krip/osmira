@@ -1,24 +1,74 @@
 {% extends "base.html" %}
 {% block title %}Drivers{% endblock %}
 {% block content %}
-<div class="title-row">
-  <h1>Drivers</h1>
-  <div class="buttons">
-    <a class="os-btn os-btn--secondary" href="/profiles">Input profiles</a>
-  </div>
-</div>
-<div class="scroll">
-  <table class="list">
-    <thead><tr><th>Camera driver</th><th>Can do</th><th>Used by</th></tr></thead>
+<header class="os-page-header">
+  <div><h1 class="os-page-header__title">Drivers</h1></div>
+</header>
+<div class="os-stack">
+<section class="os-panel">
+  <div class="os-panel__header"><h2 class="os-panel__title">Camera drivers</h2><span class="os-panel__meta">{{ cameras|length }}</span></div>
+  <div class="os-table__scroll">
+  <table class="os-table">
+    <thead><tr><th>Driver</th><th>Can do</th><th>Tested with</th><th>Used by</th></tr></thead>
     <tbody>
-      {% for d in drivers %}
+      {% for d in cameras %}
       <tr>
-        <td title="{{ d.name }}">{{ d.label or d.name }}</td>
-        <td>{{ d.capabilities|dictsort|selectattr(1)|map("first")|join(", ")|replace("_", " ") }}</td>
-        <td>{% for s in d.sources %}<a href="/sources/{{ s }}" title="{{ s }}">{{ source_labels.get(s, s) }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">–</span>{% endfor %}</td>
+        <td><span class="os-table__name" title="{{ d.name }}">{{ d.label or d.name }}</span></td>
+        <td>{{ can_do(d.capabilities) }}</td>
+        <td>{% for t in d.tested_with %}{{ t }}{% if not loop.last %}<br>{% endif %}{% else %}–{% endfor %}</td>
+        <td>{% for s in d.sources %}<a href="/sources/{{ s }}" title="{{ s }}">{{ source_labels.get(s, s) }}</a>{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
+  </div>
+</section>
+
+<section class="os-panel">
+  <div class="os-panel__header"><h2 class="os-panel__title">Input drivers</h2><span class="os-panel__meta">{{ inputs|length }}</span></div>
+  <div class="os-table__scroll">
+  <table class="os-table">
+    <thead><tr><th>Driver</th><th>Connection</th><th>Controls</th><th>Profiles</th></tr></thead>
+    <tbody>
+      {% for i in inputs %}
+      <tr>
+        <td><span class="os-table__name" title="{{ i.model.id }}">{{ i.model.label }}</span></td>
+        <td>{{ i.model.connection }}</td>
+        <td>{{ i.controls }}</td>
+        <td>{% for p in i.profiles %}<a href="/profiles/{{ p.id }}" title="{{ p.id }}">{{ p.label }}</a>{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="os-panel">
+  <div class="os-panel__header">
+    <h2 class="os-panel__title">Input profiles</h2>
+    <span class="os-panel__meta">
+      {% for g in gamepads.values() %}<a class="os-btn os-btn--secondary os-btn--sm" href="/profiles/new?gamepad={{ g.id }}" title="{{ g.label }}">New profile{% if gamepads|length > 1 %} ({{ g.label }}){% endif %}</a>{% endfor %}
+    </span>
+  </div>
+  {% if not profiles %}
+  <div class="os-panel__body">No profile yet: the instances use the default profile.</div>
+  {% else %}
+  <div class="os-table__scroll">
+  <table class="os-table">
+    <thead><tr><th>Profile</th><th>Input driver</th><th>Used by</th><th><span class="os-sr">Actions</span></th></tr></thead>
+    <tbody>
+      {% for p in profiles %}
+      <tr>
+        <td><a class="os-table__name" href="/profiles/{{ p.id }}" title="{{ p.id }}">{{ p.label }}</a></td>
+        <td>{{ gamepads[p.gamepad].label if p.gamepad in gamepads else p.gamepad }}</td>
+        <td>{% for s in p.instances %}<a href="/instances/{{ s }}" title="{{ s }}">{{ instance_labels.get(s, s) }}</a>{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</td>
+        <td class="os-table__actions"><a class="os-btn os-btn--ghost os-btn--sm" href="/profiles/new?copy_of={{ p.id }}">Duplicate</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
 </div>
 {% endblock %}

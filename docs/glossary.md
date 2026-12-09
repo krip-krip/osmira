@@ -41,7 +41,7 @@ interface for an OsmiraCam instance, never as an entity in code or docs.
 |---|---|---|
 | **Matrix** | Choice of the source shown on each output of each instance (ADR 0009). The Core commands, the instance executes. | matrice |
 | **Right** | Per instance and source: `view`, `decode`, `control`. | droit |
-| **Input profile** | Mapping of an input device (dead zone, curve, inversion, buttons) to generic actions (ADR 0015, 0016). | profil d'entrée |
+| **Input profile** | Mapping of an input device (dead zone, curve, inversion, buttons) to generic actions, made for one input driver (ADR 0015, 0016). Settings of the user, not a driver. | profil d'entrée |
 | **Catalog** | What a node announces it can run: adapters, and per adapter its drivers, input types, engines. | catalogue |
 | **Tally** | Per source: `off`, `pvw` (green), `pgm` (red). | tally |
 | **UMD** | Text under the picture (under monitor display); the source label by default. | UMD |

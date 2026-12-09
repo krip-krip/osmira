@@ -5,6 +5,7 @@ from conftest import add_node_instance, instance_config
 from osmira_drivers import CAMERA_DRIVERS
 from test_catalog import PANASONIC as REPORTED_PANASONIC
 from test_catalog import catalog, post_status
+from test_input_profiles import profile
 
 
 def source_with(client, driver: str, options: dict | None = None):
@@ -63,11 +64,34 @@ def test_config_carries_the_driver_name_only(instance):
 def test_drivers_page_lists_the_release(client):
     page = client.get("/drivers").text
     for driver in CAMERA_DRIVERS.values():
-        assert driver.label in page
+        assert (driver.label in page) != driver.test_only  # fake hidden
+        for tested in driver.tested_with:
+            assert tested in page
+    assert "Pan/tilt · Zoom · Focus · Autofocus · 100 presets" in page
     assert "/drivers/new" not in page
+
+
+def test_drivers_page_lists_input_drivers_and_profiles(client):
+    add_node_instance(client, {"id": "ins-abc123", "label": "Cadreur 1"})
+    client.post("/api/input-profiles", json=profile())
+    client.put("/api/instances/ins-abc123/control", json={"profile_id": "soft", "output": 1})
+
+    page = client.get("/drivers").text
+
+    assert "Sony DualShock 4" in page and "2 sticks · 2 triggers · D-pad · 13 buttons" in page
+    assert 'href="/profiles/soft" title="soft"' in page
+    assert 'title="ins-abc123">Cadreur 1</a>' in page
+    assert (
+        'href="/profiles/new?gamepad=ds4"' in page and 'href="/profiles/new?copy_of=soft"' in page
+    )
+
+
+def test_profiles_list_moved_to_the_drivers_page(client):
+    response = client.get("/profiles", follow_redirects=False)
+    assert response.status_code == 303 and response.headers["location"] == "/drivers"
 
 
 def test_source_form_offers_the_release_with_no_node(client):
     page = client.get("/sources/new").text
     for driver in CAMERA_DRIVERS.values():
-        assert f'value="{driver.name}"' in page
+        assert (f'value="{driver.name}"' in page) != driver.test_only

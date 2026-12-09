@@ -2,7 +2,7 @@
     Fields come from the description of the driver in this release (ADR 0024). -#}
 {% import "_ui.html" as ui %}
 <div id="driver-options" class="os-fields os-field--wide">
-  {% if form.driver == "none" %}
+  {% if form.driver in ("", "none") %}
   {% elif driver %}
     {% for o in driver.options %}
       {% set value = form.option_text(o.name) %}
