@@ -20,14 +20,10 @@
         {{ ui.help_button("users", "Used by", "Saving sends the profile to these instances at once.") }}</span>{% endif %}
     </div>
     <div class="os-panel__body os-fields">
-      {% if is_new %}
-        {% call ui.field("id", "ID", info="Letters, digits, - and _, 32 at most. It cannot be changed later.") %}
-          <input id="id" name="id" value="{{ values.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" class="os-mono">
-        {% endcall %}
-      {% else %}
+      {% if not is_new %}
         {{ ui.readonly_field("id", "ID", values.id, mono=true, copy=true) }}
       {% endif %}
-      {% call ui.field("label", "Label", info="Name shown in the interface (Drivers page, instance page).") %}
+      {% call ui.field("label", "Label", info="Name shown in the interface (Drivers page, instance page). Unique among the input profiles.") %}
         <input id="label" name="label" value="{{ values.label }}" required maxlength="64">
       {% endcall %}
       {{ ui.readonly_field("input_driver", "Input driver", model.label) }}

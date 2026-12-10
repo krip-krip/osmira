@@ -1,8 +1,9 @@
 """Gamepad profile library and the gamepad settings of each instance (ADR 0016)."""
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from osmiracore import ids
 from osmiracore.models import InputProfile, InstanceControl
 from osmiracore.schemas import (
     InputProfileCreate,
@@ -33,7 +34,7 @@ def to_out(session: Session, profile: InputProfile) -> InputProfileOut:
 
 
 def list_profiles(session: Session) -> list[InputProfile]:
-    return list(session.scalars(select(InputProfile).order_by(InputProfile.id)))
+    return list(session.scalars(select(InputProfile).order_by(func.lower(InputProfile.label))))
 
 
 def get_profile(session: Session, profile_id: str) -> InputProfile:
@@ -44,10 +45,14 @@ def get_profile(session: Session, profile_id: str) -> InputProfile:
 
 
 def create_profile(session: Session, data: InputProfileCreate) -> InputProfile:
-    if session.get(InputProfile, data.id) is not None:
+    if data.id is not None and session.get(InputProfile, data.id) is not None:
         raise ConflictError(f"input profile '{data.id}' already exists")
+    labels.check_free(session, InputProfile, data.label, "input profile")
+    profile_id = data.id or ids.new_id(
+        ids.PROFILE, lambda i: session.get(InputProfile, i) is not None
+    )
     profile = InputProfile(
-        id=data.id, label=data.label, gamepad=data.gamepad, data=data.data.model_dump()
+        id=profile_id, label=data.label, gamepad=data.gamepad, data=data.data.model_dump()
     )
     session.add(profile)
     session.commit()
@@ -56,6 +61,7 @@ def create_profile(session: Session, data: InputProfileCreate) -> InputProfile:
 
 def update_profile(session: Session, profile_id: str, data: InputProfileUpdate) -> InputProfile:
     profile = get_profile(session, profile_id)
+    labels.check_free(session, InputProfile, data.label, "input profile", profile_id)
     profile.label = data.label
     profile.gamepad = data.gamepad
     profile.data = data.data.model_dump()
