@@ -163,7 +163,8 @@ whose camera the gamepad drives). No row = built-in profile, output 1.
 
 ## InputProfile (gamepad profile, ADR 0016)
 
-Profile library: `id`, `label`, `gamepad` (gamepad model of the Core,
+Profile library: `id` (generated, `prf-xxxxxx`, ADR 0023), `label` (unique
+among the profiles), `gamepad` (gamepad model of the Core,
 `ds4`), `data` (JSON): `match` (input module and USB ids), `long_press_s`,
 `rumble` (on camera error, preset stored, preset recalled; each off by
 default), `axes` (action, dead zone, curve, inversion, max speed =

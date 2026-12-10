@@ -173,7 +173,7 @@ def profile_new(
     if copy_of:
         source = input_profiles.get_profile(session, copy_of)
         model = _model(source.gamepad)
-        values = to_values(f"{source.id}-copy", f"{source.label} (copy)", source.data)
+        values = to_values("", _copy_label(session, source.label), source.data)
     else:
         model = _model(gamepad)
         values = to_values("", "", copy.deepcopy(model.default_profile))
@@ -185,8 +185,7 @@ async def profile_create(request: Request, session: SessionDep, bus: BusDep) -> 
     values = await _form_values(request)
     model = _model(values.get("gamepad", DEFAULT_GAMEPAD))
     try:
-        body = {
-            "id": values.get("id", "").strip(),
+        body = {  # no id: the Core generates it (ADR 0023)
             "label": values.get("label", "").strip(),
             "gamepad": model.id,
             "data": _numbers(to_data(model, values)),
@@ -229,7 +228,7 @@ async def profile_update(
             "data": _numbers(to_data(model, values)),
         }
         input_profiles.update_profile(session, profile_id, _validate(InputProfileUpdate, body))
-    except (FormError, NotFoundError) as exc:
+    except (FormError, ConflictError, NotFoundError) as exc:
         session.rollback()
         return _editor(request, model, values, is_new=False, errors=_messages(exc))
     bus.sync(session)  # instances using it reload their configuration
@@ -241,6 +240,16 @@ def profile_delete(session: SessionDep, bus: BusDep, profile_id: str) -> Redirec
     input_profiles.delete_profile(session, profile_id)
     bus.sync(session)
     return _done("/drivers")
+
+
+def _copy_label(session: SessionDep, label: str) -> str:
+    """A free label for a copy: "DS4 soft (copy)", then "(copy 2)", "(copy 3)"..."""
+    taken = {p.label.strip().casefold() for p in input_profiles.list_profiles(session)}
+    candidate, n = f"{label} (copy)", 1
+    while candidate.casefold() in taken:
+        n += 1
+        candidate = f"{label} (copy {n})"
+    return candidate
 
 
 async def _form_values(request: Request) -> dict[str, str]:

@@ -1,6 +1,7 @@
 """Gamepad profile library, gamepad settings of an instance, and their config blocks."""
 
 import copy
+import re
 
 import pytest
 from conftest import add_node_instance, instance_config
@@ -59,6 +60,23 @@ def test_crud(client):
 
     assert client.delete("/api/input-profiles/soft").status_code == 204
     assert client.get("/api/input-profiles/soft").status_code == 404
+
+
+def test_id_is_generated_when_absent_and_labels_are_unique(client):
+    body = profile()
+    del body["id"]
+
+    created = client.post("/api/input-profiles", json=body)
+
+    assert created.status_code == 201
+    assert re.fullmatch(r"prf-[2-9a-z]{6}", created.json()["id"])
+    again = client.post("/api/input-profiles", json={**body, "label": " SOFT"})
+    assert again.status_code == 409 and "already used" in again.text
+    other = client.post("/api/input-profiles", json={**body, "label": "Hard"}).json()
+    renamed = {k: v for k, v in body.items() if k != "id"}
+    assert client.put(f"/api/input-profiles/{other['id']}", json=renamed).status_code == 409
+    labels = [p["label"] for p in client.get("/api/input-profiles").json()]
+    assert labels == ["Hard", "Soft"]  # sorted by label
 
 
 @pytest.mark.parametrize(

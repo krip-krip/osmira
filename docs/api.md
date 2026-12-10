@@ -125,7 +125,7 @@ sources; it decodes a window of them (the shown source and its neighbours),
 with at most `max_h264_decoders` H.264 sources, applied by the instance.
 
 ### Gamepad
-- `GET|PUT /api/instances/{id}/control` — `{"profile_id": "ds4-soft" | null,
+- `GET|PUT /api/instances/{id}/control` — `{"profile_id": "prf-9c4tmw" | null,
   "output": 1}`: profile of the instance and output followed by its gamepad;
   `409` if the instance has no such output.
 
@@ -156,7 +156,7 @@ with at most `max_h264_decoders` H.264 sources, applied by the instance.
         ],
         "input": {
           "output": 1,
-          "profile": {"id": "ds4-soft", "label": "DS4 soft",
+          "profile": {"id": "prf-9c4tmw", "label": "DS4 soft",
                       "match": {"input": "evdev", "usb_ids": ["054c:05c4", "054c:09cc"]},
                       "long_press_s": 1.5,
                       "rumble": {"camera_error": false, "preset_store": false, "preset_recall": false},
@@ -199,9 +199,11 @@ its own shape: where its agent reads the MediaMTX API, credentials included.
 
 - `GET /api/input-profiles` — list; each profile tells the instances that use
   it (`instances`).
-- `POST /api/input-profiles` — `{"id", "label", "gamepad": "ds4", "data": {…}}`
+- `POST /api/input-profiles` — `{"label", "gamepad": "ds4", "data": {…}}`
   (`data`: the format of `input.profile` above, without `id` and `label`);
-  `409` if the id exists, `422` for an invalid profile.
+  `id` optional, generated when absent (`prf-xxxxxx`, ADR 0023); `409` if the
+  id exists or the label is used by another profile, `422` for an invalid
+  profile. The list is sorted by label.
 - `GET|PUT|DELETE /api/input-profiles/{id}` — changing a profile sends it at
   once to the instances that use it (`config_changed`); deleting it brings
   them back to the built-in profile.

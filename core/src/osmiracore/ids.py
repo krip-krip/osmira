@@ -11,6 +11,7 @@ LENGTH = 6
 # Prefixes per type of object.
 SOURCE = "src"
 INSTANCE = "ins"
+PROFILE = "prf"  # input profile
 # Nodes draw their id themselves, in their agent, with the same format.
 NODE = "node"
 
