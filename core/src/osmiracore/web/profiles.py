@@ -17,7 +17,7 @@ from markupsafe import Markup
 from osmiracore.api.deps import BusDep, SessionDep
 from osmiracore.gamepads import GamepadModel, drawing, get_model
 from osmiracore.schemas import InputProfileCreate, InputProfileUpdate
-from osmiracore.services import input_profiles
+from osmiracore.services import input_profiles, instances
 from osmiracore.services.errors import ConflictError, NotFoundError
 from osmiracore.web.admin import _done, _messages
 from osmiracore.web.forms import FormError, _validate
@@ -204,7 +204,15 @@ def profile_edit(request: Request, session: SessionDep, profile_id: str) -> HTML
     profile = input_profiles.get_profile(session, profile_id)
     out = input_profiles.to_out(session, profile)
     values = to_values(profile.id, profile.label, profile.data)
-    return _editor(request, _model(profile.gamepad), values, is_new=False, users=out.instances)
+    labels = {i.id: i.label for i in instances.list_instances(session)}
+    return _editor(
+        request,
+        _model(profile.gamepad),
+        values,
+        is_new=False,
+        users=out.instances,
+        instance_labels=labels,
+    )
 
 
 @router.post("/profiles/{profile_id}")
@@ -255,6 +263,7 @@ def _editor(
     is_new: bool,
     errors: list[str] | None = None,
     users: list[str] | None = None,
+    instance_labels: dict[str, str] | None = None,
 ) -> HTMLResponse:
     return TEMPLATES.TemplateResponse(
         request,
@@ -267,6 +276,7 @@ def _editor(
             "is_new": is_new,
             "errors": errors or [],
             "users": users or [],
+            "instance_labels": instance_labels or {},
             "axis_actions": AXIS_ACTIONS,
             "axis_functions": AXIS_FUNCTIONS,
             "rumble_events": RUMBLE_EVENTS,

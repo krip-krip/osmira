@@ -45,6 +45,8 @@ def test_new_profile_page_shows_the_drawing_and_the_default_profile(client):
     assert 'name="rumble.preset_store"' in page.text
     assert 'name="rumble.preset_recall"' in page.text
     assert '<option value="select_source" selected>' in page.text  # D-pad left/right
+    assert "placeholder" not in page.text  # help goes behind the "?"
+    assert "os-padmap__drawing" in page.text
 
 
 def test_create_from_the_form(client):
@@ -121,3 +123,17 @@ def test_instance_form_sets_the_gamepad(client):
         "output": 2,
     }
     assert 'value="p1" selected' in client.get("/instances/panelTest").text
+
+
+def test_edit_page_shows_the_instances_using_it_by_label(client):
+    add_node_instance(client, INSTANCE)
+    client.post(
+        "/profiles/new", data={**form_of("p1", "P1", DS4.default_profile), "gamepad": "ds4"}
+    )
+    client.put("/api/instances/panelTest/control", json={"profile_id": "p1", "output": 1})
+
+    page = client.get("/profiles/p1").text
+
+    assert '<a href="/instances/panelTest" title="panelTest">Cadreur 1</a>' in page
+    assert 'id="id" value="p1" readonly' in page  # the id cannot change
+    assert '<h1 class="os-page-header__title">P1</h1>' in page
