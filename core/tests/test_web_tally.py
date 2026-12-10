@@ -29,18 +29,23 @@ def test_page_lists_sources_and_their_instances(setup):
     assert "CAM 1" in page and "CAM 2" in page
     assert "panelTest" in page
     assert 'hx-get="/tally/table"' in page
+    assert 'href="/instances/panelTest"' in page
+    assert "placeholder" not in page  # help goes behind the "?"
 
 
 def test_buttons_set_the_tally(setup):
     table = setup.post("/tally/set", data={"source_id": "cam1", "tally": "pgm"}).text
 
     assert setup.get("/api/tally").json()[0]["tally"] == "pgm"
-    assert 'class="tally-btn pgm on"' in table
+    assert '<button type="button" class="os-tallysel__pgm"' in table
+    assert 'aria-pressed="true">PGM' in table
+    assert "os-table__row--saved" not in table  # a green wash would look like a tally
 
 
 def test_umd_form_forces_then_clears_the_text(setup):
-    setup.post("/tally/umd", data={"source_id": "cam1", "text": "WIDE"})
+    table = setup.post("/tally/umd", data={"source_id": "cam1", "text": "WIDE"}).text
     assert setup.get("/api/tally").json()[0]["umd_text"] == "WIDE"
+    assert table.count("os-table__row--saved") == 1
 
     setup.post("/tally/umd", data={"source_id": "cam1", "text": ""})
     assert setup.get("/api/tally").json()[0]["umd_text"] == "CAM 1"

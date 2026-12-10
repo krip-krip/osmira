@@ -171,23 +171,6 @@ table.controls td.settings input[type="number"] { width: 4.5rem; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; }
 
-/* --- tally page: red and green are kept for the tally only ----------------- */
-:root { --pgm: var(--tally-program); --pvw: var(--tally-preview); }
-table.tally td { vertical-align: middle; }
-.tally-buttons { display: flex; gap: 4px; }
-.tally-btn {
-  min-width: 3.6rem; padding: 0.45rem 0.6rem; border-radius: 6px; cursor: pointer;
-  border: 1px solid var(--line); background: var(--panel); color: var(--muted);
-  font: inherit; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em;
-}
-.tally-btn:hover { color: var(--text); }
-.tally-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.tally-btn.off.on { background: var(--line); color: var(--text); }
-.tally-btn.pvw.on { background: var(--pvw); border-color: var(--pvw); color: var(--on-tally-preview); }
-.tally-btn.pgm.on { background: var(--pgm); border-color: var(--pgm); color: var(--on-tally-program); }
-form.umd { display: flex; gap: 4px; margin: 0; }
-form.umd input[type="text"] { width: 14rem; }
-
 /* Source form: the Control fields only for a controllable source (a camera). */
 .source-camera:has(input[name="controllable"]:not(:checked)) .control-fields { display: none; }
 

@@ -27,6 +27,17 @@ a.os-btn{text-decoration:none}
 .os-tally--program{background:var(--tally-program);color:var(--on-tally-program)}
 .os-tally--preview{background:var(--tally-preview);color:var(--on-tally-preview)}
 
+/* TallySelector: OFF / PVW / PGM of a source, set by hand. The active state is
+   solid, like a TallyBadge; the others stay grey. */
+.os-tallysel{display:inline-flex;border:1px solid var(--border-strong);border-radius:var(--radius-md);overflow:hidden}
+.os-tallysel button{min-width:44px;height:var(--control-height-sm);padding:0 10px;border:0;border-left:1px solid var(--border-strong);background:var(--surface-2);color:var(--text-secondary);font:600 11px/1 var(--font-sans);letter-spacing:.3px;cursor:pointer}
+.os-tallysel button:first-child{border-left:0}
+.os-tallysel button:hover{background:var(--surface-3);color:var(--text-primary)}
+.os-tallysel button:focus-visible{outline:2px solid var(--accent-text);outline-offset:-2px}
+.os-tallysel__off[aria-pressed="true"]{background:var(--surface-3);color:var(--text-primary)}
+.os-tallysel__pvw[aria-pressed="true"]{background:var(--tally-preview);color:var(--on-tally-preview)}
+.os-tallysel__pgm[aria-pressed="true"]{background:var(--tally-program);color:var(--on-tally-program)}
+
 .os-panel{background:var(--surface-1);border:1px solid var(--border);border-radius:var(--radius-lg)}
 .os-panel__header{display:flex;justify-content:space-between;align-items:center;padding:14px var(--space-4);border-bottom:1px solid var(--border)}
 .os-panel__title{margin:0;font:600 14px/20px var(--font-sans)}
@@ -55,6 +66,7 @@ a.os-table__name:hover{color:var(--accent-text)}
 .os-table--middle td{vertical-align:middle}
 /* A value edited right in the table (saved on change), e.g. a position. */
 .os-table__input{width:72px;height:var(--control-height-sm);padding:0 var(--space-2);border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border-strong);color:var(--text-primary);font:13px var(--font-mono)}
+.os-table__input--text{width:200px;font-family:var(--font-sans)}
 .os-table__input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-subtle)}
 /* Row just saved: a short green wash. */
 .os-table__row--saved td{animation:os-saved 1.2s ease-out}
