@@ -61,7 +61,7 @@ def tally_umd(
         session.rollback()
         return _table(request, session, _message(exc))
     bus.sync(session)
-    return _table(request, session)
+    return _table(request, session, saved=source_id)
 
 
 def _message(exc: Exception) -> str:
@@ -70,13 +70,16 @@ def _message(exc: Exception) -> str:
     return str(exc)
 
 
-def _context(session: SessionDep, error: str | None) -> dict[str, object]:
+def _context(session: SessionDep, error: str | None, saved: str | None = None) -> dict[str, object]:
     return {
         "states": tally.list_states(session),
         "instances": tally.instances_decoding(session),
         "error": error,
+        "saved": saved,  # the row whose UMD was just saved gets a short green wash
     }
 
 
-def _table(request: Request, session: SessionDep, error: str | None = None) -> HTMLResponse:
-    return TEMPLATES.TemplateResponse(request, "_tally_table.html", _context(session, error))
+def _table(
+    request: Request, session: SessionDep, error: str | None = None, saved: str | None = None
+) -> HTMLResponse:
+    return TEMPLATES.TemplateResponse(request, "_tally_table.html", _context(session, error, saved))

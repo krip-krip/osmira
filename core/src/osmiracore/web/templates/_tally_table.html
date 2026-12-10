@@ -1,45 +1,56 @@
-{#- Reloaded every 2 s so that changes made elsewhere (API, mixer) show up,
-    except while a UMD field is being typed in. -#}
-<div id="tally" hx-get="/tally/table"
-     hx-trigger="every 2s [!document.querySelector('#tally input:focus')]" hx-swap="outerHTML">
-  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-  {% if not states %}
-    <p class="empty">No source yet: <a href="/sources/new">create one</a>.</p>
-  {% else %}
-  <div class="scroll">
-    <table class="list tally">
+{#- Reloaded every 2 s so that changes made elsewhere (API, switcher) show up,
+    except while a UMD field is being typed in or a help is open. -#}
+{% import "_ui.html" as ui %}
+<div id="tally" class="os-stack" hx-get="/tally/table"
+     hx-trigger="every 2s [!document.querySelector('#tally input:focus, #tally .os-info[aria-expanded=true]')]"
+     hx-swap="outerHTML">
+  {% if error %}{% call ui.alert("danger") %}{{ error }}{% endcall %}{% endif %}
+  <section class="os-panel">
+    <div class="os-panel__header">
+      <h2 class="os-panel__title">Sources</h2>
+      <span class="os-panel__meta">{{ states|length }}
+        {{ ui.help_button("tally", "Tally and UMD",
+           "Sent at once to the instances that decode the source: border and label on their screen, light bar of the gamepad. Several sources may be on PGM. A switcher module sets the same state through POST /api/tally.") }}</span>
+    </div>
+    {% if not states %}
+    <div class="os-panel__body">No source yet: <a href="/sources/new">create one</a>.</div>
+    {% else %}
+    <div class="os-table__scroll">
+    <table class="os-table os-table--middle">
       <thead>
-        <tr><th>Source</th><th>Tally</th><th>UMD</th><th>Instances</th></tr>
+        <tr><th>Source</th><th>Tally</th>
+          <th>UMD {{ ui.help_button("umd", "UMD", "Text under the picture. Empty: the source label. Saved when you leave the field or press Enter.") }}</th>
+          <th>Instances</th></tr>
       </thead>
       <tbody>
         {% for s in states %}
-        <tr>
-          <th scope="row" class="source" title="{{ s.source_id }}">{{ s.label }}</th>
+        <tr{% if saved == s.source_id %} class="os-table__row--saved"{% endif %}>
+          <td><span class="os-table__name" title="{{ s.source_id }}">{{ s.label }}</span></td>
           <td>
-            <div class="tally-buttons" role="group" aria-label="tally of {{ s.label }}">
-              {% for value, text in [("off", "OFF"), ("pvw", "PVW"), ("pgm", "PGM")] %}
-                <button class="tally-btn {{ value }}{% if s.tally == value %} on{% endif %}"
-                        hx-post="/tally/set" hx-target="#tally" hx-swap="outerHTML"
-                        hx-vals='{"source_id": "{{ s.source_id }}", "tally": "{{ value }}"}'
-                        aria-pressed="{{ 'true' if s.tally == value else 'false' }}">{{ text }}</button>
-              {% endfor %}
+            <div class="os-tallysel" role="group" aria-label="Tally of {{ s.label }}">
+              {%- for value, text in [("off", "OFF"), ("pvw", "PVW"), ("pgm", "PGM")] %}
+              <button type="button" class="os-tallysel__{{ value }}"
+                      hx-post="/tally/set" hx-target="#tally" hx-swap="outerHTML"
+                      hx-vals='{"source_id": "{{ s.source_id }}", "tally": "{{ value }}"}'
+                      aria-pressed="{{ 'true' if s.tally == value else 'false' }}">{{ text }}</button>
+              {%- endfor %}
             </div>
           </td>
           <td>
-            <form class="umd" hx-post="/tally/umd" hx-target="#tally" hx-swap="outerHTML">
+            <form hx-post="/tally/umd" hx-trigger="change, submit" hx-target="#tally" hx-swap="outerHTML">
               <input type="hidden" name="source_id" value="{{ s.source_id }}">
-              <input type="text" name="text" value="{{ s.umd or '' }}" maxlength="64"
-                     placeholder="{{ s.label }}" aria-label="UMD of {{ s.label }}">
-              <button type="submit">Set</button>
+              <input class="os-table__input os-table__input--text" type="text" name="text"
+                     value="{{ s.umd or '' }}" maxlength="64" aria-label="UMD of {{ s.label }}">
             </form>
           </td>
           <td>
-            {% for instance_id, instance_label in instances.get(s.source_id, []) %}<span title="{{ instance_id }}">{{ instance_label }}</span>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor %}
+            {% for instance_id, instance_label in instances.get(s.source_id, []) %}<a href="/instances/{{ instance_id }}" title="{{ instance_id }}">{{ instance_label }}</a>{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}
           </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
-  </div>
-  {% endif %}
+    </div>
+    {% endif %}
+  </section>
 </div>
