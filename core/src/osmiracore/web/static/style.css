@@ -127,44 +127,6 @@ td.bad, .card.bad strong { color: var(--error); font-weight: 700; }
 .chart h2 { font-size: 0.9rem; color: var(--muted); font-weight: 600; margin: 0 0 0.3rem; }
 .u-legend { color: var(--text); font-size: 0.8rem; }
 
-/* Gamepad profile editor: drawing (click a control) + one row per control. */
-/* Two columns: the drawing stays in view (sticky) in its own column, the
-   table scrolls beside it and never under it. Narrow screens: one column. */
-.editor {
-  display: grid; grid-template-columns: 24rem minmax(0, 1fr); gap: 1.5rem;
-  align-items: start; margin: 1rem 0;
-}
-.editor .drawing { position: sticky; top: 0.5rem; background: var(--bg); }
-.editor .controls-scroll { overflow-x: auto; }
-@media (max-width: 60rem) {
-  .editor { grid-template-columns: minmax(0, 1fr); }
-  .editor .drawing { position: static; max-width: 26rem; }
-}
-svg.gamepad { width: 100%; height: auto; }
-svg.gamepad .pad-body { fill: var(--panel); stroke: var(--line); stroke-width: 2; }
-svg.gamepad .pad-touch { fill: none; stroke: var(--line); stroke-dasharray: 4 3; }
-svg.gamepad text { fill: var(--text); font-size: 12px; text-anchor: middle; pointer-events: none; }
-svg.gamepad .pad-note { fill: var(--muted); font-size: 11px; }
-svg.gamepad .ctl { cursor: pointer; }
-svg.gamepad .ctl rect, svg.gamepad .ctl circle, svg.gamepad .ctl path {
-  fill: var(--bg); stroke: var(--muted); stroke-width: 1.5;
-}
-svg.gamepad .ctl.small text { font-size: 9px; }
-svg.gamepad .ctl:hover rect, svg.gamepad .ctl:hover circle, svg.gamepad .ctl:hover path { stroke: var(--text); }
-svg.gamepad .ctl.assigned rect, svg.gamepad .ctl.assigned circle, svg.gamepad .ctl.assigned path {
-  fill: color-mix(in srgb, var(--accent) 35%, var(--bg));
-}
-svg.gamepad .ctl.selected rect, svg.gamepad .ctl.selected circle, svg.gamepad .ctl.selected path {
-  stroke: var(--accent); stroke-width: 3;
-}
-table.controls tr.selected td { background: color-mix(in srgb, var(--accent) 15%, transparent); }
-table.controls td.settings label { display: inline-flex; align-items: center; gap: 0.3rem; margin-right: 0.6rem; }
-table.controls td.settings input[type="number"] { width: 4.5rem; }
-.control-label { white-space: nowrap; }
-.muted { color: var(--muted); }
-.profile-editor .rumble { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
-.form.profile-editor { max-width: none; }  /* drawing + table need the width */
-
 /* Instance page: catalog the agent reported. */
 .catalog { max-width: 72rem; margin: 1.5rem 0; }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0.5rem 0 0; }

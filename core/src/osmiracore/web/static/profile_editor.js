@@ -17,7 +17,7 @@
   }
 
   function select(code) {
-    for (const [c, row] of rows) row.classList.toggle("selected", c === code);
+    for (const [c, row] of rows) row.classList.toggle("os-padmap__row--selected", c === code);
     for (const shape of shapes) shape.classList.toggle("selected", shape.dataset.code === code);
   }
 

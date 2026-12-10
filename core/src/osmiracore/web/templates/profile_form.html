@@ -1,110 +1,132 @@
 {% extends "base.html" %}
-{% block title %}{{ "New profile" if is_new else values.id }}{% endblock %}
+{% import "_ui.html" as ui %}
+{% set title = ("New " ~ model.label ~ " profile") if is_new else (values.label or values.id) %}
+{% block title %}{{ title }}{% endblock %}
 {% block head %}<script src="{{ static_url("profile_editor.js") }}" defer></script>{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/drivers">Drivers</a> /</p>
-<h1>{{ "New " ~ model.label ~ " profile" if is_new else "Profile " ~ values.id }}</h1>
+<a class="os-btn os-btn--ghost os-btn--sm" href="/drivers">← Drivers</a>
+<header class="os-page-header">
+  <div><h1 class="os-page-header__title">{{ title }}</h1></div>
+</header>
+<div class="os-stack">
 {% include "_errors.html" %}
-{% if users %}<p class="hint">Used by: {% for s in users %}<span class="instance-id">{{ s }}</span>{% if not loop.last %}, {% endif %}{% endfor %}. Saving sends it to them at once.</p>{% endif %}
-<form method="post" class="form profile-editor">
+<form method="post" class="os-stack profile-editor">
   <input type="hidden" name="gamepad" value="{{ model.id }}">
-  <fieldset>
-    <legend>Profile</legend>
-    <label>Id
+  <section class="os-panel">
+    <div class="os-panel__header">
+      <h2 class="os-panel__title">Profile</h2>
+      {% if users %}<span class="os-panel__meta">Used by
+        {% for s in users %}<a href="/instances/{{ s }}" title="{{ s }}">{{ instance_labels.get(s, s) }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+        {{ ui.help_button("users", "Used by", "Saving sends the profile to these instances at once.") }}</span>{% endif %}
+    </div>
+    <div class="os-panel__body os-fields">
       {% if is_new %}
-        <input name="id" value="{{ values.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" placeholder="ds4-soft">
+        {% call ui.field("id", "ID", info="Letters, digits, - and _, 32 at most. It cannot be changed later.") %}
+          <input id="id" name="id" value="{{ values.id }}" required pattern="[A-Za-z0-9_\-]{1,32}" class="os-mono">
+        {% endcall %}
       {% else %}
-        <input value="{{ values.id }}" disabled>
+        {{ ui.readonly_field("id", "ID", values.id, mono=true, copy=true) }}
       {% endif %}
-    </label>
-    <label>Label <input name="label" value="{{ values.label }}" required maxlength="64" placeholder="DS4, slow pan"></label>
-    <label>Long press (s)
-      <input name="long_press_s" value="{{ values.long_press_s }}" type="number" step="0.1" min="0.2" max="10">
-      <small>Holding a preset button this long stores the preset.</small>
-    </label>
-    <div class="rumble">
-      <span>Rumble on</span>
+      {% call ui.field("label", "Label", info="Name shown in the interface (Drivers page, instance page).") %}
+        <input id="label" name="label" value="{{ values.label }}" required maxlength="64">
+      {% endcall %}
+      {{ ui.readonly_field("input_driver", "Input driver", model.label) }}
+      {% call ui.field("long_press_s", "Long press (s)", info="Holding a preset button this long stores the preset; a shorter press recalls it.") %}
+        <input id="long_press_s" name="long_press_s" value="{{ values.long_press_s }}" type="number" step="0.1" min="0.2" max="10">
+      {% endcall %}
       {% for event, text in rumble_events %}
-        <label class="check"><input type="checkbox" name="rumble.{{ event }}" {% if values.get('rumble.' ~ event) %}checked{% endif %}> {{ text }}</label>
+        <label class="os-check"><input type="checkbox" name="rumble.{{ event }}" {% if values.get('rumble.' ~ event) %}checked{% endif %}>
+          <span>Rumble on {{ text|lower }}</span></label>
       {% endfor %}
     </div>
-  </fieldset>
+  </section>
 
-  <div class="editor">
-    <div class="drawing">
-      {{ svg }}
-      <p class="hint">Click a control to set it. Highlighted: assigned.</p>
+  <section class="os-panel">
+    <div class="os-panel__header">
+      <h2 class="os-panel__title">Controls</h2>
+      <span class="os-panel__meta">{{ ui.help_button("controls", "Controls",
+        "Click a control on the drawing to reach its row. Highlighted: the control has a function.") }}</span>
     </div>
-    <div class="controls-scroll">
-    <table class="list controls">
-      <thead><tr><th>Control</th><th>Function</th><th>Settings</th></tr></thead>
-      <tbody>
-      {% for c in model.controls %}
-        {% set k = c.code %}
-        {% set action = values.get(k ~ ".action", "") %}
-        <tr data-code="{{ k }}">
-          <td><span class="control-label">{{ c.label }}</span><br><code class="muted">{{ k }}</code></td>
-          <td>
-            <select name="{{ k }}.action" class="action">
-              <option value="">—</option>
+    <div class="os-panel__body os-padmap">
+      <div class="os-padmap__drawing">{{ svg }}</div>
+      <div class="os-table__scroll">
+      <table class="os-table os-table--middle">
+        <thead><tr><th>Control</th><th>Function</th>
+          <th>Settings {{ ui.help_button("settings", "Settings",
+            "Sensitivity: speed at the end of the travel, 0 to 1. Dead zone: travel ignored around the centre. Curve: 1 = linear, 2 = finer near the centre. Direction (trigger): + is right, up, tele, far; − is left, down, wide, near. Invert: the other way round. Previous / next source: ← or ↑ = previous, → or ↓ = next. Speed while held: the axis moves at this speed, −1 to 1, while the button is held.") }}</th></tr></thead>
+        <tbody>
+        {% for c in model.controls %}
+          {% set k = c.code %}
+          {% set action = values.get(k ~ ".action", "") %}
+          <tr data-code="{{ k }}">
+            <td><span class="os-table__name" title="{{ k }}">{{ c.label }}</span></td>
+            <td>
+              <select name="{{ k }}.action" class="action os-table__input os-table__input--text" aria-label="Function of {{ c.label }}">
+                <option value=""></option>
+                {% if c.is_axis %}
+                  {% for a, text in axis_functions %}<option value="{{ a }}" {% if action == a %}selected{% endif %}>{{ text }}</option>{% endfor %}
+                {% else %}
+                  {% for a, text in button_actions %}<option value="{{ a }}" {% if action == a %}selected{% endif %}>{{ text }}</option>{% endfor %}
+                {% endif %}
+              </select>
+            </td>
+            <td>
+              <div class="os-padmap__settings">
               {% if c.is_axis %}
-                {% for a, text in axis_functions %}<option value="{{ a }}" {% if action == a %}selected{% endif %}>{{ text }}</option>{% endfor %}
+                <span class="os-padmap__settings" data-show="pan tilt zoom focus">
+                  <label>Sensitivity <input class="os-table__input" name="{{ k }}.max_speed" value="{{ values.get(k ~ '.max_speed', '1.0') }}" type="number" step="0.05" min="0" max="1"></label>
+                  <label>Dead zone <input class="os-table__input" name="{{ k }}.deadzone" value="{{ values.get(k ~ '.deadzone', '0.1') }}" type="number" step="0.01" min="0" max="0.9"></label>
+                  <label>Curve <input class="os-table__input" name="{{ k }}.curve" value="{{ values.get(k ~ '.curve', '1.0') }}" type="number" step="0.1" min="0.2" max="5"></label>
+                  {% if c.kind == "trigger" %}
+                    <input type="hidden" name="{{ k }}.range" value="trigger">
+                    <label>Direction
+                      <select class="os-table__input" name="{{ k }}.direction">
+                        <option value="1" {% if values.get(k ~ '.direction') != '-1' %}selected{% endif %}>+</option>
+                        <option value="-1" {% if values.get(k ~ '.direction') == '-1' %}selected{% endif %}>−</option>
+                      </select>
+                    </label>
+                  {% endif %}
+                </span>
+                <span data-show="pan tilt zoom focus select_source">
+                  <label class="os-check"><input type="checkbox" name="{{ k }}.invert" {% if values.get(k ~ '.invert') %}checked{% endif %}> <span>Invert</span></label>
+                </span>
               {% else %}
-                {% for a, text in button_actions %}<option value="{{ a }}" {% if action == a %}selected{% endif %}>{{ text }}</option>{% endfor %}
-              {% endif %}
-            </select>
-          </td>
-          <td class="settings">
-            {% if c.is_axis %}
-              <span data-show="pan tilt zoom focus">
-                <label>Sensitivity <input name="{{ k }}.max_speed" value="{{ values.get(k ~ '.max_speed', '1.0') }}" type="number" step="0.05" min="0" max="1" title="Speed at the end of the travel (0 to 1)"></label>
-                <label>Dead zone <input name="{{ k }}.deadzone" value="{{ values.get(k ~ '.deadzone', '0.1') }}" type="number" step="0.01" min="0" max="0.9"></label>
-                <label>Curve <input name="{{ k }}.curve" value="{{ values.get(k ~ '.curve', '1.0') }}" type="number" step="0.1" min="0.2" max="5" title="1 = linear, 2 = finer near the centre"></label>
-                {% if c.kind == "trigger" %}
-                  <input type="hidden" name="{{ k }}.range" value="trigger">
-                  <label>Direction
-                    <select name="{{ k }}.direction">
-                      <option value="1" {% if values.get(k ~ '.direction') != '-1' %}selected{% endif %}>+ (right, up, tele, far)</option>
-                      <option value="-1" {% if values.get(k ~ '.direction') == '-1' %}selected{% endif %}>− (left, down, wide, near)</option>
+                <span data-show="preset select_number">
+                  <label>N° <input class="os-table__input" name="{{ k }}.number" value="{{ values.get(k ~ '.number', '') }}" type="number" min="1" max="100"></label>
+                </span>
+                <span class="os-padmap__settings" data-show="speed">
+                  <label>Axis
+                    <select class="os-table__input os-table__input--text" name="{{ k }}.axis">
+                      {% for a in axis_actions %}<option value="{{ a }}" {% if values.get(k ~ '.axis') == a %}selected{% endif %}>{{ a | capitalize }}</option>{% endfor %}
                     </select>
                   </label>
-                {% endif %}
-              </span>
-              <span data-show="pan tilt zoom focus select_source">
-                <label class="check"><input type="checkbox" name="{{ k }}.invert" {% if values.get(k ~ '.invert') %}checked{% endif %}> Invert</label>
-              </span>
-              <span data-show="select_source" class="muted">← / ↑ = previous, → / ↓ = next</span>
-            {% else %}
-              <span data-show="preset select_number">
-                <label>N° <input name="{{ k }}.number" value="{{ values.get(k ~ '.number', '') }}" type="number" min="1" max="100"></label>
-              </span>
-              <span data-show="speed">
-                <label>Axis
-                  <select name="{{ k }}.axis">
-                    {% for a in axis_actions %}<option value="{{ a }}" {% if values.get(k ~ '.axis') == a %}selected{% endif %}>{{ a | capitalize }}</option>{% endfor %}
-                  </select>
-                </label>
-                <label>Speed <input name="{{ k }}.value" value="{{ values.get(k ~ '.value', '0.5') }}" type="number" step="0.05" min="-1" max="1"></label>
-              </span>
-            {% endif %}
-          </td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
+                  <label>Speed <input class="os-table__input" name="{{ k }}.value" value="{{ values.get(k ~ '.value', '0.5') }}" type="number" step="0.05" min="-1" max="1"></label>
+                </span>
+              {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
     </div>
-  </div>
+  </section>
 
-  <div class="buttons">
-    <button type="submit" class="primary">{{ "Create" if is_new else "Save" }}</button>
-    <a class="button" href="/drivers">Cancel</a>
+  <div class="os-form__actions">
+    <button type="submit" class="os-btn os-btn--primary">{{ "Create" if is_new else "Save" }}</button>
+    <a class="os-btn os-btn--secondary" href="/drivers">Cancel</a>
   </div>
 </form>
 
 {% if not is_new %}
-<form method="post" action="/profiles/{{ values.id }}/delete" class="danger-zone"
-      onsubmit="return confirm('Delete profile {{ values.id }}? Instances using it go back to the built-in profile.')">
-  <button type="submit" class="danger">Delete this profile</button>
-</form>
+<section class="os-panel">
+  <div class="os-panel__header"><h2 class="os-panel__title">Delete this profile</h2></div>
+  <form method="post" action="/profiles/{{ values.id }}/delete" class="os-panel__body"
+        onsubmit="return confirm('Delete this profile? Instances using it go back to the built-in profile.')">
+    <button type="submit" class="os-btn os-btn--danger">Delete profile</button>
+  </form>
+</section>
 {% endif %}
+</div>
 {% endblock %}
