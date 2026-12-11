@@ -141,7 +141,8 @@ docs/                      vision, architecture, decisions/ (ADR), mesures/, roa
   drivers, OsmiraCam ; `agent/` ou `uv.lock` racine → agent, OsmiraCam,
   mediamtx ; `.github/` → tout ; doc seule → rien). Sur `main`, tout est
   testé. Jobs : `core`, `drivers`, `agent` (Linux et Windows), `osmiracam`,
-  `mediamtx` (Linux et Windows), `player`. **Seul check obligatoire de
+  `mediamtx` (Linux et Windows), `player`, `windows-service` (agent installé
+  en service Windows par `agent/windows/install.ps1`). **Seul check obligatoire de
   `main` : `ci-ok`** (échoue si un job lancé a échoué ; un job sauté compte
   comme réussi). Nouvelle partie ou nouveau job : l'ajouter au filtre de
   `changes` et aux `needs` de `ci-ok`.
