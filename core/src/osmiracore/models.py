@@ -302,6 +302,8 @@ class NodeMetric(Base):
     ts: Mapped[float]
     node_id: Mapped[str]
     cpu_pct: Mapped[float | None]
+    # CPU % of the busiest core: one saturated core hides in the average.
+    cpu_core_max_pct: Mapped[float | None]
     load1: Mapped[float | None]
     cpu_mhz: Mapped[int | None]
     temp_c: Mapped[float | None]

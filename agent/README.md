@@ -86,7 +86,7 @@ On Linux the figures and machine facts are read in `/proc` and `/sys`. On
 Windows (ADR 0025) they come from `psutil`, installed on Windows only, and
 the registry: same report, so the Core shows them the same way.
 
-- figures: CPU %, CPU frequency (often the nominal one), memory, swap
+- figures: CPU % (average and busiest core), CPU frequency (often the nominal one), memory, swap
   (page file), system disk, uptime, network per interface that is up
   (loopback left out), followed processes (`mediamtx` matches
   `mediamtx.exe`);

@@ -46,6 +46,7 @@ class SystemMetrics:
         self._clock = clock
         self._tck = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
         self._prev_cpu: tuple[int, int] | None = None
+        self._prev_cores: dict[str, tuple[int, int]] = {}
         self._prev_net: dict[str, tuple[int, int, int, int, int]] = {}
         self._prev_proc: dict[int, int] = {}
         self._prev_t: float | None = None
@@ -61,6 +62,7 @@ class SystemMetrics:
         meminfo = self._meminfo()
         result: dict[str, Any] = {
             "cpu_pct": self._cpu_pct(),
+            "cpu_core_max_pct": self._cpu_core_max_pct(),
             "load1": self._load1(),
             "cpu_mhz": self._cpu_mhz(),
             "temp_c": self._temp_c(),
@@ -105,6 +107,26 @@ class SystemMetrics:
         if prev is None or total <= prev[1]:
             return None
         return round(100 * (1 - (idle - prev[0]) / (total - prev[1])), 1)
+
+    def _cpu_core_max_pct(self) -> float | None:
+        """CPU % of the busiest core: one saturated core (a display thread)
+        hides in the average."""
+        busiest: float | None = None
+        current: dict[str, tuple[int, int]] = {}
+        for line in self._r.text("/proc/stat").splitlines():
+            name, _, rest = line.partition(" ")
+            if not (name.startswith("cpu") and name[3:].isdigit()):
+                continue
+            values = [int(x) for x in rest.split()]
+            idle = values[3] + (values[4] if len(values) > 4 else 0)
+            current[name] = (idle, sum(values))
+            prev = self._prev_cores.get(name)
+            if prev is None or current[name][1] <= prev[1]:
+                continue
+            pct = 100 * (1 - (idle - prev[0]) / (current[name][1] - prev[1]))
+            busiest = pct if busiest is None else max(busiest, pct)
+        self._prev_cores = current
+        return round(busiest, 1) if busiest is not None else None
 
     def _load1(self) -> float | None:
         text = self._r.text("/proc/loadavg").split()

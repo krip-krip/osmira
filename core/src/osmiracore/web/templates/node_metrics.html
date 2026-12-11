@@ -15,31 +15,46 @@
     with system metrics; check that the node is online.</p>
 {% else %}
 <div class="cards">
+  {#- Figures the node does not measure (Windows: power, temperature, CMA) are not shown. #}
+  {% if l.throttled is not none %}
   <div class="card {{ 'bad' if l.under_voltage_now else ('warn' if l.throttled_now) }}">
     <span>Power</span>
-    <strong>{% if l.under_voltage_now %}under-voltage{% elif l.throttled_now %}throttled{% elif l.throttled is none %}–{% else %}OK{% endif %}</strong>
+    <strong>{% if l.under_voltage_now %}under-voltage{% elif l.throttled_now %}throttled{% else %}OK{% endif %}</strong>
     <small>{% if l.since_boot %}<span class="warn">events since boot</span>{% else %}nothing since boot{% endif %}{% if s.under_voltage_s or s.throttled_s %} · period: {{ s.under_voltage_s|duration }} UV, {{ s.throttled_s|duration }} throttled{% endif %}</small>
   </div>
-  <div class="card {{ 'bad' if l.temp_c and l.temp_c >= 80 else ('warn' if l.temp_c and l.temp_c >= 70) }}">
-    <span>Temperature</span><strong>{{ l.temp_c|num }} °C</strong><small>max {{ s.temp_max|num }} °C · {{ l.cpu_mhz|num }} MHz</small>
+  {% endif %}
+  {% if l.temp_c is not none %}
+  <div class="card {{ 'bad' if l.temp_c >= 80 else ('warn' if l.temp_c >= 70) }}">
+    <span>Temperature</span><strong>{{ l.temp_c|num }} °C</strong><small>max {{ s.temp_max|num }} °C</small>
   </div>
-  <div class="card {{ 'warn' if l.cpu_pct and l.cpu_pct >= 85 }}">
-    <span>CPU</span><strong>{{ l.cpu_pct|num }} %</strong><small>max {{ s.cpu_max|num }} % · load {{ l.load1|num(2) }}</small>
+  {% endif %}
+  <div class="card {{ 'warn' if (l.cpu_pct and l.cpu_pct >= 85) or (l.cpu_core_max_pct and l.cpu_core_max_pct >= 95) }}">
+    <span>CPU</span><strong>{{ l.cpu_pct|num }} %</strong>
+    <small>{% if l.cpu_core_max_pct is not none %}busiest core {{ l.cpu_core_max_pct|num }} % (max {{ s.cpu_core_max|num }} %) · {% endif %}max {{ s.cpu_max|num }} %{% if l.load1 is not none %} · load {{ l.load1|num(2) }}{% endif %}{% if l.cpu_mhz is not none %} · {{ l.cpu_mhz|num }} MHz{% endif %}</small>
   </div>
+  {% if l.cma_total_mb is not none %}
   <div class="card {{ 'bad' if l.cma_free_mb is not none and l.cma_free_mb < 16 else ('warn' if l.cma_free_mb is not none and l.cma_free_mb < 32) }}">
     <span>CMA free</span><strong>{{ l.cma_free_mb|num }} MB</strong><small>min {{ s.cma_free_min|num }} of {{ l.cma_total_mb|num }} MB</small>
   </div>
+  {% endif %}
   <div class="card"><span>RAM available</span><strong>{{ l.mem_available_mb|num }} MB</strong><small>min {{ s.mem_available_min|num }} of {{ l.mem_total_mb|num }} MB · swap {{ l.swap_used_mb|num }} MB</small></div>
-  <div class="card"><span>player</span><strong>{{ l.player_cpu_pct|num }} %</strong><small>{{ l.player_rss_mb|num }} MB · agent {{ l.agent_rss_mb|num }} MB</small></div>
-  <div class="card {{ 'warn' if l.disk_used_pct and l.disk_used_pct >= 90 }}"><span>Disk</span><strong>{{ l.disk_used_pct|num }} %</strong><small>SD card used</small></div>
+  {#- One card per program a module of the node follows; empty = not running. #}
+  {% for name, p in l.processes|dictsort %}
+  <div class="card {{ 'warn' if p.cpu_pct is none }}"><span>{{ name }}</span>
+    {% if p.cpu_pct is none and p.rss_mb is none %}<strong>not running</strong><small>followed by a module of this node</small>
+    {% else %}<strong>{{ p.cpu_pct|num }} %</strong><small>{{ p.rss_mb|num }} MB · 100 % = one core</small>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="card"><span>Agent</span><strong>{{ l.agent_cpu_pct|num }} %</strong><small>{{ l.agent_rss_mb|num }} MB</small></div>
+  <div class="card {{ 'warn' if l.disk_used_pct and l.disk_used_pct >= 90 }}"><span>Disk</span><strong>{{ l.disk_used_pct|num }} %</strong><small>system disk used</small></div>
   <div class="card {{ 'warn' if s.reboots }}"><span>Uptime</span><strong>{{ l.uptime_s|duration }}</strong><small>{{ s.reboots }} reboot(s) in the period</small></div>
 </div>
 <p class="muted small">Last figures {{ l.seen[11:19] }} UTC ({{ l.seconds_since|ago }}).</p>
 {% endif %}
 <div id="charts" data-series="{{ series_url }}" data-live="{{ 'true' if period.until is none else 'false' }}">
-  <section class="chart"><h2>CPU (%) and load</h2><div data-chart="cpu"></div></section>
-  <section class="chart"><h2>Temperature (°C) and CPU frequency (MHz)</h2><div data-chart="temp"></div></section>
-  <section class="chart"><h2>Free memory: RAM and CMA (MB, lowest value of each point)</h2><div data-chart="memory"></div></section>
+  <section class="chart"><h2>CPU (%): average, busiest core, programs; load</h2><div data-chart="cpu"></div></section>
+  <section class="chart"><h2>CPU frequency (MHz) and temperature (°C)</h2><div data-chart="temp"></div></section>
+  <section class="chart"><h2>Free memory (MB, lowest value of each point)</h2><div data-chart="memory"></div></section>
   <section class="chart"><h2>Power: under-voltage and throttling</h2><div data-chart="power"></div></section>
   <section class="chart"><h2>Network received (Mb/s) per interface</h2><div data-chart="net"></div></section>
   <section class="chart"><h2>Frame rate per source and decode errors</h2><div data-chart="fps"></div></section>

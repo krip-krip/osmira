@@ -23,6 +23,7 @@ MAX_GAP_S = 20.0
 # Column -> how a bucket is summarised. Minimum for what must not hide a dip.
 GAUGES: dict[str, Callable[[list[float]], float]] = {
     "cpu_pct": lambda v: sum(v) / len(v),
+    "cpu_core_max_pct": max,
     "load1": lambda v: sum(v) / len(v),
     "cpu_mhz": lambda v: sum(v) / len(v),
     "temp_c": max,
@@ -80,6 +81,7 @@ def series(
     net: dict[str, dict[str, list[list[float]]]] = {}
     summary: dict[str, Any] = {
         "cpu_max": None,
+        "cpu_core_max": None,
         "temp_max": None,
         "cma_free_min": None,
         "mem_available_min": None,
@@ -154,6 +156,7 @@ def _summarise(summary: dict[str, Any], row: NodeMetric, prev: NodeMetric | None
             summary[key] = value if summary[key] is None else pick(summary[key], value)
 
     keep("cpu_max", row.cpu_pct, max)
+    keep("cpu_core_max", row.cpu_core_max_pct, max)
     keep("temp_max", row.temp_c, max)
     keep("cma_free_min", row.cma_free_mb, min)
     keep("mem_available_min", row.mem_available_mb, min)
@@ -231,6 +234,7 @@ def _latest(row: NodeMetric, now: float) -> dict[str, Any]:
             key: _value(row, key)
             for key in (
                 "cpu_pct",
+                "cpu_core_max_pct",
                 "load1",
                 "cpu_mhz",
                 "temp_c",

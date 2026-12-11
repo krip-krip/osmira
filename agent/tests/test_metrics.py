@@ -7,8 +7,16 @@ from osmira_agent.metrics import SystemMetrics, _Reader
 # Processes a module asks the node to follow: {report key: process name}.
 WATCHED = {"player": "osmiracam-player"}
 
-STAT_1 = "cpu  1000 0 1000 8000 0 0 0 0 0 0\n"
-STAT_2 = "cpu  1300 0 1300 8400 0 0 0 0 0 0\n"  # +600 busy, +400 idle -> 60 %
+STAT_1 = (
+    "cpu  1000 0 1000 8000 0 0 0 0 0 0\n"
+    "cpu0 500 0 500 4000 0 0 0 0 0 0\n"
+    "cpu1 500 0 500 4000 0 0 0 0 0 0\n"
+)
+STAT_2 = (
+    "cpu  1300 0 1300 8400 0 0 0 0 0 0\n"  # +600 busy, +400 idle -> 60 %
+    "cpu0 790 0 500 4010 0 0 0 0 0 0\n"  # +290 busy, +10 idle -> 96.7 %
+    "cpu1 510 0 800 4390 0 0 0 0 0 0\n"  # +310 busy, +390 idle -> 44.3 %
+)
 NET_1 = (
     "Inter-|   Receive\n face |bytes packets errs drop ...\n"
     "    lo: 100 1 0 0 0 0 0 0 100 1 0 0 0 0 0 0\n"
@@ -69,6 +77,8 @@ def test_first_sample_has_no_rates_second_has_them(tmp_path):
 
     assert first["cpu_pct"] is None and first["net"]["eth0"]["rx_mbps"] is None
     assert second["cpu_pct"] == 60.0
+    assert first["cpu_core_max_pct"] is None
+    assert second["cpu_core_max_pct"] == 96.7  # cpu0: one core near saturation
     assert second["net"]["eth0"] == {"rx_mbps": 16.0, "tx_mbps": 2.0, "rx_dropped": 0, "errors": 0}
     assert second["net"]["wt0"]["rx_dropped"] == 3 and second["net"]["wt0"]["errors"] == 2
     assert "lo" not in second["net"]

@@ -353,6 +353,10 @@ On Windows (ADR 0025) the same fields come from `psutil` and the registry;
 `"Windows 11 Pro 23H2 (build 22631)"`); `load1`, `temp_c`, `throttled` and
 `cma_*` stay `null`.
 
+`metrics.cpu_core_max_pct` (every platform): CPU % of the busiest core, since
+one saturated core hides in the average. The node metrics page hides the
+figures and curves a node does not measure.
+
 - `instances`: one entry per instance of the node configuration. `state`:
   `running`, `failed` (the agent restarts it; `error` says why), `missing`
   (no adapter for its module on this node), `idle`, `stopped`. `status`:

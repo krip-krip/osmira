@@ -58,8 +58,8 @@ class FakePsutil:
         }
         self.iterations = 0
 
-    def cpu_percent(self, interval: float | None = None) -> float:
-        return self.cpu
+    def cpu_percent(self, interval: float | None = None, percpu: bool = False):
+        return [self.cpu, 97.5, 12.0] if percpu else self.cpu
 
     def cpu_freq(self) -> SimpleNamespace:
         return SimpleNamespace(current=3600.0)
@@ -124,6 +124,8 @@ def test_windows_figures_use_the_same_report_as_linux(tmp_path):
     clock.now += 5
     second = metrics.sample(None, {"mediamtx": "mediamtx"})
     assert second["cpu_pct"] == 42.0
+    assert first["cpu_core_max_pct"] is None
+    assert second["cpu_core_max_pct"] == 97.5
     assert second["cpu_mhz"] == 3600
     assert (second["mem_total_mb"], second["mem_available_mb"]) == (16384, 8192)
     assert second["swap_used_mb"] == 512
@@ -232,6 +234,7 @@ def test_real_windows_figures_are_not_empty():
     time.sleep(0.5)
     report = metrics.sample(None, {"agent_again": "python"})
     assert report["cpu_pct"] is not None
+    assert report["cpu_core_max_pct"] is not None
     assert report["mem_total_mb"] and report["mem_available_mb"]
     assert report["uptime_s"] and report["uptime_s"] > 0
     assert report["net"]
