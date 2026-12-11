@@ -1,5 +1,8 @@
 """Source management."""
 
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -18,6 +21,14 @@ from osmiracore.schemas import (
 from osmiracore.services import catalog, labels
 from osmiracore.services.errors import ConflictError, NotFoundError
 
+# Names of the paths configured on a media server, from the last report of
+# its agent (None: not known). Lets a pulled source be checked against them.
+ConfiguredPaths = Callable[[str], list[str] | None]
+
+
+def _unknown(_server_id: str) -> list[str] | None:
+    return None
+
 
 def to_out(
     source: Source, received: ReceivedMedia | None = None, server_stream: ServerStream | None = None
@@ -31,6 +42,7 @@ def to_out(
         path=source.media_path,  # validated on write
         media_instance_id=source.media_instance_id,
         stream_id=source.media_stream_id,
+        pull_url=source.media_pull_url,
         mode=source.direct_mode or "caller",
         host=source.direct_host,
         port=source.direct_port,
@@ -78,22 +90,26 @@ def get_source(session: Session, source_id: str) -> Source:
     return source
 
 
-def create_source(session: Session, data: SourceCreate) -> Source:
+def create_source(
+    session: Session, data: SourceCreate, configured: ConfiguredPaths = _unknown
+) -> Source:
     if data.id is not None and session.get(Source, data.id) is not None:
         raise ConflictError(f"source '{data.id}' already exists")
     labels.check_free(session, Source, data.label, "source")
     source_id = data.id or ids.new_id(ids.SOURCE, lambda i: session.get(Source, i) is not None)
     source = Source(id=source_id, control_password=None)
-    _apply(session, source, data)  # fill it before adding: no half-filled row
+    _apply(session, source, data, configured)  # fill it before adding: no half-filled row
     session.add(source)
     session.commit()
     return source
 
 
-def update_source(session: Session, source_id: str, data: SourceUpdate) -> Source:
+def update_source(
+    session: Session, source_id: str, data: SourceUpdate, configured: ConfiguredPaths = _unknown
+) -> Source:
     source = get_source(session, source_id)
     labels.check_free(session, Source, data.label, "source", source_id)
-    _apply(session, source, data)
+    _apply(session, source, data, configured)
     session.commit()
     return source
 
@@ -143,7 +159,57 @@ def sources_of_server(session: Session, instance_id: str) -> list[Source]:
     return list(session.scalars(query))
 
 
-def _apply(session: Session, source: Source, data: SourceUpdate) -> None:
+@dataclass
+class PulledPath:
+    """A path a media server pulls for Osmira, and the sources asking for it."""
+
+    path: str
+    url: str
+    sources: list[str] = field(default_factory=list)
+
+
+def pulled_paths(session: Session, server_id: str) -> list[PulledPath]:
+    """Paths the agent of this media server keeps (ADR 0027), sorted by name."""
+    wanted: dict[str, PulledPath] = {}
+    for source in sources_of_server(session, server_id):
+        if source.media_pull_url and source.media_stream_id:
+            entry = wanted.setdefault(
+                source.media_stream_id,
+                PulledPath(source.media_stream_id, source.media_pull_url),
+            )
+            entry.sources.append(source.id)
+    return [wanted[path] for path in sorted(wanted)]
+
+
+def _check_pull(
+    session: Session, source: Source, server: Instance, media: Media, configured: ConfiguredPaths
+) -> None:
+    """A pulled source (ADR 0027): its server is read by an agent, and its
+    path is neither a path of the MediaMTX configuration nor pulled from
+    another URL."""
+    path = media.stream_id
+    if server.node_id is None:
+        raise ConflictError(
+            f"media server {labels.named(server)} is read directly by the Core: a pulled "
+            "source needs a media server read through the agent of its machine"
+        )
+    others = [p for p in pulled_paths(session, server.id) if p.path == path]
+    mine = [p for p in others if p.sources == [source.id]]
+    if any(p.url != media.pull_url for p in others if p not in mine):
+        raise ConflictError(
+            f"path {path} of media server {labels.named(server)} is already pulled from "
+            "another URL by another source"
+        )
+    if not others and path in (configured(server.id) or []):
+        raise ConflictError(
+            f"path {path} is in the MediaMTX configuration of media server "
+            f"{labels.named(server)}: choose another path name, or read it without pull_url"
+        )
+
+
+def _apply(
+    session: Session, source: Source, data: SourceUpdate, configured: ConfiguredPaths = _unknown
+) -> None:
     """Copy request data onto the table row (full replacement, except the password)."""
     media = data.media
     source.label = data.label.strip()
@@ -152,12 +218,16 @@ def _apply(session: Session, source: Source, data: SourceUpdate) -> None:
         server = session.get(Instance, media.media_instance_id)
         if server is None or server.module != "mediamtx":
             raise NotFoundError(f"media server '{media.media_instance_id}' not found")
+        if media.pull_url:
+            _check_pull(session, source, server, media, configured)
         source.media_instance = server
         source.media_stream_id = media.stream_id
+        source.media_pull_url = media.pull_url
         source.direct_mode = source.direct_host = source.direct_port = None
     else:
         source.media_instance = None
         source.media_stream_id = None
+        source.media_pull_url = None
         source.direct_mode = media.mode
         source.direct_host = media.host
         source.direct_port = media.port

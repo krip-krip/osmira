@@ -119,6 +119,14 @@ def update_instance(
         )
     labels.check_free(session, Instance, data.label, "instance", instance_id)
     _check_fits(session, data, instance_id, codec_of)
+    if data.node_id is None and instance.node_id is not None:
+        pulled = sources.pulled_paths(session, instance_id)
+        if pulled:
+            users = sorted({s for p in pulled for s in p.sources})
+            raise ConflictError(
+                f"media server {labels.named(instance)} has pulled sources ({', '.join(users)}): "
+                "only the agent of its machine keeps them, it cannot be read directly"
+            )
     instance.label = data.label.strip()
     instance.node_id = data.node_id
     instance.outputs = data.outputs or 0

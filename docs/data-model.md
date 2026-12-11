@@ -41,6 +41,7 @@ driven.
 | `media.type` | `srt` | `srt` | stream type; only SRT for now |
 | `media.path` | `direct` \| `media_server` | `direct` | where the stream comes from: the sender itself (default) or a media server (ADR 0011, 0017) |
 | `media.media_instance_id`, `media.stream_id` | text | `mtx`, `cam1` | path `media_server`: an instance of module `mediamtx` and the stream there (its MediaMTX path) |
+| `media.pull_url` | text or empty | `srt://192.168.105.56:2020` | path `media_server`: the server pulls the stream from this URL into the path `stream_id`, kept by its agent (a **pulled source**, ADR 0027); empty: the path comes from the MediaMTX configuration |
 | `media.mode` | `caller` \| `listener` | `caller` | path `direct`: role of the receiving instance |
 | `media.host`, `media.port` | text, integer | `192.168.105.51`, `2020` | path `direct` (host optional in listener) |
 | `media.srt_url` | text | `srt://192.168.104.253:8890?mode=caller&streamid=read:cam1` | **effective** URL: computed, or imposed (override); no `latency=` |

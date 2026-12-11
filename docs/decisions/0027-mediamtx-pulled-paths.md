@@ -91,11 +91,11 @@ The module `mediamtx` only reads today (ADR 0010, update of ADR 0019 step
 7. **Status**: per Osmira path, its state (`ok`, `added`, `readded`,
    `conflict`, `error` with the MediaMTX message), the readd counter and the
    time of the last readd; plus the **names** of the configured paths, so the
-   Core knows the origin of each one. Never the URLs: they may hold a
-   passphrase.
-8. **The URL is a secret.** `pull_url` may hold `passphrase=`: write only in
-   the API and the web interface (like `api_password`), sent only in the
-   node configuration of the MediaMTX node.
+   Core knows the origin of each one. Not the URLs: the Core has them.
+8. **The URL is readable.** `pull_url` may hold `passphrase=`: SRT
+   passphrases are not treated as secrets in Osmira, they show in clear in
+   the API and the web interface, like the other SRT URLs (decided during
+   step 2, instead of "write only like `api_password`").
 9. **Only through an agent.** A pulled source needs a media server read
    through the agent of its machine (ADR 0019 step 5b); a server read
    directly by the Core refuses `pull_url`.
@@ -136,6 +136,18 @@ The module `mediamtx` only reads today (ADR 0010, update of ADR 0019 step
   authentication yet. It would need rights on another service (the agent
   runs as `NETWORK SERVICE` on Windows, ADR 0025). Can be reconsidered in
   the MediaMTX service ADR, then a confirmed **Restart** at most.
+
+## Update — 2026-12-11 (step 2, the Core)
+- A server with pulled sources cannot be switched to direct reading (`409`):
+  only its agent keeps the paths.
+- `GET /api/instances/{id}/mediamtx/paths` gives the origin of each path
+  (`osmira` | `mediamtx`) and `pulled`: each pulled path with its URL, its
+  sources and its state, `pending` until the agent reports it (or an agent
+  whose module predates 0.2).
+- Until the web form gets its field (step 3), saving a pulled source with
+  the form keeps its `pull_url`.
+- Moving a media server to another node: the new agent adds the paths; the
+  old one leaves them in its MediaMTX (removed at its next restart).
 
 ## Consequences
 - The module `mediamtx` is no longer read only: it writes, but only paths

@@ -21,9 +21,10 @@ from osmiracore.schemas import (
     NodeConfig,
     NodeConfigInstance,
     ProfileData,
+    PulledPathConfig,
     RightLevels,
 )
-from osmiracore.services import input_profiles, instances, mediamtx, nodes
+from osmiracore.services import input_profiles, instances, mediamtx, nodes, sources
 
 
 def build_node_config(session: Session, node_id: str) -> NodeConfig:
@@ -55,14 +56,19 @@ def build_module_config(session: Session, instance_id: str) -> InstanceConfig | 
 
 
 def build_mediamtx_config(session: Session, instance_id: str) -> MediaMtxConfig:
-    """Where the agent reads the MediaMTX API, with the credentials."""
+    """Where the agent reads the MediaMTX API, with the credentials, and the
+    paths it keeps there for the pulled sources (ADR 0027)."""
     server = mediamtx.get_server(session, instance_id)
     header = ConfigInstanceHeader(id=server.id, label=server.label, outputs=0)
+    pulled = [
+        PulledPathConfig(path=p.path, url=p.url) for p in sources.pulled_paths(session, server.id)
+    ]
     content = {
         "instance": header.model_dump(),
         "api_url": server.api_url,
         "api_username": server.api_username,
         "api_password": server.api_password,
+        "pulled_paths": [p.model_dump() for p in pulled],
     }
     return MediaMtxConfig(
         instance=header,
@@ -70,6 +76,7 @@ def build_mediamtx_config(session: Session, instance_id: str) -> MediaMtxConfig:
         api_url=server.api_url,
         api_username=server.api_username,
         api_password=server.api_password,
+        pulled_paths=pulled,
     )
 
 

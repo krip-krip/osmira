@@ -24,8 +24,13 @@ def list_sources(
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_source(data: SourceCreate, session: SessionDep, bus: BusDep) -> SourceOut:
-    source = sources.create_source(session, data)
+def create_source(
+    data: SourceCreate, session: SessionDep, bus: BusDep, collector: CollectorDep
+) -> SourceOut:
+    """`media.pull_url`: a pulled source (ADR 0027), refused when its media
+    server is read directly, when its path is in the MediaMTX configuration
+    (last report of the agent) or already pulled from another URL (409)."""
+    source = sources.create_source(session, data, collector.configured_paths)
     bus.sync(session)
     return sources.to_out(source)
 
@@ -41,9 +46,11 @@ def get_source(
 
 @router.put("/{source_id}")
 def update_source(
-    source_id: str, data: SourceUpdate, session: SessionDep, bus: BusDep
+    source_id: str, data: SourceUpdate, session: SessionDep, bus: BusDep, collector: CollectorDep
 ) -> SourceOut:
-    source = sources.update_source(session, source_id, data)
+    """Full replacement: a pulled source without `media.pull_url` stops being
+    pulled, and the agent removes its path from MediaMTX."""
+    source = sources.update_source(session, source_id, data, collector.configured_paths)
     bus.sync(session)
     return sources.to_out(source)
 

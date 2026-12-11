@@ -24,6 +24,10 @@ class Source(Base):
         ForeignKey("instances.id", ondelete="RESTRICT")
     )
     media_stream_id: Mapped[str | None]
+    # Media server only: URL the server pulls the stream from into the path
+    # media_stream_id, kept by the agent of its node (ADR 0027). None: the
+    # path comes from the MediaMTX configuration.
+    media_pull_url: Mapped[str | None]
     # Direct: "caller" (the instance calls the source) or "listener" (the source
     # calls the instance).
     direct_mode: Mapped[str | None]

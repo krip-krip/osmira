@@ -78,6 +78,10 @@ def _ingest_mediamtx(
             and instance.enabled
         ):
             collector.ingest_report(session, mediamtx.server_of(instance), raw, ts)
+            state = collector.states.get(instance.id)
+            if state is not None:  # pulled paths (ADR 0027): kept as reported
+                state.pulled = report.status.pulled_paths
+                state.configured = report.status.configured_paths
         report.status.mediamtx = {
             "reachable": raw.get("reachable"),
             "error": raw.get("error"),

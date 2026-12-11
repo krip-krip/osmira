@@ -15,6 +15,8 @@ class StrictModel(BaseModel):
 
 
 SrtUrl = Annotated[str, Field(pattern=r"^srt://", max_length=500)]
+# What a media server may pull from (ADR 0027).
+PullUrl = Annotated[str, Field(pattern=r"^(srt|rtsp|rtsps|rtmp|rtmps|udp)://\S+$", max_length=1000)]
 
 
 class Media(StrictModel):
@@ -26,6 +28,10 @@ class Media(StrictModel):
     calls host:port) or listener (it waits for the source on port).
     srt_url: send it only to impose a URL instead of the computed one; null or
     the computed URL itself means "use the computed URL".
+    pull_url (path "media_server" only): the media server pulls the stream
+    from this URL into the path stream_id, added and kept by the agent of its
+    node (a pulled source, ADR 0027). Null: the path comes from the MediaMTX
+    configuration.
     """
 
     # Type of stream: only SRT for now, others may come (ADR 0017).
@@ -33,6 +39,7 @@ class Media(StrictModel):
     path: Literal["media_server", "direct"] = "direct"
     media_instance_id: Identifier | None = None
     stream_id: Annotated[str, Field(pattern=r"^[^\s:?&]{1,200}$")] | None = None
+    pull_url: PullUrl | None = None
     mode: Literal["caller", "listener"] = "caller"
     host: Annotated[str, Field(pattern=r"^[A-Za-z0-9.\-\[\]:]{1,253}$")] | None = None
     port: Annotated[int, Field(ge=1, le=65535)] | None = None
@@ -49,6 +56,10 @@ class Media(StrictModel):
                 raise ValueError("a media server is required for path 'media_server'")
             if not self.stream_id and not self.srt_url:
                 raise ValueError("a stream_id (or an SRT URL) is required for path 'media_server'")
+            if self.pull_url and not self.stream_id:
+                raise ValueError("a stream_id (the path to pull into) is required with pull_url")
+        elif self.pull_url:
+            raise ValueError("pull_url: only for path 'media_server'")
         elif not self.srt_url:
             if not self.port:
                 raise ValueError("a port (or an SRT URL) is required for path 'direct'")
@@ -630,6 +641,11 @@ class InstanceRuntime(LenientModel):
     # A mediamtx instance: the MediaMTX API answers as read by the agent
     # (reachable, error, info, config, paths, static_sources, srtconns).
     mediamtx: dict[str, Any] | None = None
+    # A mediamtx instance (module 0.2+, ADR 0027): state of each pulled path
+    # ({path: {state, error, readded, last_readded}}) and the names of the
+    # paths configured in MediaMTX (None: MediaMTX unreachable).
+    pulled_paths: dict[str, dict[str, Any]] | None = None
+    configured_paths: list[str] | None = None
 
 
 class InstanceReport(LenientModel):
@@ -723,14 +739,23 @@ class InstanceConfig(StrictModel):
     input: ConfigInput
 
 
+class PulledPathConfig(StrictModel):
+    """A path the agent adds and keeps in MediaMTX (ADR 0027)."""
+
+    path: str
+    url: str
+
+
 class MediaMtxConfig(StrictModel):
-    """What the agent needs to read a MediaMTX server (credentials included)."""
+    """What the agent needs to read a MediaMTX server (credentials included),
+    and the pulled paths it keeps there."""
 
     instance: ConfigInstanceHeader
     version: str
     api_url: str
     api_username: str | None
     api_password: str | None
+    pulled_paths: list[PulledPathConfig] = Field(default_factory=list)
 
 
 class NodeConfigInstance(StrictModel):
@@ -810,6 +835,30 @@ class ExposedPath(StrictModel):
     readers: int
     # Sources of the Core already using this path.
     sources: list[str] = Field(default_factory=list)
+    # Who keeps the path (ADR 0027): "osmira" (a pulled source asks for it,
+    # the agent adds it again when it is missing) or "mediamtx" (its own
+    # configuration, mediamtx.yml mostly; Osmira never changes it).
+    origin: Literal["osmira", "mediamtx"] = "mediamtx"
+
+
+PulledState = Literal["pending", "ok", "added", "readded", "conflict", "error"]
+
+
+class PulledPathOut(StrictModel):
+    """A path pulled by Osmira on a media server and what its agent reports.
+
+    state: "pending" until the agent reports it (or an agent older than
+    module mediamtx 0.2), then ok, added, readded (added again after a
+    restart of MediaMTX or an edit of mediamtx.yml), conflict (a path of the
+    MediaMTX configuration has this name: left alone) or error."""
+
+    path: str
+    url: str
+    sources: list[str]
+    state: PulledState
+    error: str | None = None
+    readded: int = 0
+    last_readded: str | None = None
 
 
 class ExposedMedia(StrictModel):
@@ -822,6 +871,8 @@ class ExposedMedia(StrictModel):
     paths: list[ExposedPath]
     # None: read live by the Core; else age of the agent's last report.
     seconds_since: float | None = None
+    # Paths pulled by Osmira on this server (ADR 0027), present or not.
+    pulled: list[PulledPathOut] = Field(default_factory=list)
 
 
 LinkKind = Literal["source_server", "server_instance", "source_instance"]

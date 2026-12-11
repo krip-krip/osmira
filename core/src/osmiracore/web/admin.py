@@ -112,10 +112,16 @@ def source_driver_options(
 
 @router.post("/sources/new")
 def source_create(
-    request: Request, session: SessionDep, bus: BusDep, form: Annotated[SourceForm, Form()]
+    request: Request,
+    session: SessionDep,
+    bus: BusDep,
+    collector: CollectorDep,
+    form: Annotated[SourceForm, Form()],
 ) -> Response:
     try:
-        sources.create_source(session, form.to_create(_driver(session, form)))
+        sources.create_source(
+            session, form.to_create(_driver(session, form)), collector.configured_paths
+        )
     except FormErrors as exc:
         session.rollback()
         return _source_form(request, session, form, is_new=True, errors=_messages(exc))
@@ -137,12 +143,21 @@ def source_update(
     request: Request,
     session: SessionDep,
     bus: BusDep,
+    collector: CollectorDep,
     source_id: str,
     form: Annotated[SourceForm, Form()],
 ) -> Response:
     form.id = source_id  # the identifier cannot change
     try:
-        sources.update_source(session, source_id, form.to_update(_driver(session, form)))
+        data = form.to_update(_driver(session, form))
+        # The form has no pull URL field yet (ADR 0027 step 3): keep the stored
+        # one while the source stays on a media server.
+        pull_url = sources.get_source(session, source_id).media_pull_url
+        if pull_url and data.media.path == "media_server" and data.media.pull_url is None:
+            data = data.model_copy(
+                update={"media": data.media.model_copy(update={"pull_url": pull_url})}
+            )
+        sources.update_source(session, source_id, data, collector.configured_paths)
     except FormErrors as exc:
         session.rollback()
         source = sources.get_source(session, source_id)
