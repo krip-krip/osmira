@@ -24,7 +24,7 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qsl, quote, urlsplit
 
 import httpx2
@@ -32,9 +32,19 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from osmiracore.models import InstanceSample, NodeMetric, Source, SrtSample
-from osmiracore.schemas import ExposedMedia, ExposedPath, MediaMtxState, ServerStream, SrtLink
+from osmiracore.schemas import (
+    ExposedMedia,
+    ExposedPath,
+    MediaMtxState,
+    PulledPathOut,
+    ServerStream,
+    SrtLink,
+)
 from osmiracore.services import mediamtx
 from osmiracore.services.mediamtx import MediaMtxServer
+
+if TYPE_CHECKING:
+    from osmiracore.services.sources import PulledPath
 
 log = logging.getLogger(__name__)
 
@@ -96,6 +106,11 @@ class ServerState:
     read_at: float | None = None
     raw_paths: list[dict[str, Any]] = field(default_factory=list)
     raw_config: dict[str, Any] = field(default_factory=dict)
+    # Through an agent (module mediamtx 0.2+, ADR 0027): state of each pulled
+    # path and names of the configured paths, as last reported (None: not
+    # reported, or MediaMTX unreachable for configured).
+    pulled: dict[str, dict[str, Any]] | None = None
+    configured: list[str] | None = None
 
     def public(self, server: MediaMtxServer, now: float | None = None) -> MediaMtxState:
         now = time.time() if now is None else now
@@ -204,6 +219,12 @@ class SrtCollector:
             log.warning("media server %s: %s", server.id, error)
         state.reachable, state.last_error = False, str(error or "unreachable")
         return []
+
+    def configured_paths(self, server_id: str) -> list[str] | None:
+        """Names of the paths configured on a server read through an agent, as
+        its agent last reported them (None: not known)."""
+        state = self.states.get(server_id)
+        return state.configured if state is not None else None
 
     def server_stream(self, source: Source) -> ServerStream | None:
         """The source's stream as a media server sees it (codec, size, ready)."""
@@ -375,9 +396,13 @@ async def exposed_media(
     sources: Iterable[Source],
     state: ServerState | None = None,
     now: float | None = None,
+    pulled: "Iterable[PulledPath]" = (),
 ) -> ExposedMedia:
     """What the media server exposes: read live from its API when the Core
-    reads it, else the last report of its agent (`state`, a few seconds old)."""
+    reads it, else the last report of its agent (`state`, a few seconds old).
+    `pulled`: paths pulled by Osmira on it (ADR 0027), with the agent's state."""
+    pulled_out = pulled_states(pulled, state)
+    ours = {p.path for p in pulled_out if p.state != "conflict"}
     users: dict[str, list[str]] = {}
     for source in sources:
         if source.media_instance_id == server.id and source.media_stream_id:
@@ -385,9 +410,9 @@ async def exposed_media(
     seconds_since = None
     if server.node_id is not None:
         if state is None or state.read_at is None:
-            return _not_exposed(server, "no report from the agent of its node yet")
+            return _not_exposed(server, "no report from the agent of its node yet", pulled_out)
         if not state.reachable:
-            return _not_exposed(server, state.last_error)
+            return _not_exposed(server, state.last_error, pulled_out)
         now = time.time() if now is None else now
         seconds_since = round(max(0.0, now - state.read_at), 1)
         config, items = state.raw_config, state.raw_paths
@@ -413,6 +438,7 @@ async def exposed_media(
                 height=info.height,
                 readers=len(item.get("readers") or []),
                 sources=users.get(item["name"], []),
+                origin="osmira" if item["name"] in ours else "mediamtx",
             )
         )
     return ExposedMedia(
@@ -422,16 +448,42 @@ async def exposed_media(
         srt_address_detected=detected,
         paths=paths,
         seconds_since=seconds_since,
+        pulled=pulled_out,
     )
 
 
-def _not_exposed(server: MediaMtxServer, error: str | None) -> ExposedMedia:
+def pulled_states(pulled: "Iterable[PulledPath]", state: ServerState | None) -> list[PulledPathOut]:
+    """The pulled paths with what the agent last reported of each one:
+    "pending" until it does (or an agent whose module predates ADR 0027)."""
+    reported = (state.pulled if state is not None else None) or {}
+    out = []
+    for p in pulled:
+        seen = reported.get(p.path) or {}
+        known = seen.get("state") in ("ok", "added", "readded", "conflict", "error")
+        out.append(
+            PulledPathOut(
+                path=p.path,
+                url=p.url,
+                sources=list(p.sources),
+                state=seen["state"] if known else "pending",
+                error=seen.get("error") if known else None,
+                readded=int(seen.get("readded") or 0) if known else 0,
+                last_readded=seen.get("last_readded") if known else None,
+            )
+        )
+    return out
+
+
+def _not_exposed(
+    server: MediaMtxServer, error: str | None, pulled: list[PulledPathOut] | None = None
+) -> ExposedMedia:
     return ExposedMedia(
         media_instance_id=server.id,
         reachable=False,
         error=error,
         srt_address_detected=None,
         paths=[],
+        pulled=pulled or [],
     )
 
 

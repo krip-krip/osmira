@@ -44,6 +44,17 @@ the name of the stream there: its MediaMTX path). The Core computes the SRT URL;
 computed URL = computed URL). On read: `srt_url` (effective),
 `srt_url_computed`, `srt_url_overridden`.
 
+**Pulled source** (ADR 0027): with `path` = `media_server`, `pull_url` (`srt`,
+`rtsp`, `rtsps`, `rtmp`, `rtmps` or `udp` URL) asks the media server to pull
+the stream into the path `stream_id`; the agent of its machine adds the path
+and adds it again when MediaMTX lost it. `null` (default): the path comes
+from the MediaMTX configuration. Readable as sent (SRT passphrases are not
+secrets). Refused (`409`) when the media server is read directly by the
+Core, when `stream_id` is a path of the MediaMTX configuration (last report
+of the agent), or when another source pulls the same path from another URL
+(the same URL is fine: one path, read by both). A `PUT` without `pull_url`
+stops the pull: the agent removes the path.
+
 ```
 curl -X POST localhost:8000/api/sources -H 'Content-Type: application/json' -d '{
   "id": "cam1", "label": "CAM 1",
@@ -173,13 +184,16 @@ with at most `max_h264_decoders` H.264 sources, applied by the instance.
 
 A `mediamtx` instance read through the agent of the node (see
 [Media servers](#media-servers-and-srt-statistics-adr-0010)) has a config of
-its own shape: where its agent reads the MediaMTX API, credentials included.
+its own shape: where its agent reads the MediaMTX API, credentials included,
+and the paths it keeps there for the pulled sources (ADR 0027), sorted by
+path.
 
 ```json
 {"id": "mtx", "module": "mediamtx", "version": "sha256:40fb…",
  "config": {"instance": {"id": "mtx", "label": "MediaMTX régie", "outputs": 0},
             "version": "sha256:40fb…", "api_url": "http://127.0.0.1:9997",
-            "api_username": null, "api_password": null}}
+            "api_username": null, "api_password": null,
+            "pulled_paths": [{"path": "cam6", "url": "srt://192.168.105.56:2020"}]}}
 ```
 
 - Only **enabled** instances are listed.
@@ -446,7 +460,8 @@ curl -X POST localhost:8000/api/instances -H 'Content-Type: application/json' \
   port 8890. Through an agent: **required** (the Core cannot guess the
   address of that machine). Changing it recomputes the URL of the sources
   that use it (except imposed URLs). `DELETE` refused (`409`) while sources
-  use it.
+  use it. Switching it to direct reading is refused (`409`) while pulled
+  sources use it.
 - `GET /api/instances/{id}/mediamtx`: `read_by` (`core` | `agent`),
   `node_id`, `reachable` (`null`: not read yet), `last_ok`, `last_error`,
   MediaMTX `version`, `paths` (count), `seconds_since` (age of the last
@@ -456,13 +471,23 @@ curl -X POST localhost:8000/api/instances -H 'Content-Type: application/json' \
   instance of another module.
 - `GET /api/instances/{id}/mediamtx/paths`: media exposed: `reachable`,
   `error`, `srt_address_detected`, `paths` (`name`, `ready`, `source_type`,
-  `codec`, `width`, `height`, `readers`, `sources`), `seconds_since`. Direct:
-  read **live** (`seconds_since` null); through an agent: the last report.
+  `codec`, `width`, `height`, `readers`, `sources`, `origin`: `osmira` for a
+  path kept for a pulled source, `mediamtx` for the server's own
+  configuration), `seconds_since`, and `pulled`: each pulled path (`path`,
+  `url`, `sources`, `state`, `error`, `readded`, `last_readded`) with
+  `state` = `pending` (not reported yet), `ok`, `added`, `readded` (added
+  again after a restart of MediaMTX or an edit of `mediamtx.yml`),
+  `conflict` (a path of the MediaMTX configuration has its name: left
+  alone) or `error`. Direct: read **live** (`seconds_since` null); through
+  an agent: the last report.
 - In the node status, a `mediamtx` instance reports `status.mediamtx`:
   `reachable`, `error`, and the MediaMTX answers `info`, `config` (`srt`,
   `srtAddress` only), `paths`, `static_sources`, `srtconns`. The Core turns
   them into samples and keeps only `reachable`, `error`, `version`, `paths`
-  (count) in the stored status.
+  (count) in the stored status. From module 0.2 (ADR 0027) it also reports
+  `status.pulled_paths` (`{path: {state, error, readded, last_readded}}`)
+  and `status.configured_paths` (names of the configured paths, `null` when
+  MediaMTX is unreachable).
 - `GET /api/srt/links`: links seen in the last 15 seconds.
 
 | Field | Meaning |

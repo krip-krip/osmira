@@ -30,11 +30,15 @@ async def exposed_paths(
 ) -> ExposedMedia:
     """Media exposed by the server (paths, codec, size, readers) and its SRT
     address read in the MediaMTX configuration: read live when the Core reads
-    it, from the agent's last report otherwise (seconds_since)."""
+    it, from the agent's last report otherwise (seconds_since). Each path has
+    its origin (osmira: kept by Osmira for a pulled source; mediamtx: its own
+    configuration), and `pulled` lists the pulled paths with their state
+    (ADR 0027)."""
     server = mediamtx.get_server(session, instance_id)
     return await srt.exposed_media(
         request.app.state.http,
         server,
         sources.sources_of_server(session, instance_id),
         collector.states.get(instance_id),
+        pulled=sources.pulled_paths(session, instance_id),
     )
