@@ -173,6 +173,13 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [ ] Pilote VISCA over IP (multi-marques, focus en vitesse sur la FR7).
 - [ ] Pupitre du fabricant (AW-RP150…) : comme entrée d'Osmira ou en cohabitation.
 - [ ] Modules de tally (mélangeur…).
+- [ ] Module de mires et signaux de test (nom à choisir : `osmirabars`,
+  `osmiratest`…) : une instance sur un node génère des mires animées
+  (image, heure, numéro d'image, signal audio) et les envoie en SRT,
+  en listener ou vers MediaMTX, comme des sources. Remplace les scripts
+  PowerShell faits à la main sur la machine MediaMTX. À préciser : encodeur
+  selon la machine (Quick Sync, NVENC, CPU), H.264 ou HEVC, cadence,
+  débit, et peut-être des signaux pour mesurer la latence.
 - [ ] Plusieurs sites, relais local.
 - [x] Agent en service systemd (ADR 0026) : utilisateur `osmira`,
   `/opt/osmira`, `/etc/osmira`, `/var/lib/osmira`, `agent/linux/install.sh`,
