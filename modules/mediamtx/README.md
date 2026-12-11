@@ -81,4 +81,4 @@ uv run ruff check
 uv run ruff format
 ```
 
-CI: `.github/workflows/mediamtx.yml`, on Linux and Windows.
+CI: job `mediamtx` of `.github/workflows/ci.yml`, on Linux and Windows.
