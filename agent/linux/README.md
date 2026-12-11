@@ -16,7 +16,7 @@ then the player).
 | `/opt/osmira/bin/osmiracam-player` | the player, built on the node (or `--player`) | rebuilt | removed |
 | `/etc/osmira/agent.toml` | settings (root, readable by `osmira`) | kept | **kept** |
 | `/var/lib/osmira` | `node_id`, stored configuration, instances | kept | **kept** |
-| journal | `journalctl -u osmira-agent` | | |
+| journal | `journalctl -u osmira-agent` (in memory on Raspberry Pi OS: lost at reboot) | | |
 
 Losing `/var/lib/osmira/node_id` would make the machine a new node in the
 Core (ADR 0023).

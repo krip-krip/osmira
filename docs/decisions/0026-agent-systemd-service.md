@@ -32,7 +32,9 @@ whole installation: the layout chosen now must be the package's.
      package: never overwritten by an update);
    - `/var/lib/osmira` (`StateDirectory`): `node_id`, stored configuration,
      instance folders;
-   - log: the journal (`journalctl -u osmira-agent`), no `log_dir`;
+   - log: the journal (`journalctl -u osmira-agent`), no `log_dir`; kept
+     **in memory** as Raspberry Pi OS sets it (`Storage=volatile`, spares
+     the SD card): lost at each reboot, by choice;
    - unit in `/usr/lib/systemd/system`, user in `/usr/lib/sysusers.d`, udev
      rule in `/usr/lib/udev/rules.d`.
 5. **Until the package: `agent/linux/install.sh`** (`install`, `update`,

@@ -34,7 +34,7 @@ the pull request was merged.
   (`/usr/lib/systemd/journald.conf.d/40-rpi-volatile-storage.conf`) to spare
   the SD card. The journal of the boot before is lost: the first restart
   and kill of this run could not be read after the reboot and were done
-  again.
+  again. Decision: the journal stays volatile (ADR 0026).
 - A first combined command (`restart; sleep; kill -9`) hung before the
   restart over `ssh -t`; the same steps one by one worked. Not explained.
 - The udev rule of the gamepad LEDs also sits in `/etc/udev/rules.d` from an
