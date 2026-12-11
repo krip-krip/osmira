@@ -1,6 +1,6 @@
 [project]
 name = "osmira-mediamtx"
-version = "0.1.0"
+version = "0.2.0"
 description = "MediaMTX module: adapter for the Osmira agent, reads the local MediaMTX API for OsmiraCore"
 requires-python = ">=3.11"
 dependencies = [

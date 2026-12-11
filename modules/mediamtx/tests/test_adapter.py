@@ -80,7 +80,8 @@ async def test_credentials_and_address_come_from_the_core(context, mediamtx):
     await mtx.status()
     await mtx.stop()
 
-    assert seen[0] == "http://10.0.0.5:9997/v3/info"
+    assert "http://10.0.0.5:9997/v3/info" in seen
+    assert all(url.startswith("http://10.0.0.5:9997/v3/") for url in seen)
     assert mediamtx.auth[0].startswith("Basic ")
 
 

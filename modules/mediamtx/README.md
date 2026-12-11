@@ -18,7 +18,33 @@ Through an agent, at each status (every 5 s) the adapter reads the local API
 `/v3/srtconns/list`, and only `srt` and `srtAddress` from
 `/v3/config/global/get`: the rest may hold credentials) and sends the
 answers as they are in the node status. The Core parses them with the same
-code as in direct mode. Read only: nothing is ever changed in MediaMTX.
+code as in direct mode.
+
+## Pulled paths (ADR 0027)
+
+Through an agent, the adapter also keeps the **pulled paths** the Core asks
+for in the instance configuration:
+
+```json
+"pulled_paths": [{"path": "cam6", "url": "srt://192.168.105.56:2020?latency=20"}]
+```
+
+MediaMTX keeps the paths added through its API in memory only: a restart, or
+any edit of `mediamtx.yml`, removes them. At each status (every 5 s) and
+right after the list changes, the adapter reads `/v3/config/paths/list`,
+then adds (`add`) a missing path, replaces (`replace`) one whose URL changed
+in the Core and deletes (`delete`) one no longer wanted. It **never changes a
+path it did not add** (a path of `mediamtx.yml` with the same name is a
+`conflict`, left alone) and never uses `patch`. What it applied is kept in
+`pulled_paths.json` in the instance folder, so an agent restart changes
+nothing. Stopping the agent removes nothing: the video goes on.
+
+The status gains `pulled_paths` (per path: `state` = `ok`, `added`,
+`readded`, `conflict` or `error`, with `error`, `readded` and
+`last_readded`) and `configured_paths` (the names of the configured paths,
+`null` when MediaMTX is unreachable). The URL may hold a passphrase: it is
+never in the status or the logs. Without `pulled_paths` (a Core older than
+ADR 0027), nothing is ever changed in MediaMTX.
 
 The Core sends the API address (default `http://127.0.0.1:9997`) and the
 credentials in the node configuration: nothing to set in `agent.toml`.
