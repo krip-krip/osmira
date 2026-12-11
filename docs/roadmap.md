@@ -180,9 +180,14 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
   fichier, `status.json`.
 - [x] Agent sous Windows, étape 2 : métriques et infos machine (`psutil`),
   journal en fichier tournant, `state/status.json`. CI Linux + Windows.
-- [ ] Agent sous Windows, étape 3 : Python autonome + Shawl + service
-  `OsmiraAgent` par un script PowerShell ; essai au banc (arrêt propre par
-  Ctrl+C, relance après plantage, redémarrage de la machine).
+- [x] Agent sous Windows, étape 3 : Python autonome + Shawl + service
+  `OsmiraAgent` par `agent/windows/install.ps1`, testé en CI (job
+  `windows-service`).
+- [x] Essai au banc du service sur Windows 10 1607 (reprise de l'agent
+  lancé par `wmic`, arrêt propre, relance après plantage, redémarrage) :
+  `mesures/2026-12-11-windows-service.md`.
+- [ ] Même essai sur Windows 11, et sur une machine sans ouverture de
+  session automatique.
 - [ ] Plus tard (chacun son ADR) : `.msi` WiX, icône `osmira-tray`,
   signature du code.
 

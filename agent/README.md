@@ -71,7 +71,8 @@ another node is refused: the agent logs it and the Nodes page shows it until
 `label` is changed and the agent restarted.
 
 On the MediaMTX machine, run it from `modules/mediamtx` instead (see its
-README; works on Windows).
+README; works on Windows). On Windows, install it as a service instead:
+[`windows/README.md`](windows/README.md) (ADR 0025).
 
 Ctrl+C (or SIGTERM) stops the agent: every instance is stopped and left
 safe first. Also works on Windows.

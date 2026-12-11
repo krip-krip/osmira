@@ -30,6 +30,7 @@ jobs:
       osmiracam: ${{ steps.filter.outputs.osmiracam }}
       mediamtx: ${{ steps.filter.outputs.mediamtx }}
       player: ${{ steps.filter.outputs.player }}
+      windows-service: ${{ steps.filter.outputs.windows-service }}
     steps:
       # On a PR, GitHub checks out the merge commit of the PR into its base:
       # its first parent is the base, so HEAD^1..HEAD is what the PR changes.
@@ -57,14 +58,15 @@ jobs:
           osmiracam="^modules/osmiracam/(src/|tests/|pyproject\.toml$)|$agent|$drivers"
           mediamtx="^modules/mediamtx/|$agent"
           player="^modules/osmiracam/player/|$ci"
+          windows_service="$mediamtx"
 
-          for part in core drivers agent osmiracam mediamtx player; do
+          for part in core drivers agent osmiracam mediamtx player windows_service; do
             if [ "$files" = ALL ] || grep -qE "${!part}" <<<"$files"; then
               run=true
             else
               run=false
             fi
-            echo "$part=$run" | tee -a "$GITHUB_OUTPUT"
+            echo "${part//_/-}=$run" | tee -a "$GITHUB_OUTPUT"
           done
 
   core:
@@ -209,9 +211,24 @@ jobs:
           CFLAGS: -O2 -g -Wall -Wextra -Werror
         run: make
 
+  # The agent as a Windows service (ADR 0025): agent/windows/install.ps1 run
+  # on the runner with Windows PowerShell 5.1 (as on Windows 10 1607), then
+  # stop (Ctrl+C), restart by Shawl, update and uninstall checked.
+  windows-service:
+    needs: changes
+    if: needs.changes.outputs.windows-service == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install, stop, restart, update, uninstall
+        shell: powershell
+        run: .\agent\windows\test-service.ps1
+
   # The only required check of main.
   ci-ok:
-    needs: [changes, core, drivers, agent, osmiracam, mediamtx, player]
+    needs: [changes, core, drivers, agent, osmiracam, mediamtx, player, windows-service]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

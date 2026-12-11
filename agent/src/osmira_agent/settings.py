@@ -5,6 +5,8 @@ The agent only reads its own keys. Each table named after a module
 hands it, untouched, to the module's adapter (ADR 0019).
 """
 
+import locale
+import logging
 import socket
 import tomllib
 from dataclasses import dataclass, field
@@ -12,6 +14,8 @@ from pathlib import Path
 from typing import Any
 
 from osmira_agent import identity, legacy
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -43,9 +47,22 @@ class Settings:
     log_dir: Path | None = None
 
 
+def read_toml_text(path: Path) -> str:
+    """TOML is UTF-8 (a BOM is accepted). A file saved in the Windows
+    encoding (Notepad of Windows 10 before 1903 saves "ANSI") is still read,
+    with a warning."""
+    raw = path.read_bytes()
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        encoding = locale.getpreferredencoding(False)
+        log.warning("%s is not UTF-8: read as %s; save it as UTF-8", path, encoding)
+        return raw.decode(encoding, errors="replace")
+
+
 def load_settings(path: Path) -> Settings:
     """Read the TOML file. Relative paths are relative to the file's folder."""
-    data = tomllib.loads(path.read_text())
+    data = tomllib.loads(read_toml_text(path))
     legacy.check_settings(data, path)
     base = path.parent.resolve()
 
