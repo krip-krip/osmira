@@ -41,7 +41,8 @@ function AgentProcess {
         Where-Object { $_.CommandLine -like "*-m osmira_agent*" }
 }
 
-function LogText { if (Test-Path $log) { [IO.File]::ReadAllText($log) } else { "" } }
+# Get-Content reads a file the agent keeps open (ReadAllText refuses).
+function LogText { if (Test-Path $log) { Get-Content -Raw -LiteralPath $log } else { "" } }
 
 # Port 9 (discard): nothing answers, the agent runs on without the Core.
 & $install install -CoreUrl "http://127.0.0.1:9" -Label "ci-runner"

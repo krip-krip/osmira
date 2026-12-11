@@ -116,3 +116,19 @@ def test_settings_and_stored_config_are_utf8_on_every_platform(tmp_path):
     config = {"node": {"id": "node-abcdef"}, "version": "v1", "instances": [], "label": "Régie ✓"}
     store.save(config)
     assert "Régie ✓" in store.path.read_bytes().decode("utf-8")
+
+
+def test_settings_saved_with_a_bom_or_in_the_windows_encoding_are_read(
+    tmp_path, monkeypatch, caplog
+):
+    from osmira_agent import settings as module
+
+    path = tmp_path / "agent.toml"
+    text = 'core_url = "http://core:8000"\nlabel = "Pi régie"\n'
+    path.write_bytes(b"\xef\xbb\xbf" + text.encode())  # Notepad "UTF-8 with BOM"
+    assert load_settings(path).label == "Pi régie"
+
+    monkeypatch.setattr(module.locale, "getpreferredencoding", lambda _=False: "cp1252")
+    path.write_bytes(text.encode("cp1252"))  # Notepad "ANSI"
+    assert load_settings(path).label == "Pi régie"
+    assert "is not UTF-8" in caplog.text
