@@ -175,11 +175,13 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [ ] Modules de tally (mélangeur…).
 - [ ] Module de mires et signaux de test (nom à choisir : `osmirabars`,
   `osmiratest`…) : une instance sur un node génère des mires animées
-  (image, heure, numéro d'image, signal audio) et les envoie en SRT,
-  en listener ou vers MediaMTX, comme des sources. Remplace les scripts
-  PowerShell faits à la main sur la machine MediaMTX. À préciser : encodeur
-  selon la machine (Quick Sync, NVENC, CPU), H.264 ou HEVC, cadence,
-  débit, et peut-être des signaux pour mesurer la latence.
+  (image, heure, numéro d'image) et les envoie en SRT, en listener ou
+  vers MediaMTX, comme des sources. Remplace les scripts PowerShell faits
+  à la main sur la machine MediaMTX. Mesure de latence : un flash
+  synchronisé sur l'horloge (début de chaque seconde, NTP), vu par une
+  photodiode sur l'écran du Pi (GPIO) ; filmé par une caméra, il mesure
+  aussi la caméra. À préciser : encodeur selon la machine (Quick Sync,
+  NVENC, CPU), H.264 ou HEVC, cadence, débit.
 - [ ] Plusieurs sites, relais local.
 - [x] Agent en service systemd (ADR 0026) : utilisateur `osmira`,
   `/opt/osmira`, `/etc/osmira`, `/var/lib/osmira`, `agent/linux/install.sh`,
