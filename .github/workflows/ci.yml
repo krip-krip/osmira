@@ -31,6 +31,7 @@ jobs:
       mediamtx: ${{ steps.filter.outputs.mediamtx }}
       player: ${{ steps.filter.outputs.player }}
       windows-service: ${{ steps.filter.outputs.windows-service }}
+      linux-service: ${{ steps.filter.outputs.linux-service }}
     steps:
       # On a PR, GitHub checks out the merge commit of the PR into its base:
       # its first parent is the base, so HEAD^1..HEAD is what the PR changes.
@@ -59,8 +60,9 @@ jobs:
           mediamtx="^modules/mediamtx/|$agent"
           player="^modules/osmiracam/player/|$ci"
           windows_service="$mediamtx"
+          linux_service="$mediamtx"
 
-          for part in core drivers agent osmiracam mediamtx player windows_service; do
+          for part in core drivers agent osmiracam mediamtx player windows_service linux_service; do
             if [ "$files" = ALL ] || grep -qE "${!part}" <<<"$files"; then
               run=true
             else
@@ -226,9 +228,23 @@ jobs:
         shell: powershell
         run: .\agent\windows\test-service.ps1
 
+  # The agent as a systemd service (ADR 0026): agent/linux/install.sh run on
+  # the runner with the mediamtx module, then stop (SIGTERM), restart by
+  # systemd after a kill, update and uninstall checked.
+  linux-service:
+    needs: changes
+    if: needs.changes.outputs.linux-service == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install, stop, restart, update, uninstall
+        run: sudo UV="$(command -v uv)" agent/linux/test-service.sh
+
   # The only required check of main.
   ci-ok:
-    needs: [changes, core, drivers, agent, osmiracam, mediamtx, player, windows-service]
+    needs: [changes, core, drivers, agent, osmiracam, mediamtx, player, windows-service, linux-service]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

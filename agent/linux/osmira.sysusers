@@ -1,0 +1,7 @@
+# User of the Osmira agent (ADR 0026), read by systemd-sysusers.
+# video: DRM/KMS display, vcgencmd; render: hardware decoding;
+# input: gamepad and its LEDs (udev rule of OsmiraCam).
+u osmira - "Osmira agent" /var/lib/osmira /usr/sbin/nologin
+m osmira video
+m osmira render
+m osmira input
