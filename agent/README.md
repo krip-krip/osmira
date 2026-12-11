@@ -20,7 +20,9 @@ What it does:
 4. sends the node status every `status_interval_s` (heartbeat): node figures
    (CPU, memory, temperature, disk, network...), the state of each instance
    and what each one reports, and the **catalog** of the node (its adapters
-   and what they offer);
+   and what they offer); the same status is written to `state/status.json`
+   for local tools, with `core_reached` and `last_contact`, also while the
+   Core is unreachable;
 5. sends the Core the switches made locally (the gamepad), keeping them
    while the Core is unreachable.
 
@@ -73,6 +75,26 @@ README; works on Windows).
 
 Ctrl+C (or SIGTERM) stops the agent: every instance is stopped and left
 safe first. Also works on Windows.
+
+`log_dir` in `agent.toml` also writes the log to `<log_dir>/agent.log`
+(5 files of 5 MB at most); without it the log goes to the console only
+(journald on the Pi).
+
+## Node figures on Windows
+
+On Linux the figures and machine facts are read in `/proc` and `/sys`. On
+Windows (ADR 0025) they come from `psutil`, installed on Windows only, and
+the registry: same report, so the Core shows them the same way.
+
+- figures: CPU %, CPU frequency (often the nominal one), memory, swap
+  (page file), system disk, uptime, network per interface that is up
+  (loopback left out), followed processes (`mediamtx` matches
+  `mediamtx.exe`);
+- facts: model (BIOS maker and model), processor, RAM, Windows edition,
+  version and build ("Windows 11" when the build is 22000 or more: the
+  registry still says "Windows 10"), IPv4 addresses of all interfaces
+  (without loopback and 169.254.x.x);
+- always empty: load, temperature, throttling, CMA (Linux or Pi only).
 
 ## Development
 

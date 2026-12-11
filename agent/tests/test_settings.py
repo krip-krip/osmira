@@ -80,3 +80,25 @@ def test_module_settings_at_the_top_are_refused(tmp_path, text):
 
     with pytest.raises(ValueError, match=r"\[osmiracam\.player\]"):
         load_settings(tmp_path / "agent.toml")
+
+
+def test_log_dir_is_optional_and_relative_to_the_file(tmp_path):
+    (tmp_path / "agent.toml").write_text('core_url = "http://core:8000"\n')
+    assert load_settings(tmp_path / "agent.toml").log_dir is None
+
+    (tmp_path / "agent.toml").write_text('core_url = "http://core:8000"\nlog_dir = "logs"\n')
+    assert load_settings(tmp_path / "agent.toml").log_dir == tmp_path.resolve() / "logs"
+
+
+def test_the_log_goes_to_the_file_too(tmp_path):
+    import logging
+
+    from osmira_agent.__main__ import log_to_file
+
+    handler = log_to_file(tmp_path / "logs")
+    try:
+        logging.getLogger("osmira_agent.test").warning("written to the file")
+    finally:
+        logging.getLogger().removeHandler(handler)
+        handler.close()
+    assert "written to the file" in (tmp_path / "logs" / "agent.log").read_text()

@@ -1,5 +1,5 @@
 """What the node is: hardware and system facts sent to the Core with its status.
-Works on Linux (/proc, /sys) and gives what it can elsewhere (Windows)."""
+Read on Linux in /proc and /sys; on Windows by node_info_windows (ADR 0025)."""
 
 import platform
 import socket
@@ -17,6 +17,10 @@ def _read(path: str) -> str:
 
 def hardware() -> dict[str, object]:
     """Fixed facts, read once at start."""
+    if sys.platform == "win32":
+        from osmira_agent import node_info_windows
+
+        return node_info_windows.hardware()
     model = _read("/proc/device-tree/model").rstrip("\x00\n") or platform.machine()
     ram_kb = 0
     for line in _read("/proc/meminfo").splitlines():
@@ -42,6 +46,10 @@ def hostname() -> str:
 
 def addresses() -> list[str]:
     """IPv4 addresses of the node (used later to match SRT connections)."""
+    if sys.platform == "win32":
+        from osmira_agent import node_info_windows
+
+        return node_info_windows.addresses()
     if sys.platform != "linux":
         try:
             infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
@@ -58,6 +66,12 @@ def addresses() -> list[str]:
 
 
 def uptime_s() -> int:
+    if sys.platform == "win32":
+        import time
+
+        import psutil  # Windows only (pyproject.toml)
+
+        return int(time.time() - psutil.boot_time())
     text = _read("/proc/uptime")
     return int(float(text.split()[0])) if text else 0
 

@@ -330,3 +330,43 @@ async def test_state_is_split_per_instance(settings):
         "selections": [{"output": 1, "source_id": "cam1"}],
         "sources": [{"source_id": "cam1", "tally": "pgm", "umd": "CAM 1"}],
     }
+
+
+async def _report_until(agent: Agent, condition) -> None:
+    stop = asyncio.Event()
+    task = asyncio.create_task(agent.report(stop))
+    try:
+        await until(condition)
+    finally:
+        stop.set()
+        await task
+
+
+async def test_status_file_tells_the_core_was_reached(settings):
+    core = FakeCore(node_config(ONE_CAM))
+    agent = make_agent(settings, core)
+    await agent.refresh()
+    path = settings.state_dir / "status.json"
+
+    await _report_until(agent, lambda: path.exists() and core.statuses)
+
+    written = json.loads(path.read_text())
+    assert written["core_reached"] is True
+    assert written["last_contact"] is not None
+    assert written["status"]["config_version"] == "sha256:v1"
+
+
+async def test_status_file_is_written_while_the_core_is_away(settings):
+    core = FakeCore(node_config(ONE_CAM))
+    core.down = True
+    agent = make_agent(settings, core)
+    await agent.refresh()  # not announced: the Core is down
+    path = settings.state_dir / "status.json"
+
+    await _report_until(agent, path.exists)
+
+    written = json.loads(path.read_text())
+    assert written["core_reached"] is False
+    assert written["last_contact"] is None
+    assert "metrics" in written["status"]
+    assert core.statuses == []

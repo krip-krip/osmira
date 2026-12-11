@@ -38,6 +38,9 @@ class Settings:
     # Name of the node in the Core (ADR 0023): label in agent.toml, the
     # hostname by default. The Core follows it at each start.
     label: str = ""
+    # Folder of the rotated log file agent.log (ADR 0025: a Windows service
+    # has no console). None: the log goes to the console only (journald).
+    log_dir: Path | None = None
 
 
 def load_settings(path: Path) -> Settings:
@@ -64,5 +67,6 @@ def load_settings(path: Path) -> Settings:
         events_retry_s=float(data.get("events_retry_s", 2.0)),
         status_interval_s=float(data.get("status_interval_s", 5.0)),
         restart_delay_s=float(data.get("restart_delay_s", 5.0)),
+        log_dir=resolve(data["log_dir"]) if data.get("log_dir") else None,
         modules={key: value for key, value in data.items() if isinstance(value, dict)},
     )
