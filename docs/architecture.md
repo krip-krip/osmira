@@ -144,8 +144,11 @@ module will `POST /api/tally`).
 - **Tally latency**: with a remote Core, tally crosses the Internet (a few
   tens of ms). A local relay per site may come later without changing the
   API.
-- **Camera stop**: if the Pi dies in the middle of a move, some cameras keep
-  moving. To be checked brand by brand.
+- **Camera stop**: if the agent dies brutally (or the node loses power or
+  network) in the middle of a move, the camera keeps moving: the FR7 and
+  the CR-N300 have no watchdog, the UE150 is not measured yet. No stop is
+  sent from outside (it would cut another operator, ADR 0026): an operator
+  takes the camera back.
 - **Decoding capacity**: 4 streams 1080p50 per Pi 4; probably 5–6 in 25p,
   then limited by CMA (see measurements).
 - **Network**: the node must reach MediaMTX *and* the camera network.

@@ -60,8 +60,11 @@ Glossaire (à respecter partout : code, docs, interface, commits) :
   enregistrée (image + pilotage caméra).
 - Communication Pi ↔ OsmiraCore : API REST + flux d'événements SSE. Le Pi initie
   toujours la connexion. Pas de MQTT (voir ADR 0005).
-- Les commandes PTZ sont des vitesses : toute perte de manette, plantage de
-  l'agent ou coupure doit envoyer un **stop** à la caméra.
+- Les commandes PTZ sont des vitesses : toute perte de manette, tout
+  changement de caméra pilotée et tout arrêt de l'agent ou d'une instance
+  doivent envoyer un **stop** à la caméra pilotée. Un agent tué brutalement
+  ne peut plus rien envoyer, et rien ne le fait à sa place : un stop envoyé
+  de l'extérieur couperait un autre opérateur (ADR 0026).
 - Les marques de caméras et les types de manettes sont des modules
   interchangeables (pilotes, profils) : ajouter une marque ne doit pas toucher
   au reste du code.
@@ -142,7 +145,8 @@ docs/                      vision, architecture, decisions/ (ADR), mesures/, roa
   mediamtx ; `.github/` → tout ; doc seule → rien). Sur `main`, tout est
   testé. Jobs : `core`, `drivers`, `agent` (Linux et Windows), `osmiracam`,
   `mediamtx` (Linux et Windows), `player`, `windows-service` (agent installé
-  en service Windows par `agent/windows/install.ps1`). **Seul check obligatoire de
+  en service Windows par `agent/windows/install.ps1`), `linux-service` (agent
+  installé en service systemd par `agent/linux/install.sh`). **Seul check obligatoire de
   `main` : `ci-ok`** (échoue si un job lancé a échoué ; un job sauté compte
   comme réussi). Nouvelle partie ou nouveau job : l'ajouter au filtre de
   `changes` et aux `needs` de `ci-ok`.

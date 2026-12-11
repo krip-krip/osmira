@@ -174,7 +174,14 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [ ] Pupitre du fabricant (AW-RP150…) : comme entrée d'Osmira ou en cohabitation.
 - [ ] Modules de tally (mélangeur…).
 - [ ] Plusieurs sites, relais local.
-- [ ] Déploiement : Docker pour le Core, services systemd sur les Pi, CD.
+- [x] Agent en service systemd (ADR 0026) : utilisateur `osmira`,
+  `/opt/osmira`, `/etc/osmira`, `/var/lib/osmira`, `agent/linux/install.sh`,
+  testé en CI (job `linux-service`).
+- [ ] Essai au banc du service systemd sur panelTest (reprise de l'agent
+  lancé à la main, manette, arrêt propre, relance après plantage, reboot).
+- [ ] Paquet `.deb` (arm64, construit en CI) avec la même disposition.
+- [ ] Mesurer l'UE150 sans stop (agent tué pendant un panoramique lent).
+- [ ] Déploiement : Docker pour le Core, CD.
 - [x] Agent sous Windows : décision (ADR 0025) — service Windows par Shawl,
   métriques et infos machine par `psutil` (Windows seulement), journal en
   fichier, `status.json`.
