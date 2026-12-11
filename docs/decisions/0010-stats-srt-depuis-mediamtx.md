@@ -78,3 +78,9 @@ Chosen per server in the Media servers page, both kept:
   seconds old) instead of a live read.
 - Rejected: parsing the answers in the module (two parsers to keep in step
   with MediaMTX versions); sending the whole MediaMTX configuration.
+
+## Update — 2026-12-11 (ADR 0027): no longer read only
+Through an agent, the module `mediamtx` also adds, replaces and removes the
+paths of the sources pulled by Osmira (`media.pull_url`), and only those:
+it never changes a path of the MediaMTX configuration. Reading for the
+statistics is unchanged.

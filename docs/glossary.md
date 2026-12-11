@@ -41,6 +41,7 @@ interface for an OsmiraCam instance, never as an entity in code or docs.
 |---|---|---|
 | **Matrix** | Choice of the source shown on each output of each instance (ADR 0009). The Core commands, the instance executes. | matrice |
 | **Right** | Per instance and source: `view`, `decode`, `control`. | droit |
+| **Pulled source** | A source read through a media server whose path Osmira adds and keeps in MediaMTX (`media.pull_url`, ADR 0027). A path written in `mediamtx.yml` may pull a sender too: a source reading it is not a pulled source. | source tirée |
 | **Input profile** | Mapping of an input device (dead zone, curve, inversion, buttons) to generic actions, made for one input driver (ADR 0015, 0016). Settings of the user, not a driver. | profil d'entrée |
 | **Catalog** | What a node announces it can run: adapters, and per adapter its drivers, input types, engines. | catalogue |
 | **Tally** | Per source: `off`, `pvw` (green), `pgm` (red). | tally |
