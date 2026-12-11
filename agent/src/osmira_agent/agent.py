@@ -23,16 +23,21 @@ The agent knows no module: instances are run through their adapter
 import asyncio
 import contextlib
 import logging
+import sys
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from osmira_agent import __version__, node_info
 from osmira_agent.adapter import AdapterClass, Event, InstanceContext
 from osmira_agent.core_client import CoreClient, CoreRefused, CoreUnavailable, CoreUnknownNode
 from osmira_agent.instances import Instance
+from osmira_agent.local_status import StatusFile, now_iso
 from osmira_agent.metrics import SystemMetrics, throttled_flags
 from osmira_agent.settings import Settings
 from osmira_agent.store import NodeConfigStore, check_node_config
+
+if TYPE_CHECKING:
+    from osmira_agent.metrics_windows import WindowsMetrics
 
 log = logging.getLogger(__name__)
 
@@ -52,7 +57,9 @@ class Agent:
         self._adapters = dict(adapters)
         self._hardware = hardware if hardware is not None else node_info.hardware()
         self._catalog = self._build_catalog()  # fixed for the life of the process
-        self._metrics = SystemMetrics()
+        self._metrics = _system_metrics()
+        self._status_file = StatusFile(settings.state_dir)
+        self._last_contact: str | None = None  # last status accepted by the Core
         self._refresh_lock = asyncio.Lock()
         self._report_now = asyncio.Event()
         self._status_error: str | None = None
@@ -332,18 +339,23 @@ class Agent:
         right after an instance asks for it (a switch)."""
         while not stop.is_set():
             self._report_now.clear()
-            if not self._announced:  # the Core does not know this node yet
-                await _wait_either(stop, self._report_now, self._settings.status_interval_s)
-                continue
-            try:
-                await self._core.post_status(await self.status())
-            except CoreUnavailable as exc:
-                if str(exc) != self._status_error:  # log each new problem once
-                    log.warning("status not delivered: %s", exc)
-                self._status_error = str(exc)
-            else:
-                self._status_error = None
-            await self.send_pending()  # local switches made while the Core was away
+            status = await self.status()
+            delivered = False
+            if self._announced:  # otherwise the Core does not know this node yet
+                try:
+                    await self._core.post_status(status)
+                except CoreUnavailable as exc:
+                    if str(exc) != self._status_error:  # log each new problem once
+                        log.warning("status not delivered: %s", exc)
+                    self._status_error = str(exc)
+                else:
+                    self._status_error = None
+                    self._last_contact = now_iso()
+                    delivered = True
+            # Also while the Core is away: that is when local tools need it.
+            await asyncio.to_thread(self._status_file.write, status, delivered, self._last_contact)
+            if self._announced:
+                await self.send_pending()  # local switches made while the Core was away
             await _wait_either(stop, self._report_now, self._settings.status_interval_s)
 
     # --- main loop ----------------------------------------------------------------
@@ -369,6 +381,15 @@ class Agent:
         # Each instance leaves a safe state (OsmiraCam stops its cameras first).
         for instance in self.instances.values():
             await instance.stop()
+
+
+def _system_metrics() -> "SystemMetrics | WindowsMetrics":
+    """/proc and /sys on Linux; psutil on Windows (ADR 0025)."""
+    if sys.platform == "win32":
+        from osmira_agent.metrics_windows import WindowsMetrics
+
+        return WindowsMetrics()
+    return SystemMetrics()
 
 
 async def _wait(stop: asyncio.Event, seconds: float) -> None:

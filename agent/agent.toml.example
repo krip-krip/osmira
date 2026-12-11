@@ -19,6 +19,9 @@ request_timeout_s = 5
 status_interval_s = 5
 # Seconds before starting again an instance that failed.
 restart_delay_s = 5
+# Also write the log to <log_dir>/agent.log (5 files of 5 MB at most), e.g.
+# for a Windows service, which has no console. Not set: console only.
+# log_dir = "logs"
 
 # ---------------------------------------------------------------------------
 # Modules: one table per module installed on this node, given as-is to its

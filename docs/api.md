@@ -347,6 +347,12 @@ curl -N localhost:8000/api/nodes/panelTest/events
 }
 ```
 
+On Windows (ADR 0025) the same fields come from `psutil` and the registry;
+`hardware` adds `cpu` (processor name), `model` is the BIOS maker and model,
+`os` the edition, version and build (for instance
+`"Windows 11 Pro 23H2 (build 22631)"`); `load1`, `temp_c`, `throttled` and
+`cma_*` stay `null`.
+
 - `instances`: one entry per instance of the node configuration. `state`:
   `running`, `failed` (the agent restarts it; `error` says why), `missing`
   (no adapter for its module on this node), `idle`, `stopped`. `status`:

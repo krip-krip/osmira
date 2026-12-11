@@ -178,7 +178,7 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [x] Agent sous Windows : décision (ADR 0025) — service Windows par Shawl,
   métriques et infos machine par `psutil` (Windows seulement), journal en
   fichier, `status.json`.
-- [ ] Agent sous Windows, étape 2 : métriques et infos machine (`psutil`),
+- [x] Agent sous Windows, étape 2 : métriques et infos machine (`psutil`),
   journal en fichier tournant, `state/status.json`. CI Linux + Windows.
 - [ ] Agent sous Windows, étape 3 : Python autonome + Shawl + service
   `OsmiraAgent` par un script PowerShell ; essai au banc (arrêt propre par
