@@ -18,7 +18,7 @@ def node_id(state_dir: Path) -> str:
     Deleting the file (or the state folder) makes the machine a new node."""
     path = state_dir / FILE
     try:
-        kept = path.read_text().strip()
+        kept = path.read_text(encoding="utf-8").strip()
     except FileNotFoundError:
         kept = ""
     if kept:
@@ -26,6 +26,6 @@ def node_id(state_dir: Path) -> str:
     state_dir.mkdir(parents=True, exist_ok=True)
     drawn = new_node_id()
     temp = path.with_suffix(".tmp")
-    temp.write_text(drawn + "\n")
+    temp.write_text(drawn + "\n", encoding="utf-8")
     temp.replace(path)  # never a half-written id
     return drawn

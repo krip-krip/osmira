@@ -102,3 +102,17 @@ def test_the_log_goes_to_the_file_too(tmp_path):
         logging.getLogger().removeHandler(handler)
         handler.close()
     assert "written to the file" in (tmp_path / "logs" / "agent.log").read_text()
+
+
+def test_settings_and_stored_config_are_utf8_on_every_platform(tmp_path):
+    from osmira_agent.store import NodeConfigStore
+
+    (tmp_path / "agent.toml").write_bytes(
+        'core_url = "http://core:8000"\nlabel = "MV régie ✓"\n'.encode()
+    )
+    assert load_settings(tmp_path / "agent.toml").label == "MV régie ✓"
+
+    store = NodeConfigStore(tmp_path / "state")
+    config = {"node": {"id": "node-abcdef"}, "version": "v1", "instances": [], "label": "Régie ✓"}
+    store.save(config)
+    assert "Régie ✓" in store.path.read_bytes().decode("utf-8")

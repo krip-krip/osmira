@@ -45,7 +45,8 @@ class Settings:
 
 def load_settings(path: Path) -> Settings:
     """Read the TOML file. Relative paths are relative to the file's folder."""
-    data = tomllib.loads(path.read_text())
+    # TOML is UTF-8; Windows would read the locale's encoding (cp1252) by default.
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
     legacy.check_settings(data, path)
     base = path.parent.resolve()
 

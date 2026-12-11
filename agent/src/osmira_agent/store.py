@@ -34,7 +34,7 @@ class NodeConfigStore:
 
     def load(self) -> dict[str, Any] | None:
         try:
-            return check_node_config(json.loads(self.path.read_text()))
+            return check_node_config(json.loads(self.path.read_text(encoding="utf-8")))
         except FileNotFoundError:
             return None
         except ValueError as exc:
@@ -46,5 +46,5 @@ class NodeConfigStore:
         # half-written config behind.
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, self.path)
