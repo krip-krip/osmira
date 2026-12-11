@@ -203,7 +203,8 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
   `mesures/2026-12-11-mediamtx-api-paths.md`.
 - [ ] Sources tirées par MediaMTX (ADR 0027) : (1) réconciliation dans le
   module `mediamtx`, (2) Core (`media.pull_url`, `pulled_paths`, états),
-  (3) interface (origine Osmira / MediaMTX configuration). Puis essai au banc.
+  (3) interface (origine Osmira / MediaMTX configuration ; réglages du
+  media server et Exposed media sur une seule page). Puis essai au banc.
 - [ ] MediaMTX en service (Windows, systemd), installation séparée et
   facultative : son propre ADR.
 

@@ -40,15 +40,20 @@ The module `mediamtx` only reads today (ADR 0010, update of ADR 0019 step
      This is mostly `mediamtx.yml`; a path added through the API by
      someone else shows here too, until the next reload removes it.
 
-   The web interface shows the origin of each path (Sources and Exposed
-   media pages) and, for an Osmira path, its state (below).
-3. **The Core holds the list, the agent applies it** ("the Core commands,
+   The web interface shows the origin of each path (Sources page and
+   exposed media) and, for an Osmira path, its state (below).
+3. **One page per media server.** The page of a `mediamtx` instance
+   (`/media-servers/{id}`) holds its settings **and** its exposed media
+   (paths, origin, state, "Create source"); the separate page
+   `/media-servers/{id}/media` goes away (it redirects to the section).
+   Links from the Sources page and the source form lead there.
+4. **The Core holds the list, the agent applies it** ("the Core commands,
    the node executes"). The node configuration of a `mediamtx` instance gets
    `pulled_paths`: `[{"path": "cam6", "url": "srt://…"}]`, computed from the
    sources that use this server. The agent keeps it with the rest of its
    saved configuration: after a MediaMTX restart or a file edit, the paths
    come back even when the Core is unreachable.
-4. **Reconciliation by the agent** (module `mediamtx`), at each status
+5. **Reconciliation by the agent** (module `mediamtx`), at each status
    (every 5 s) and when the configuration changes. It reads
    `/v3/config/paths/list` and compares only what it sets (`source`,
    `sourceOnDemand`) with the wanted list and with what **it last applied**
@@ -64,21 +69,21 @@ The module `mediamtx` only reads today (ADR 0010, update of ADR 0019 step
      applied, otherwise left alone and forgotten.
 
    The agent **never changes a path it did not add** (never a `patch`).
-5. **The Core refuses** a `pull_url` whose `stream_id` is a path of the
+6. **The Core refuses** a `pull_url` whose `stream_id` is a path of the
    MediaMTX configuration on that server (seen in its last status), and two
    sources asking the same path of the same server with different URLs.
-6. **Status**: per Osmira path, its state (`ok`, `added`, `readded`,
+7. **Status**: per Osmira path, its state (`ok`, `added`, `readded`,
    `conflict`, `error` with the MediaMTX message), the readd counter and the
    time of the last readd; plus the **names** of the configured paths, so the
    Core knows the origin of each one. Never the URLs: they may hold a
    passphrase.
-7. **The URL is a secret.** `pull_url` may hold `passphrase=`: write only in
+8. **The URL is a secret.** `pull_url` may hold `passphrase=`: write only in
    the API and the web interface (like `api_password`), sent only in the
    node configuration of the MediaMTX node.
-8. **Only through an agent.** A pulled source needs a media server read
+9. **Only through an agent.** A pulled source needs a media server read
    through the agent of its machine (ADR 0019 step 5b); a server read
    directly by the Core refuses `pull_url`.
-9. **The MediaMTX process stays out of Osmira** for now: the agent does not
+10. **The MediaMTX process stays out of Osmira** for now: the agent does not
    start, stop or restart it. Making MediaMTX a service (Windows, systemd) is
    worth doing, as a **separate, optional** installation with its own ADR,
    not part of the agent's installation.
@@ -127,4 +132,5 @@ The module `mediamtx` only reads today (ADR 0010, update of ADR 0019 step
   fake MediaMTX, tests on Linux and Windows; (2) Core: `media.pull_url`,
   checks, `pulled_paths` in the node configuration, states from the status;
   (3) web interface: field in the source form, origin and state on the
-  Sources and Exposed media pages. Then a bench run.
+  Sources page, media server settings and exposed media on one page
+  (design system). Then a bench run.
