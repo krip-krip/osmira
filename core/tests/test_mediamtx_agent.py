@@ -333,7 +333,7 @@ def test_the_form_shows_the_chosen_mode(agent_mtx):
     page = agent_mtx.get("/media-servers/mtx").text
 
     assert 'name="read_by" value="agent" checked' in page
-    assert '<option value="mtx-pc" selected>' in page
+    assert '<option value="mtx-pc" title="mtx-pc" selected>' in page
 
 
 def test_detect_through_an_agent_uses_the_node_addresses(agent_mtx):

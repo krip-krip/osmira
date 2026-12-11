@@ -3,13 +3,17 @@ ADR 0019), read for SRT statistics and exposed paths either by the Core
 ("direct") or by the agent of the MediaMTX machine ("through an agent")."""
 
 import ipaddress
-from typing import Annotated
+import time
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from osmiracore.api.deps import BusDep, CollectorDep, SessionDep
+from osmiracore.api.deps import BusDep, CollectorDep, SessionDep, SettingsDep
 from osmiracore.models import Node, NodeStatus
+from osmiracore.schemas import ExposedMedia, ExposedPath, PulledPathOut
 from osmiracore.services import instances, labels, mediamtx, nodes, sources, srt
 from osmiracore.services.errors import ConflictError, NotFoundError
 from osmiracore.services.mediamtx import MediaMtxServer
@@ -121,29 +125,77 @@ def _routable(address: str) -> bool:
 
 
 @router.get("/media-servers/{server_id}/media")
-async def server_media(
-    request: Request, session: SessionDep, collector: CollectorDep, server_id: str
+def server_media(server_id: str) -> RedirectResponse:
+    """Former page of the exposed media: now a section of the server's page."""
+    return RedirectResponse(
+        f"/media-servers/{server_id}#exposed-media", status_code=status.HTTP_303_SEE_OTHER
+    )
+
+
+@router.get("/media-servers/{server_id}/exposed")
+async def server_exposed(
+    request: Request,
+    session: SessionDep,
+    collector: CollectorDep,
+    settings: SettingsDep,
+    server_id: str,
 ) -> HTMLResponse:
-    """Media exposed by the server: read live, or the agent's last report."""
+    """The exposed media section alone, reloaded every 5 s by the page (htmx)."""
     server = mediamtx.get_server(session, server_id)
+    context = await _exposed_context(request, session, collector, settings, server)
+    return TEMPLATES.TemplateResponse(request, "_exposed_media.html", context)
+
+
+@dataclass
+class ExposedRow:
+    """One path of the exposed media section: in MediaMTX, or pulled by
+    Osmira and missing there (path None)."""
+
+    name: str
+    path: ExposedPath | None
+    pulled: PulledPathOut | None
+
+    @property
+    def origin(self) -> str:
+        if self.path is not None:
+            return self.path.origin
+        return "osmira"
+
+
+def exposed_rows(found: ExposedMedia) -> list[ExposedRow]:
+    """Paths of MediaMTX and pulled paths together, sorted by name: a change
+    of state never moves a row."""
+    pulled = {p.path: p for p in found.pulled}
+    rows = {p.name: ExposedRow(p.name, p, pulled.get(p.name)) for p in found.paths}
+    for name, p in pulled.items():
+        rows.setdefault(name, ExposedRow(name, None, p))
+    return [rows[name] for name in sorted(rows)]
+
+
+async def _exposed_context(
+    request: Request,
+    session: SessionDep,
+    collector: CollectorDep,
+    settings: SettingsDep,
+    server: MediaMtxServer,
+) -> dict[str, Any]:
     found = await srt.exposed_media(
         request.app.state.http,
         server,
-        sources.sources_of_server(session, server_id),
-        collector.states.get(server_id),
+        sources.sources_of_server(session, server.id),
+        collector.states.get(server.id),
+        pulled=sources.pulled_paths(session, server.id),
+        cached=True,
     )
-    node = nodes.get_node(session, server.node_id) if server.node_id else None
-    return TEMPLATES.TemplateResponse(
-        request,
-        "media_exposed.html",
-        {
-            "active": "media",
-            "server": server,
-            "node": node,
-            "found": found,
-            "source_labels": {s.id: s.label for s in sources.list_sources(session)},
-        },
-    )
+    stale = found.seconds_since is not None and found.seconds_since > settings.online_timeout_s
+    return {
+        "server": server,
+        "found": found,
+        "rows": exposed_rows(found),
+        "stale": stale,
+        "updated": datetime.fromtimestamp(time.time()).strftime("%H:%M:%S"),
+        "source_labels": {s.id: s.label for s in sources.list_sources(session)},
+    }
 
 
 @router.get("/media-servers/{server_id}/path-options")
@@ -164,14 +216,23 @@ async def server_path_options(
 
 
 @router.get("/media-servers/{server_id}")
-def server_edit(request: Request, session: SessionDep, server_id: str) -> HTMLResponse:
+async def server_edit(
+    request: Request,
+    session: SessionDep,
+    collector: CollectorDep,
+    settings: SettingsDep,
+    server_id: str,
+) -> HTMLResponse:
+    """Settings of the server and, under them, its exposed media."""
     server = mediamtx.get_server(session, server_id)
+    exposed = await _exposed_context(request, session, collector, settings, server)
     return _form(
         request,
         session,
         MediaServerForm.from_server(server),
         is_new=False,
         password_set=bool(server.api_password),
+        exposed=exposed,
     )
 
 
@@ -225,7 +286,10 @@ def _form(
     is_new: bool,
     password_set: bool = False,
     errors: list[str] | None = None,
+    exposed: dict[str, Any] | None = None,
 ) -> HTMLResponse:
+    """`exposed`: context of the exposed media section; None: the section is
+    loaded by htmx (after an error, or not shown for a new server)."""
     return TEMPLATES.TemplateResponse(
         request,
         "media_server_form.html",
@@ -236,6 +300,7 @@ def _form(
             "is_new": is_new,
             "password_set": password_set,
             "errors": errors or [],
+            "exposed": exposed,
         },
         status_code=422 if errors else 200,
     )

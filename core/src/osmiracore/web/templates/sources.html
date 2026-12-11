@@ -25,7 +25,7 @@
           <a class="os-table__name" href="/sources/{{ c.id }}" title="{{ c.id }}">{{ c.label }}</a>
         </td>
         <td>
-          {% if m.path == "media_server" %}<a href="/media-servers/{{ m.media_instance_id }}/media" title="{{ m.media_instance_id }}">{{ instance_labels.get(m.media_instance_id, m.media_instance_id) }}</a> / {{ m.stream_id or "?" }}
+          {% if m.path == "media_server" %}<a href="/media-servers/{{ m.media_instance_id }}#exposed-media" title="{{ m.media_instance_id }}">{{ instance_labels.get(m.media_instance_id, m.media_instance_id) }}</a> / {{ m.stream_id or "?" }}
           {% else %}Direct · {{ m.mode }}{% if m.host or m.port %} {{ m.host or "" }}:{{ m.port or "" }}{% endif %}{% endif %}
           <span class="os-table__sub os-mono">{{ m.srt_url }}</span>
           {% if m.srt_url_overridden %}

@@ -25,7 +25,7 @@
           <select id="media_instance_id" name="media_instance_id">
             {% for s in servers %}<option value="{{ s.id }}" {% if s.id == form.media_instance_id %}selected{% endif %}>{{ s.label }}</option>{% endfor %}
           </select>
-          {% if server %}<a class="os-field__help" href="/media-servers/{{ server.id }}/media" target="_blank">Exposed media</a>{% endif %}
+          {% if server %}<a class="os-field__help" href="/media-servers/{{ server.id }}#exposed-media" target="_blank">Exposed media</a>{% endif %}
         {% endcall %}
         {% call ui.field("stream_id", "Stream ID", info="Name of the stream on the media server (its path in mediamtx.yml). The instances read streamid=read:<Stream ID>.", example="cam1") %}
           <input id="stream_id" name="stream_id" value="{{ form.stream_id }}" list="paths" autocomplete="off" class="os-mono"

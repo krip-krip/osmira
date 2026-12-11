@@ -397,9 +397,12 @@ async def exposed_media(
     state: ServerState | None = None,
     now: float | None = None,
     pulled: "Iterable[PulledPath]" = (),
+    cached: bool = False,
 ) -> ExposedMedia:
     """What the media server exposes: read live from its API when the Core
     reads it, else the last report of its agent (`state`, a few seconds old).
+    `cached`: a server the Core reads gives its last periodic read too (the
+    web page, reloaded every few seconds, never calls MediaMTX itself).
     `pulled`: paths pulled by Osmira on it (ADR 0027), with the agent's state."""
     pulled_out = pulled_states(pulled, state)
     ours = {p.path for p in pulled_out if p.state != "conflict"}
@@ -408,9 +411,14 @@ async def exposed_media(
         if source.media_instance_id == server.id and source.media_stream_id:
             users.setdefault(source.media_stream_id, []).append(source.id)
     seconds_since = None
-    if server.node_id is not None:
+    if server.node_id is not None or cached:
         if state is None or state.read_at is None:
-            return _not_exposed(server, "no report from the agent of its node yet", pulled_out)
+            waiting = (
+                "no report from the agent of its node yet"
+                if server.node_id is not None
+                else "not read by the Core yet"
+            )
+            return _not_exposed(server, waiting, pulled_out)
         if not state.reachable:
             return _not_exposed(server, state.last_error, pulled_out)
         now = time.time() if now is None else now

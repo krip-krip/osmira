@@ -1,69 +1,112 @@
 {% extends "base.html" %}
-{% block title %}{{ "New media server" if is_new else form.label or form.id }}{% endblock %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ "Add media server" if is_new else form.label or form.id }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/nodes">Nodes</a> /</p>
-<h1>{{ "New media server" if is_new else form.label or form.id }}</h1>
+<a class="os-btn os-btn--ghost os-btn--sm" href="/nodes">← Nodes</a>
+<header class="os-page-header">
+  <div>
+    <h1 class="os-page-header__title">{{ "Add media server" if is_new else form.label or form.id }}</h1>
+  </div>
+</header>
+<div class="os-stack">
 {% include "_errors.html" %}
-<form method="post" class="form">
-  <fieldset>
-    <legend>MediaMTX</legend>
-    {% if not is_new %}<label>ID <input value="{{ form.id }}" disabled></label>{% endif %}
-    <label>Label <input name="label" value="{{ form.label }}" required maxlength="64" placeholder="MediaMTX régie"></label>
-  </fieldset>
-
-  <fieldset>
-    <legend>How the Core reads this MediaMTX</legend>
-    <div class="choices wide" role="radiogroup" aria-label="read by">
-      <label class="choice">
-        <input type="radio" name="read_by" value="core" {% if not form.by_agent %}checked{% endif %}>
-        <span><strong>Direct</strong><small>The Core calls the MediaMTX API itself. The Core must reach it (same network, NetBird).</small></span>
-      </label>
-      <label class="choice">
-        <input type="radio" name="read_by" value="agent" {% if form.by_agent %}checked{% endif %}>
-        <span><strong>Through an agent</strong><small>The Osmira agent of the MediaMTX machine reads its local API and sends it to the Core. For a Core far away (VPS) or an API kept local.</small></span>
-      </label>
-    </div>
-    <label class="wide if-core">API URL, as the Core reaches it
-      <input name="api_url" value="{{ form.api_url }}" class="mono" placeholder="http://192.168.104.253:9997">
-      <small>The <code>apiAddress</code> of MediaMTX (read only: the Core never changes it).</small>
-    </label>
-    <label class="if-agent">Node
-      {% if nodes %}
-      <select name="node_id">
-        <option value="" {% if not form.node_id %}selected{% endif %}>— choose —</option>
-        {% for n in nodes %}<option value="{{ n.id }}" {% if n.id == form.node_id %}selected{% endif %}>{{ n.label }}</option>{% endfor %}
-      </select>
-      <small>The machine where MediaMTX runs, with the Osmira agent and its <code>mediamtx</code> module.</small>
-      {% else %}
-      <small class="warn">No node yet: start an Osmira agent on the MediaMTX machine, it appears by itself.</small>
+<form method="post" class="os-stack media-server-form">
+  <section class="os-panel">
+    <div class="os-panel__header"><h2 class="os-panel__title">Media server</h2></div>
+    <div class="os-panel__body os-fields">
+      {% if not is_new %}
+        {{ ui.readonly_field("id", "ID", form.id, mono=true, copy=true) }}
       {% endif %}
-    </label>
-    <label class="wide if-agent">API URL, as the agent reaches it
-      <input name="agent_api_url" value="{{ form.agent_api_url }}" class="mono" placeholder="empty: http://127.0.0.1:9997 (MediaMTX on that machine)">
-      <small>Read only. The API may stay local to the machine (<code>apiAddress: 127.0.0.1:9997</code>).</small>
-    </label>
-    {% set message = none %}{% set ok = true %}
-    {% include "_srt_address.html" %}
-    <label>API username <input name="api_username" value="{{ form.api_username }}" autocomplete="off"></label>
-    <label>API password
-      <input name="api_password" type="password" autocomplete="new-password"
-             placeholder="{{ 'unchanged (set)' if password_set else 'not set' }}">
-      {% if password_set %}<span class="check"><input type="checkbox" name="clear_password"> clear the stored password</span>{% endif %}
-    </label>
-    <label>Collect statistics
-      <span class="check"><input type="checkbox" name="enabled" {% if form.enabled %}checked{% endif %}> enabled</span>
-    </label>
-  </fieldset>
-  <div class="buttons">
-    <button type="submit" class="primary">{{ "Create" if is_new else "Save" }}</button>
-    <a class="button" href="/nodes">Cancel</a>
+      {% call ui.field("label", "Label", info="Name of this MediaMTX in the interface.") %}
+        <input id="label" name="label" value="{{ form.label }}" required maxlength="64">
+      {% endcall %}
+    </div>
+  </section>
+
+  <section class="os-panel">
+    <div class="os-panel__header"><h2 class="os-panel__title">Reading</h2></div>
+    <div class="os-panel__body os-stack">
+      <div class="os-choices" role="radiogroup" aria-label="How the Core reads this MediaMTX">
+        <label class="os-choice">
+          <input type="radio" name="read_by" value="core" {% if not form.by_agent %}checked{% endif %}>
+          <span><span class="os-choice__title">Direct</span><span class="os-choice__desc">The Core calls the MediaMTX API.</span></span>
+        </label>
+        <label class="os-choice">
+          <input type="radio" name="read_by" value="agent" {% if form.by_agent %}checked{% endif %}>
+          <span><span class="os-choice__title">Through an agent</span><span class="os-choice__desc">The agent of the MediaMTX machine reads its local API.</span></span>
+        </label>
+      </div>
+      <div class="os-fields">
+        <div class="os-field os-field--wide if-core">
+          <div class="os-field__labelrow"><label for="api_url">API URL</label>{{ ui.help_button("api_url", "API URL",
+            "The apiAddress of MediaMTX, as the Core reaches it (same network, NetBird). Read only: the Core never changes the MediaMTX configuration.",
+            "http://192.168.104.253:9997") }}</div>
+          <input id="api_url" name="api_url" value="{{ form.api_url }}" class="os-mono" autocomplete="off">
+        </div>
+        <div class="os-field if-agent">
+          <div class="os-field__labelrow"><label for="node_id">Node</label>{{ ui.help_button("node_id", "Node",
+            "The machine where MediaMTX runs, with the Osmira agent and its mediamtx module. A node appears by itself when its agent starts.") }}</div>
+          <select id="node_id" name="node_id">
+            <option value="" {% if not form.node_id %}selected{% endif %}></option>
+            {% for n in nodes %}<option value="{{ n.id }}" title="{{ n.id }}" {% if n.id == form.node_id %}selected{% endif %}>{{ n.label }}</option>{% endfor %}
+          </select>
+          {% if not nodes %}<span class="os-field__help os-field__help--warning">No node yet: start an Osmira agent on the MediaMTX machine.</span>{% endif %}
+        </div>
+        <div class="os-field os-field--wide if-agent">
+          <div class="os-field__labelrow"><label for="agent_api_url">API URL on that machine</label>{{ ui.help_button("agent_api_url", "API URL on that machine",
+            "As the agent reaches it. Empty: http://127.0.0.1:9997, MediaMTX on the same machine; its API may then stay local (apiAddress: 127.0.0.1:9997).") }}</div>
+          <input id="agent_api_url" name="agent_api_url" value="{{ form.agent_api_url }}" class="os-mono" autocomplete="off">
+        </div>
+        {% set message = none %}{% set ok = true %}
+        {% include "_srt_address.html" %}
+        {% call ui.field("api_username", "API username", info="Only if the MediaMTX API asks for credentials (authInternalUsers).") %}
+          <input id="api_username" name="api_username" value="{{ form.api_username }}" autocomplete="off">
+        {% endcall %}
+        {% call ui.field("api_password", "API password",
+                         help="Stored. Empty: kept." if password_set else none,
+                         info="Never displayed. Kept in the Core database and sent to the agent that reads this MediaMTX.") %}
+          <input id="api_password" name="api_password" type="password" autocomplete="new-password">
+        {% endcall %}
+        {% if password_set %}
+          <label class="os-check os-field--wide"><input type="checkbox" name="clear_password"> <span>Clear the stored password</span></label>
+        {% endif %}
+        <label class="os-check os-field--wide"><input type="checkbox" name="enabled" {% if form.enabled %}checked{% endif %}>
+          <span>Enabled</span>{{ ui.help_button("enabled", "Enabled",
+            "Disabled: not read (no statistics, no exposed media) and not sent to its node.") }}</label>
+      </div>
+    </div>
+  </section>
+
+  <div class="os-form__actions">
+    <button type="submit" class="os-btn os-btn--primary">{{ "Create" if is_new else "Save" }}</button>
+    <a class="os-btn os-btn--secondary" href="/nodes">Cancel</a>
   </div>
 </form>
+
 {% if not is_new %}
-<p><a class="button" href="/media-servers/{{ form.id }}/media">Exposed media</a></p>
-<form method="post" action="/media-servers/{{ form.id }}/delete" class="danger-zone"
-      onsubmit="return confirm('Delete this media server? Recorded statistics are kept.')">
-  <button type="submit" class="danger">Delete this media server</button>
-</form>
+<section class="os-panel" id="exposed-media">
+  <div class="os-panel__header">
+    <h2 class="os-panel__title">Exposed media</h2>
+    {{ ui.help_button("exposed", "Exposed media",
+       "Paths of this MediaMTX. Origin Osmira: kept by Osmira for a pulled source, added again by the agent when MediaMTX lost it. Origin MediaMTX config: its own configuration (mediamtx.yml), never changed by Osmira. Reloaded every 5 s.") }}
+  </div>
+  {% if exposed %}
+    {% with server=exposed.server, found=exposed.found, rows=exposed.rows, stale=exposed.stale,
+            updated=exposed.updated, source_labels=exposed.source_labels %}
+      {% include "_exposed_media.html" %}
+    {% endwith %}
+  {% else %}
+    <div hx-get="/media-servers/{{ form.id }}/exposed" hx-trigger="load" hx-swap="outerHTML"></div>
+  {% endif %}
+</section>
+
+<section class="os-panel">
+  <div class="os-panel__header"><h2 class="os-panel__title">Delete this media server</h2></div>
+  <form method="post" action="/media-servers/{{ form.id }}/delete" class="os-panel__body os-stack"
+        onsubmit="return confirm('Delete this media server? Recorded statistics are kept.')">
+    <div><button type="submit" class="os-btn os-btn--danger">Delete media server</button></div>
+  </form>
+</section>
 {% endif %}
+</div>
 {% endblock %}

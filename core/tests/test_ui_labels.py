@@ -75,7 +75,7 @@ def test_media_server_pages_use_the_label_and_never_ask_an_id(client):
     edit = client.get(f"/media-servers/{server_id}").text
 
     assert 'name="id"' not in new
-    assert "<h1>MediaMTX régie</h1>" in edit
+    assert 'os-page-header__title">MediaMTX régie</h1>' in edit
 
 
 def test_node_metrics_page_uses_the_node_label(client):
