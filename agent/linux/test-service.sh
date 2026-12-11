@@ -10,6 +10,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 UV=${UV:-$(command -v uv)}
 STATE=/var/lib/osmira
+cd /   # install.sh must not depend on the current folder
 
 ok() { echo "ok: $*"; }
 fail() {

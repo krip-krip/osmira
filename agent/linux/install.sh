@@ -100,12 +100,16 @@ install_program() {
     rm -rf "$VENV"
     UV_PYTHON_DOWNLOADS=never "$uv" venv --quiet --python /usr/bin/python3 "$VENV"
     requirements=$(mktemp)
-    (cd "$REPO" && "$uv" export --quiet --frozen --no-dev --no-editable \
-        --package "$PACKAGE" --output-file "$requirements")
-    # --no-sources: the workspace would install the agent as editable,
-    # pointing to this folder instead of a copy.
-    UV_LINK_MODE=copy "$uv" pip install --quiet --no-sources --python "$VENV/bin/python" \
-        --requirement "$requirements"
+    # From the repository: the list names its packages by relative path (./agent).
+    (
+        cd "$REPO"
+        "$uv" export --quiet --frozen --no-dev --no-editable \
+            --package "$PACKAGE" --output-file "$requirements"
+        # --no-sources: the workspace would install the agent as editable,
+        # pointing to this folder instead of a copy.
+        UV_LINK_MODE=copy "$uv" pip install --quiet --no-sources --python "$VENV/bin/python" \
+            --requirement "$requirements"
+    )
     rm -f "$requirements"
     "$VENV/bin/python" -c "import osmira_agent"
     echo "$PACKAGE" > "$PACKAGE_FILE"
