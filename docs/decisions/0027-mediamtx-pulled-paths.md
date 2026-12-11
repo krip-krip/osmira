@@ -1,6 +1,6 @@
 # 0027 — Sources pulled by MediaMTX, added through its API and kept by the agent
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-11
 
 ## Context
