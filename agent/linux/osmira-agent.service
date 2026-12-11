@@ -1,0 +1,31 @@
+# Osmira agent as a systemd service (ADR 0026). Installed by install.sh in
+# /usr/lib/systemd/system (later by the .deb package).
+[Unit]
+Description=Osmira agent (links this node to OsmiraCore, runs its module instances)
+Documentation=https://github.com/kripdev/osmira/blob/main/agent/linux/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=osmira
+Group=osmira
+ExecStart=/opt/osmira/venv/bin/osmira-agent -c /etc/osmira/agent.toml
+# /var/lib/osmira, owned by osmira: node_id, stored configuration, instances.
+StateDirectory=osmira
+WorkingDirectory=/var/lib/osmira
+Environment=PYTHONUNBUFFERED=1
+# SIGTERM to the agent only: it stops its instances itself, in order
+# (OsmiraCam: cameras, then the player); what is left is killed after 15 s.
+KillMode=mixed
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=5
+# Light hardening; devices (/dev/dri, /dev/input) stay reachable.
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
