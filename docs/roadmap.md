@@ -177,8 +177,9 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [x] Agent en service systemd (ADR 0026) : utilisateur `osmira`,
   `/opt/osmira`, `/etc/osmira`, `/var/lib/osmira`, `agent/linux/install.sh`,
   testé en CI (job `linux-service`).
-- [ ] Essai au banc du service systemd sur panelTest (reprise de l'agent
-  lancé à la main, manette, arrêt propre, relance après plantage, reboot).
+- [x] Essai au banc du service systemd sur panelTest (reprise de l'agent
+  lancé à la main, arrêt propre, relance après plantage, reboot) :
+  `mesures/2026-12-11-systemd-service.md`. Manette à essayer.
 - [ ] Paquet `.deb` (arm64, construit en CI) avec la même disposition.
 - [ ] Mesurer l'UE150 sans stop (agent tué pendant un panoramique lent).
 - [ ] Déploiement : Docker pour le Core, CD.
