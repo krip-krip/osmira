@@ -204,10 +204,12 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [x] Sources tirées par MediaMTX (ADR 0027) : (1) réconciliation dans le
   module `mediamtx`, (2) Core (`media.pull_url`, `pulled_paths`, états).
   Essai au banc sans caméras : `mesures/2026-12-11-pulled-paths-bench.md`.
-- [ ] Sources tirées, étape 3 : interface (champ URL, origine Osmira /
+- [x] Sources tirées, étape 3 : interface (champ URL, origine Osmira /
   MediaMTX configuration ; réglages du media server et Exposed media sur
   une seule page, rafraîchie toutes les 5 s ; Create source / Create pulled
-  source ; confirmation avant de retirer un chemin). Puis essai avec image.
+  source ; confirmation avant de retirer un chemin).
+- [ ] Sources tirées : essai avec image (caméras allumées), temps de retour
+  du flux après un rechargement de `mediamtx.yml`.
 - [ ] MediaMTX en service (Windows, systemd), installation séparée et
   facultative : son propre ADR.
 

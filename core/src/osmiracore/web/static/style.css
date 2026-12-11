@@ -145,3 +145,6 @@ textarea.code { width: 100%; font-size: 0.85rem; line-height: 1.35; tab-size: 2;
 
 /* Pages not moved yet: space under the shared error alert (_errors.html). */
 .os-alert + form, .os-alert + .form { margin-top: var(--space-4); }
+
+/* Sources page: the Delete button of a row sits next to Edit. */
+.sources-delete { display: inline; }

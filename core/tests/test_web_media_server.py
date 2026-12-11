@@ -3,6 +3,7 @@ exposed media, the only part reloaded every 5 s, with the origin of each path
 and the state of the pulled ones."""
 
 import pytest
+from conftest import add_mediamtx, add_node_instance
 from test_pulled_sources import SRT, URL6, URL7, report, source
 
 
@@ -98,3 +99,72 @@ def test_form_follows_the_design_system(mtx):
     assert "placeholder=" not in html  # help goes through the "?"
     assert 'class="os-info"' in html
     assert "<small>" not in html  # no help line under fields
+
+
+# --- pulled sources in the web interface (ADR 0027 step 3b) ---------------------------
+
+
+def test_create_pulled_source_only_through_an_agent(mtx):
+    add_mediamtx(mtx, "direct", "Direct", "http://192.168.104.253:9997")
+
+    agent = page(mtx)
+    direct = mtx.get("/media-servers/direct").text
+
+    link = "/sources/new?path=media_server&amp;media_instance_id=mtx&amp;pull=true"
+    assert "Create pulled source" in agent and link in agent
+    assert "Create pulled source</a>" not in direct
+
+
+def test_the_pulled_source_form(mtx):
+    html = mtx.get("/sources/new?path=media_server&media_instance_id=mtx&pull=true").text
+
+    assert 'name="pulled" value="true" checked' in html
+    assert 'name="pull_url"' in html and "placeholder=" not in html
+
+
+def test_a_server_read_directly_cannot_pull_in_the_form(mtx):
+    add_mediamtx(mtx, "direct", "Direct", "http://192.168.104.253:9997")
+
+    html = mtx.get("/sources/new?path=media_server&media_instance_id=direct&pull=true").text
+
+    assert 'name="pulled" value="true"  disabled' in html
+    assert "read directly by the Core" in html and 'name="pull_url"' not in html
+
+
+def test_sources_page_columns_badges_and_delete(mtx):
+    mtx.post("/api/sources", json=source("cam6", "cam6", URL6))
+    mtx.post("/api/sources", json=source("cam1", "cam1"))
+
+    html = mtx.get("/sources").text
+
+    assert "<th>PTZ control</th>" in html and "Not controllable" in html
+    assert "Not a camera" not in html and "<th>Camera</th>" not in html
+    assert "Pulled" in html and "Pending" in html  # no report from the agent yet
+    assert html.count('class="os-btn os-btn--danger os-btn--sm"') == 2
+    assert 'action="/sources/cam6/delete"' in html and "confirm(this.dataset.confirm)" in html
+
+
+def test_confirmations_name_who_reads_a_pulled_source(mtx):
+    mtx.post("/api/sources", json=source("cam6", "cam6", URL6))
+    add_node_instance(mtx, {"id": "panelTest", "label": "Poste 1"})
+    mtx.put(
+        "/api/instances/panelTest/rights/cam6", json={"position": 1, "decode": True, "view": True}
+    )
+    mtx.put("/api/instances/panelTest/outputs/1/selection", json={"source_id": "cam6"})
+
+    listing = mtx.get("/sources").text
+    form = mtx.get("/sources/cam6").text
+
+    note = "Path cam6 is removed from MediaMTX: read by Poste 1; shown on Poste 1 output 1."
+    assert note in listing  # delete button of the row
+    assert note in form and "Stop pulling CAM6?" in form  # unchecking the box
+    assert 'data-pull-path="cam6"' in form
+
+
+def test_a_source_that_is_not_pulled_keeps_the_simple_confirmation(mtx):
+    mtx.post("/api/sources", json=source("cam1", "cam1"))
+
+    form = mtx.get("/sources/cam1").text
+
+    assert "Delete CAM1? Its instance rights and matrix selections go with it." in form
+    assert "data-pull-path" not in form and "removed from" not in form

@@ -248,23 +248,38 @@ def test_pulled_paths_are_listed_without_any_report(mtx):
     assert [(p["path"], p["state"]) for p in found["pulled"]] == [("cam6", "pending")]
 
 
-# --- web form (no pull field before ADR 0027 step 3) ----------------------------------
+# --- web form ------------------------------------------------------------------------
 
 
-def test_saving_with_the_web_form_keeps_the_pull_url(mtx):
-    mtx.post("/api/sources", json=source("cam6", "cam6", URL6))
-    form = {
-        "label": "CAM 6 renamed",
-        "path": "media_server",
-        "media_instance_id": "mtx",
-        "stream_id": "cam6",
-        "latency_ms": "20",
-        "driver": "none",
-        "options": "{}",
-    }
+FORM = {
+    "label": "CAM 6",
+    "path": "media_server",
+    "media_instance_id": "mtx",
+    "stream_id": "cam6",
+    "latency_ms": "20",
+    "driver": "none",
+    "options": "{}",
+}
 
-    response = mtx.post("/sources/cam6", data=form, follow_redirects=False)
 
-    assert response.status_code == 303
-    saved = mtx.get("/api/sources/cam6").json()
-    assert saved["label"] == "CAM 6 renamed" and saved["media"]["pull_url"] == URL6
+def test_the_web_form_creates_and_stops_a_pulled_source(mtx):
+    created = mtx.post(
+        "/sources/new",
+        data={**FORM, "id": "cam6", "pulled": "true", "pull_url": URL6},
+        follow_redirects=False,
+    )
+    assert created.status_code == 303, created.text
+    assert mtx.get("/api/sources/cam6").json()["media"]["pull_url"] == URL6
+
+    stopped = mtx.post("/sources/cam6", data=FORM, follow_redirects=False)  # box unchecked
+
+    assert stopped.status_code == 303
+    assert mtx.get("/api/sources/cam6").json()["media"]["pull_url"] is None
+    assert mtx_config(mtx)["pulled_paths"] == []
+
+
+def test_a_pulled_source_needs_its_url_in_the_form(mtx):
+    response = mtx.post("/sources/new", data={**FORM, "pulled": "true", "pull_url": " "})
+
+    assert response.status_code == 422
+    assert "Pull URL: required" in response.text

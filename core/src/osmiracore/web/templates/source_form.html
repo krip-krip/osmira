@@ -10,7 +10,9 @@
 </header>
 <div class="os-stack">
 {% include "_errors.html" %}
-<form method="post" class="os-stack">
+<form method="post" class="os-stack source-form"
+      {%- if pull_note %} data-pull-path="{{ stored.media_stream_id }}" data-pull-server="{{ stored.media_instance_id }}"
+      data-confirm="Stop pulling {{ form.label or form.id }}? {{ pull_note }}"{% endif %}>
   <section class="os-panel">
     <div class="os-panel__header"><h2 class="os-panel__title">Source</h2></div>
     <div class="os-panel__body os-fields">
@@ -94,10 +96,24 @@
 <section class="os-panel">
   <div class="os-panel__header"><h2 class="os-panel__title">Delete this source</h2></div>
   <form method="post" action="/sources/{{ form.id }}/delete" class="os-panel__body os-stack"
-        onsubmit="return confirm('Delete this source? Its instance rights and matrix selections go with it.')">
+        data-confirm="{{ delete_message }}" onsubmit="return confirm(this.dataset.confirm)">
     <div><button type="submit" class="os-btn os-btn--danger">Delete source</button></div>
   </form>
 </section>
 {% endif %}
 </div>
+{% if pull_note %}
+<script>
+  // Stopping the pull of a source (unchecked, another path, another server, or
+  // Direct) removes its path from MediaMTX: ask first (ADR 0027).
+  document.querySelector("form.source-form").addEventListener("submit", (event) => {
+    const form = event.currentTarget;
+    const value = (name) => (form.querySelector(`[name="${name}"]`) || {}).value;
+    const kept = form.querySelector('input[name="pulled"]:checked')
+      && (value("stream_id") || "").trim() === form.dataset.pullPath
+      && value("media_instance_id") === form.dataset.pullServer;
+    if (!kept && !confirm(form.dataset.confirm)) event.preventDefault();
+  });
+</script>
+{% endif %}
 {% endblock %}
