@@ -44,6 +44,7 @@ Règles :
 | [0022](0022-decoding-window.md) | Decoding window: many sources per operator, three decoded (amends 0002) | Accepted |
 | [0023](0023-generated-ids-unique-labels.md) | Generated ids, unique labels, nodes that announce themselves (amends 0019) | Accepted |
 | [0024](0024-drivers-known-per-release.md) | Drivers known per release (shared package `osmira-drivers`), declarative drivers removed (supersedes 0018) | Accepted |
+| [0025](0025-agent-windows-service.md) | The agent as a Windows service (Shawl), node metrics on Windows (`psutil`) | Accepted |
 
 ## Modèle
 
