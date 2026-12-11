@@ -49,6 +49,9 @@ class SourceForm(BaseModel):
     path: str = "direct"  # by default the instances receive the sender itself
     media_instance_id: str = ""
     stream_id: str = ""
+    # Pulled source (ADR 0027): the media server pulls pull_url into stream_id.
+    pulled: bool = False  # unchecked box: not sent
+    pull_url: str = ""
     direct_mode: str = "caller"
     direct_host: str = ""
     direct_port: str = ""
@@ -74,6 +77,8 @@ class SourceForm(BaseModel):
             path=source.media_path,
             media_instance_id=source.media_instance_id or "",
             stream_id=source.media_stream_id or "",
+            pulled=bool(source.media_pull_url),
+            pull_url=source.media_pull_url or "",
             direct_mode=source.direct_mode or "caller",
             direct_host=source.direct_host or "",
             direct_port=_text(source.direct_port),
@@ -101,6 +106,16 @@ class SourceForm(BaseModel):
 
     def to_create(self, driver: DriverInfo | None = None) -> SourceCreate:
         return _validate(SourceCreate, {"id": self.id.strip() or None, **self._body(driver)})
+
+    def _pull_url(self) -> str | None:
+        if not self.pulled:
+            return None
+        url = self.pull_url.strip()
+        if not url:
+            raise FormError(
+                ["Pull URL: required for a pulled source (or uncheck Pulled by Osmira)"]
+            )
+        return url
 
     def _driver_name(self) -> str:
         if not self.controllable:
@@ -143,6 +158,7 @@ class SourceForm(BaseModel):
                     {
                         "media_instance_id": self.media_instance_id or None,
                         "stream_id": self.stream_id.strip() or None,
+                        "pull_url": self._pull_url(),
                     }
                     if self.path == "media_server"
                     else {

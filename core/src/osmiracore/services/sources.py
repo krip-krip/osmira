@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from osmiracore import ids
-from osmiracore.models import Instance, Source
+from osmiracore.models import Instance, Right, Selection, Source
 from osmiracore.schemas import (
     ControlOut,
     Media,
@@ -179,6 +179,50 @@ def pulled_paths(session: Session, server_id: str) -> list[PulledPath]:
             )
             entry.sources.append(source.id)
     return [wanted[path] for path in sorted(wanted)]
+
+
+def delete_message(session: Session, source: Source) -> str:
+    """Confirmation before deleting a source (web interface)."""
+    text = f"Delete {source.label}? Its instance rights and matrix selections go with it."
+    note = pull_removal_note(session, source)
+    return f"{text} {note}" if note else text
+
+
+def pull_removal_note(session: Session, source: Source) -> str | None:
+    """What stopping the pull of this source cuts (ADR 0027): its path leaves
+    MediaMTX, unless another source still pulls it. None: nothing removed."""
+    if not source.media_pull_url or not source.media_stream_id or source.media_instance is None:
+        return None
+    sharing = [
+        p
+        for p in pulled_paths(session, source.media_instance.id)
+        if p.path == source.media_stream_id and p.sources != [source.id]
+    ]
+    if sharing:
+        return None
+    readers = sorted(
+        {
+            right_instance.label
+            for right_instance in session.scalars(
+                select(Instance)
+                .join(Right, Right.instance_id == Instance.id)
+                .where(Right.source_id == source.id, Right.view | Right.decode)
+            )
+        },
+        key=str.lower,
+    )
+    shown = [
+        f"{label} output {output}"
+        for label, output in session.execute(
+            select(Instance.label, Selection.output)
+            .join(Selection, Selection.instance_id == Instance.id)
+            .where(Selection.source_id == source.id)
+            .order_by(func.lower(Instance.label), Selection.output)
+        )
+    ]
+    where = f"Path {source.media_stream_id} is removed from {source.media_instance.label}"
+    read = f"read by {', '.join(readers)}" if readers else "read by no instance"
+    return f"{where}: {read}" + (f"; shown on {', '.join(shown)}." if shown else ".")
 
 
 def _check_pull(

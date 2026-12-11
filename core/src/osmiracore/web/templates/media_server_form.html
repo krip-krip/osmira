@@ -87,8 +87,9 @@
 <section class="os-panel" id="exposed-media">
   <div class="os-panel__header">
     <h2 class="os-panel__title">Exposed media</h2>
+    {% if form.by_agent %}<span class="os-panel__meta"><a class="os-btn os-btn--secondary os-btn--sm" href="/sources/new?path=media_server&amp;media_instance_id={{ form.id }}&amp;pull=true">Create pulled source</a></span>{% endif %}
     {{ ui.help_button("exposed", "Exposed media",
-       "Paths of this MediaMTX. Origin Osmira: kept by Osmira for a pulled source, added again by the agent when MediaMTX lost it. Origin MediaMTX config: its own configuration (mediamtx.yml), never changed by Osmira. Reloaded every 5 s.") }}
+       "Paths of this MediaMTX. Origin Osmira: kept by Osmira for a pulled source, added again by the agent when MediaMTX lost it. Origin MediaMTX config: its own configuration (mediamtx.yml), never changed by Osmira. Create pulled source: a new path pulled from a URL, only for a media server read through an agent. Reloaded every 5 s.") }}
   </div>
   {% if exposed %}
     {% with server=exposed.server, found=exposed.found, rows=exposed.rows, stale=exposed.stale,

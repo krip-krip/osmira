@@ -27,7 +27,7 @@
           </select>
           {% if server %}<a class="os-field__help" href="/media-servers/{{ server.id }}#exposed-media" target="_blank">Exposed media</a>{% endif %}
         {% endcall %}
-        {% call ui.field("stream_id", "Stream ID", info="Name of the stream on the media server (its path in mediamtx.yml). The instances read streamid=read:<Stream ID>.", example="cam1") %}
+        {% call ui.field("stream_id", "Stream ID", info=("Name of the path Osmira adds on the media server for this pulled source. The instances read streamid=read:<Stream ID>." if form.pulled else "Name of the stream on the media server (its path in mediamtx.yml). The instances read streamid=read:<Stream ID>."), example="cam1") %}
           <input id="stream_id" name="stream_id" value="{{ form.stream_id }}" list="paths" autocomplete="off" class="os-mono"
                  pattern="[^\s:?&amp;]{1,200}">
           {% if server %}
@@ -36,6 +36,20 @@
                 hx-target="this" hx-include="this" hx-swap="outerHTML"><span class="os-field__help">Reading the streams of {{ server.label }}…</span></span>
           {% endif %}
         {% endcall %}
+        {% set by_agent = server and server.node_id %}
+        <label class="os-check os-field--wide"{% if not by_agent %} title="{{ server.label if server else 'This media server' }} is read directly by the Core: only a media server read through the agent of its machine can pull"{% endif %}>
+          <input type="checkbox" name="pulled" value="true" {% if form.pulled and by_agent %}checked{% endif %} {% if not by_agent %}disabled{% endif %}>
+          <span>Pulled by Osmira</span>{{ ui.help_button("pulled", "Pulled by Osmira",
+            "The media server pulls the stream from the Pull URL into this path. The agent of its machine adds the path and adds it again whenever MediaMTX loses it (restart, edit of mediamtx.yml). Only for a media server read through an agent.") }}
+        </label>
+        {% if form.pulled and by_agent %}
+          {% call ui.field("pull_url", "Pull URL", wide=true,
+                           info="Where the media server pulls the stream from: srt, rtsp, rtsps, rtmp, rtmps or udp. SRT options (latency, streamid, passphrase) go in the URL.",
+                           example="srt://192.168.105.56:2020?latency=20") %}
+            <input id="pull_url" name="pull_url" value="{{ form.pull_url }}" class="os-mono" autocomplete="off" required
+                   pattern="(srt|rtsp|rtsps|rtmp|rtmps|udp)://\S+">
+          {% endcall %}
+        {% endif %}
       {% endif %}
     {% else %}
       {% call ui.field("direct_mode", "Instance mode",
