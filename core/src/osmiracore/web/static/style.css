@@ -140,8 +140,8 @@ td.bad, .card.bad strong { color: var(--error); font-weight: 700; }
 textarea.code { width: 100%; font-size: 0.85rem; line-height: 1.35; tab-size: 2; white-space: pre; }
 
 /* Media server form: show only the fields of the chosen reading mode. */
-.form:has(input[name="read_by"][value="core"]:checked) .if-agent,
-.form:has(input[name="read_by"][value="agent"]:checked) .if-core { display: none; }
+.media-server-form:has(input[name="read_by"][value="core"]:checked) .if-agent,
+.media-server-form:has(input[name="read_by"][value="agent"]:checked) .if-core { display: none; }
 
 /* Pages not moved yet: space under the shared error alert (_errors.html). */
 .os-alert + form, .os-alert + .form { margin-top: var(--space-4); }

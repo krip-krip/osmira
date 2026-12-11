@@ -5,6 +5,8 @@ import httpx2
 import pytest
 from conftest import add_mediamtx, add_node_instance, instance_config, put_mediamtx
 
+from osmiracore.services.srt import SrtCollector
+
 API = "http://192.168.104.253:9997"
 MTX_PATH = {"path": "media_server", "media_instance_id": "mtx", "stream_id": "cam1"}
 
@@ -16,6 +18,10 @@ class FakeMediaMTX:
     def handler(self, request: httpx2.Request) -> httpx2.Response:
         if self.down:
             raise httpx2.ConnectError("connection refused")
+        if request.url.path == "/v3/info":
+            return httpx2.Response(200, json={"version": "v1.21.4"})
+        if request.url.path == "/v3/srtconns/list":
+            return httpx2.Response(200, json={"items": []})
         if request.url.path == "/v3/config/global/get":
             return httpx2.Response(
                 200, json={"srt": True, "srtAddress": ":8890", "apiAddress": ":9997"}
@@ -63,6 +69,14 @@ def mtx(client):
     client.app.state.http = httpx2.AsyncClient(transport=httpx2.MockTransport(fake.handler))
     add_mediamtx(client, "mtx", "MediaMTX", API)
     return fake
+
+
+def collect(client, fake) -> None:
+    """One periodic read of the Core (direct), against the fake MediaMTX."""
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(fake.handler))
+    collector = SrtCollector(client.app.state.session_factory, http, interval_s=5, retention_days=7)
+    client.app.state.srt_collector = collector
+    client.portal.call(collector.collect_once)
 
 
 def create(client, source_id: str = "cam1", **media):
@@ -303,8 +317,9 @@ def test_path_options_come_from_mediamtx(client, mtx):
 
 def test_exposed_media_page_offers_to_create_sources(client, mtx):
     create(client, **MTX_PATH)
+    collect(client, mtx)  # the page shows the Core's last read, never a live one
 
-    page = client.get("/media-servers/mtx/media").text
+    page = client.get("/media-servers/mtx").text
 
     assert "cam1" in page and "cam2" in page
     assert page.count("Create source") == 2  # cam2 and program, not cam1 (already used)

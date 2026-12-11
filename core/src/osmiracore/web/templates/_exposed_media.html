@@ -1,0 +1,50 @@
+{#- Exposed media of a media server, reloaded every 5 s (only this part: the
+    settings form above is never redrawn). Rows sorted by name. -#}
+{% import "_ui.html" as ui %}
+<div id="exposed-media-body" hx-get="/media-servers/{{ server.id }}/exposed" hx-trigger="every 5s" hx-swap="outerHTML">
+  <div class="os-panel__body os-stack">
+    <span class="os-table__sub">Updated {{ updated }}{% if found.seconds_since is not none %} · {{ "agent report" if server.node_id else "read by the Core" }} {{ found.seconds_since|round|int }} s ago{% endif %}</span>
+    {% if not found.reachable %}
+      {% call ui.alert("danger") %}{{ server.label }} not readable: {{ found.error }}{% endcall %}
+    {% elif stale %}
+      {% call ui.alert("warning") %}Last data {{ found.seconds_since|round|int }} s old: what follows may have changed.{% endcall %}
+    {% endif %}
+    {% if found.srt_address_detected and found.srt_address_detected != server.srt_address %}
+      {% call ui.alert("warning") %}MediaMTX announces SRT on {{ found.srt_address_detected }}, the instances call {{ server.srt_address }}.{% endcall %}
+    {% endif %}
+    {% if found.reachable and not rows %}<span>No path on this server.</span>{% endif %}
+  </div>
+  {% if rows %}
+  <div class="os-table__scroll">
+  <table class="os-table">
+    <thead><tr><th>Path</th><th>Origin</th><th>State</th><th>Pull</th><th>Video</th><th>Readers</th><th>Sources</th><th><span class="os-sr">Actions</span></th></tr></thead>
+    <tbody>
+      {% for row in rows %}{% set p = row.path %}{% set pull = row.pulled %}
+      <tr>
+        <td class="os-mono">{{ row.name }}</td>
+        <td>{% if row.origin == "osmira" %}{{ ui.badge("info", "Osmira", "kept by Osmira for a pulled source") }}{% else %}{{ ui.badge("neutral", "MediaMTX config", "configuration of MediaMTX, never changed by Osmira") }}{% endif %}</td>
+        <td>{% if p is none %}{{ ui.badge("neutral", "Absent", "not in MediaMTX now") }}{% elif p.ready %}{{ ui.badge("success", "Ready") }}{% else %}{{ ui.badge("neutral", "Not ready") }}{% endif %}</td>
+        <td>
+          {%- if pull is none %}<span class="os-table__sub">–</span>
+          {%- elif pull.state == "ok" %}{{ ui.badge("success", "OK", pull.url) }}
+          {%- elif pull.state == "added" %}{{ ui.badge("info", "Added", pull.url) }}
+          {%- elif pull.state == "readded" %}{{ ui.badge("info", "Re-added ×" ~ pull.readded, "last re-added " ~ (pull.last_readded or "?") ~ " · " ~ pull.url) }}
+          {%- elif pull.state == "pending" %}{{ ui.badge("neutral", "Pending", "waiting for the report of the agent") }}
+          {%- elif pull.state == "conflict" %}{{ ui.badge("warning", "Conflict", "a path of the MediaMTX configuration has this name: left alone") }}
+          {%- else %}{{ ui.badge("danger", "Error", pull.error or "error") }}{% endif -%}
+          {%- if pull is not none and pull.readded and pull.state != "readded" %}<span class="os-table__sub">re-added ×{{ pull.readded }}</span>{% endif %}
+        </td>
+        <td>{% if p is not none and p.codec %}{{ p.codec|upper }}{% if p.width %} {{ p.width }}x{{ p.height }}{% endif %}{% else %}<span class="os-table__sub">–</span>{% endif %}</td>
+        <td>{{ p.readers if p is not none else "–" }}</td>
+        <td>{% set used = p.sources if p is not none else (pull.sources if pull is not none else []) %}
+          {%- for c in used %}<a href="/sources/{{ c }}" title="{{ c }}">{{ source_labels.get(c, c) }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="os-table__sub">–</span>{% endfor %}</td>
+        <td class="os-table__actions">
+          {% if p is not none and not p.sources %}<a class="os-btn os-btn--ghost os-btn--sm" href="/sources/new?path=media_server&amp;media_instance_id={{ server.id }}&amp;stream_id={{ row.name|urlencode }}&amp;label={{ row.name|upper|urlencode }}">Create source</a>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</div>
