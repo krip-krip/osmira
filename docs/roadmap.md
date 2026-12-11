@@ -198,6 +198,14 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
   session automatique.
 - [ ] Plus tard (chacun son ADR) : `.msi` WiX, icône `osmira-tray`,
   signature du code.
+- [x] Essai au banc de l'API MediaMTX (chemins ajoutés à chaud, perdus au
+  redémarrage et à toute modification de `mediamtx.yml`) :
+  `mesures/2026-12-11-mediamtx-api-paths.md`.
+- [ ] Sources tirées par MediaMTX (ADR 0027) : (1) réconciliation dans le
+  module `mediamtx`, (2) Core (`media.pull_url`, `pulled_paths`, états),
+  (3) interface (origine Osmira / MediaMTX configuration). Puis essai au banc.
+- [ ] MediaMTX en service (Windows, systemd), installation séparée et
+  facultative : son propre ADR.
 
 ## Questions ouvertes
 - Origine des pertes SRT MediaMTX → Pi : trouvée le 2026-11-28, c'était le

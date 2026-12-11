@@ -46,6 +46,7 @@ Règles :
 | [0024](0024-drivers-known-per-release.md) | Drivers known per release (shared package `osmira-drivers`), declarative drivers removed (supersedes 0018) | Accepted |
 | [0025](0025-agent-windows-service.md) | The agent as a Windows service (Shawl), node metrics on Windows (`psutil`) | Accepted |
 | [0026](0026-agent-systemd-service.md) | The agent as a systemd service (user `osmira`), laid out like the future .deb; no stop sent after a brutal death | Accepted |
+| [0027](0027-mediamtx-pulled-paths.md) | Sources pulled by MediaMTX, added through its API and kept by the agent; origin of each path shown | Proposed |
 
 ## Modèle
 
