@@ -33,6 +33,9 @@ The module `mediamtx` only reads today (ADR 0010, update of ADR 0019 step
    MediaMTX configuration, as today. The MediaMTX path is the source's
    `stream_id`. A pulled path is always pulled (`sourceOnDemand: no`): the
    instances decode their sources all the time (ADR 0002, 0022).
+   Such a source is a **pulled source** (glossary): a source whose path
+   Osmira adds and keeps. Paths of `mediamtx.yml` may pull a sender too
+   (`source: srt://…`): a source reading them is not a pulled source.
 2. **Two origins, always shown.** Every path of a media server is either
    - **Osmira** (pulled by Osmira): a source with a `pull_url` asks for it;
      the agent adds it, and adds it again whenever it is missing;
@@ -41,12 +44,25 @@ The module `mediamtx` only reads today (ADR 0010, update of ADR 0019 step
      someone else shows here too, until the next reload removes it.
 
    The web interface shows the origin of each path (Sources page and
-   exposed media) and, for an Osmira path, its state (below).
+   exposed media) and, for an Osmira path, its state (below): who keeps
+   the path, never "pulled or not".
 3. **One page per media server.** The page of a `mediamtx` instance
    (`/media-servers/{id}`) holds its settings **and** its exposed media
-   (paths, origin, state, "Create source"); the separate page
-   `/media-servers/{id}/media` goes away (it redirects to the section).
-   Links from the Sources page and the source form lead there.
+   (paths, origin, state); the separate page `/media-servers/{id}/media`
+   goes away (it redirects to the section). Links from the Sources page
+   and the source form lead there.
+   - **Only the exposed media section reloads itself, every 5 s** (the
+     status period: faster shows nothing new); the settings form never
+     does (typing, password, open "?" kept). It shows "Updated HH:MM:SS"
+     and a clear state when the report is old (node offline, MediaMTX
+     unreachable). Read directly, the section shows the Core's last poll:
+     it never calls MediaMTX itself. Rows stay sorted by path name, so a
+     change of state does not move them under the pointer.
+   - **Two actions, two names**: on each path without a source, **Create
+     source** (a source reading this existing path, as today); above the
+     list, **Create pulled source** (a new path pulled from a URL). Both
+     open the usual source form with the media server filled in, the same
+     form as from the Sources page.
 4. **The Core holds the list, the agent applies it** ("the Core commands,
    the node executes"). The node configuration of a `mediamtx` instance gets
    `pulled_paths`: `[{"path": "cam6", "url": "srt://…"}]`, computed from the
@@ -83,7 +99,12 @@ The module `mediamtx` only reads today (ADR 0010, update of ADR 0019 step
 9. **Only through an agent.** A pulled source needs a media server read
    through the agent of its machine (ADR 0019 step 5b); a server read
    directly by the Core refuses `pull_url`.
-10. **The MediaMTX process stays out of Osmira** for now: the agent does not
+10. **Removing a pulled path is confirmed.** Deleting a pulled source, or
+   emptying its `pull_url`, removes the path from MediaMTX and cuts every
+   instance reading it: the web interface asks first and names those
+   instances and the outputs showing it. The API does it without asking
+   (it is for programs).
+11. **The MediaMTX process stays out of Osmira** for now: the agent does not
    start, stop or restart it. Making MediaMTX a service (Windows, systemd) is
    worth doing, as a **separate, optional** installation with its own ADR,
    not part of the agent's installation.
@@ -133,4 +154,6 @@ The module `mediamtx` only reads today (ADR 0010, update of ADR 0019 step
   checks, `pulled_paths` in the node configuration, states from the status;
   (3) web interface: field in the source form, origin and state on the
   Sources page, media server settings and exposed media on one page
-  (design system). Then a bench run.
+  (section reloaded every 5 s, Create source / Create pulled source,
+  confirmation before removing a pulled path; design system). Then a bench
+  run.
