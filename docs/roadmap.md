@@ -175,15 +175,16 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [ ] Modules de tally (mélangeur…).
 - [ ] Plusieurs sites, relais local.
 - [ ] Déploiement : Docker pour le Core, services systemd sur les Pi, CD.
-- [ ] Agent sous Windows : infos matériel et métriques (CPU, mémoire, réseau,
-  processus, uptime) vides car lues dans `/proc` ; piste `psutil` (nouvelle
-  dépendance, à valider). Service Windows pour l'agent.
-- [ ] Trouver un moyen plus simple de gérer l'agent sur Windows (démarrer,
-  arrêter, relancer, voir son log) : aujourd'hui lancé à la main par `wmic`
-  depuis SSH (sinon Windows l'arrête à la fermeture de la session) et arrêté
-  par `taskkill /T /F` sur le PID du `cmd` parent ; aucun redémarrage
-  automatique. Pistes à comparer : service Windows, tâche planifiée, outil
-  de l'agent lui-même.
+- [x] Agent sous Windows : décision (ADR 0025) — service Windows par Shawl,
+  métriques et infos machine par `psutil` (Windows seulement), journal en
+  fichier, `status.json`.
+- [ ] Agent sous Windows, étape 2 : métriques et infos machine (`psutil`),
+  journal en fichier tournant, `state/status.json`. CI Linux + Windows.
+- [ ] Agent sous Windows, étape 3 : Python autonome + Shawl + service
+  `OsmiraAgent` par un script PowerShell ; essai au banc (arrêt propre par
+  Ctrl+C, relance après plantage, redémarrage de la machine).
+- [ ] Plus tard (chacun son ADR) : `.msi` WiX, icône `osmira-tray`,
+  signature du code.
 
 ## Questions ouvertes
 - Origine des pertes SRT MediaMTX → Pi : trouvée le 2026-11-28, c'était le
