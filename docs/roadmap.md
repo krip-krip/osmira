@@ -201,10 +201,13 @@ Une PR par étape, système fonctionnel et CI verte après chacune.
 - [x] Essai au banc de l'API MediaMTX (chemins ajoutés à chaud, perdus au
   redémarrage et à toute modification de `mediamtx.yml`) :
   `mesures/2026-12-11-mediamtx-api-paths.md`.
-- [ ] Sources tirées par MediaMTX (ADR 0027) : (1) réconciliation dans le
-  module `mediamtx`, (2) Core (`media.pull_url`, `pulled_paths`, états),
-  (3) interface (origine Osmira / MediaMTX configuration ; réglages du
-  media server et Exposed media sur une seule page). Puis essai au banc.
+- [x] Sources tirées par MediaMTX (ADR 0027) : (1) réconciliation dans le
+  module `mediamtx`, (2) Core (`media.pull_url`, `pulled_paths`, états).
+  Essai au banc sans caméras : `mesures/2026-12-11-pulled-paths-bench.md`.
+- [ ] Sources tirées, étape 3 : interface (champ URL, origine Osmira /
+  MediaMTX configuration ; réglages du media server et Exposed media sur
+  une seule page, rafraîchie toutes les 5 s ; Create source / Create pulled
+  source ; confirmation avant de retirer un chemin). Puis essai avec image.
 - [ ] MediaMTX en service (Windows, systemd), installation séparée et
   facultative : son propre ADR.
 
