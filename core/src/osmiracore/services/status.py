@@ -146,6 +146,7 @@ def _store_metrics(session: Session, node_id: str, m: dict[str, Any], ts: float)
             ts=ts,
             node_id=node_id,
             cpu_pct=_float(m.get("cpu_pct")),
+            cpu_core_max_pct=_float(m.get("cpu_core_max_pct")),
             load1=_float(m.get("load1")),
             cpu_mhz=_int(m.get("cpu_mhz")),
             temp_c=_float(m.get("temp_c")),

@@ -19,9 +19,9 @@
 
   const charts = {
     cpu: (d) => ({
-      series: [line("CPU %", 0), line("player %", 1), line("load", 2, "l")],
+      series: [line("CPU %", 0), line("busiest core %", 4), line("programs %", 1), line("load", 2, "l")],
       axes: [axis("%"), axis("load", "l", 1)],
-      data: [d.series.cpu_pct, d.series.player_cpu_pct, d.series.load1],
+      data: [d.series.cpu_pct, d.series.cpu_core_max_pct, d.series.player_cpu_pct, d.series.load1],
     }),
     temp: (d) => ({
       series: [line("°C", 4), line("MHz", 0, "f")],
@@ -80,6 +80,22 @@
     },
   };
 
+  // Curves the node never measured in the period (Windows: temperature, CMA,
+  // power; no player: frame rate, SRT) are left out, and a chart left with
+  // none is hidden.
+  const measured = (values) => Array.isArray(values) && values.some((x) => x !== null);
+  function keepMeasured(def) {
+    const keep = def.data.map(measured);
+    const series = def.series.filter((_, i) => keep[i]);
+    const used = new Set(series.map((s) => s.scale));
+    return {
+      ...def,
+      series,
+      data: def.data.filter((_, i) => keep[i]),
+      axes: def.axes.filter((a) => used.has(a.scale)),
+    };
+  }
+
   const plots = {};
   const shapes = {};
   const width = (el) => Math.max(300, el.clientWidth);
@@ -87,7 +103,13 @@
   function draw(d) {
     for (const el of root.querySelectorAll("[data-chart]")) {
       const key = el.dataset.chart;
-      const def = charts[key](d);
+      const def = keepMeasured(charts[key](d));
+      const section = el.closest("section") || el;
+      section.hidden = def.series.length === 0;
+      if (section.hidden) {
+        if (plots[key]) { plots[key].destroy(); delete plots[key]; delete shapes[key]; el.innerHTML = ""; }
+        continue;
+      }
       const data = [d.t, ...def.data];
       const shape = def.series.map((s) => s.label).join("|");
       if (plots[key] && shapes[key] === shape) { plots[key].setData(data); continue; }

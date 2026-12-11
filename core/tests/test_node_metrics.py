@@ -14,6 +14,7 @@ T0 = 1_000_000.0
 def metrics(cpu, temp, cma, uptime, throttled=0, rx=16.0, ptz_cpu=40.0) -> dict:
     return {
         "cpu_pct": cpu,
+        "cpu_core_max_pct": min(100, cpu + 8),
         "load1": 2.5,
         "cpu_mhz": 1800,
         "temp_c": temp,
@@ -99,6 +100,7 @@ def test_summary(setup):
 
     assert summary == {
         "cpu_max": 90,
+        "cpu_core_max": 98,
         "temp_max": 71.0,
         "cma_free_min": 21,
         "mem_available_min": 430,

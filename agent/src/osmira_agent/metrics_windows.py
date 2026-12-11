@@ -38,6 +38,7 @@ class WindowsMetrics:
         self._clock = clock
         self._disk_root = disk_root or _system_drive()
         self._cpu_started = False
+        self._cores_started = False
         self._prev_net: dict[str, tuple[int, int, int, int, int]] = {}
         self._prev_proc: dict[int, float] = {}
         self._pids: dict[str, int] = {}  # process name -> pid found last time
@@ -55,6 +56,7 @@ class WindowsMetrics:
         swap = self._call(self._ps.swap_memory)
         return {
             "cpu_pct": self._cpu_pct(),
+            "cpu_core_max_pct": self._cpu_core_max_pct(),
             "load1": None,
             "cpu_mhz": self._cpu_mhz(),
             "temp_c": None,
@@ -94,6 +96,12 @@ class WindowsMetrics:
         value = self._call(self._ps.cpu_percent, interval=None)
         started, self._cpu_started = self._cpu_started, value is not None
         return round(value, 1) if started and value is not None else None
+
+    def _cpu_core_max_pct(self) -> float | None:
+        """CPU % of the busiest core (psutil counts per core apart from the total)."""
+        values = self._call(self._ps.cpu_percent, interval=None, percpu=True)
+        started, self._cores_started = self._cores_started, bool(values)
+        return round(max(values), 1) if started and values else None
 
     def _cpu_mhz(self) -> int | None:
         freq = self._call(self._ps.cpu_freq)

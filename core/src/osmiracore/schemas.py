@@ -899,7 +899,8 @@ class NodeMetricsSeries(StrictModel):
     node_id: str
     bucket_s: float
     t: list[float]
-    # cpu_pct, load1, cpu_mhz, temp_c, mem_available_mb (min), swap_used_mb,
+    # cpu_pct, cpu_core_max_pct (busiest core, max), load1, cpu_mhz, temp_c,
+    # mem_available_mb (min), swap_used_mb,
     # cma_free_mb (min), disk_used_pct, player_cpu_pct, player_rss_mb
     # (osmiracam-player), agent_rss_mb, under_voltage (0/1), throttled (0/1:
     # capped, throttled or temperature limit)
@@ -910,6 +911,6 @@ class NodeMetricsSeries(StrictModel):
     sources: dict[str, dict[str, list[float | None]]]
     # Latest row (None if the node never sent figures) and its age.
     latest: dict[str, Any] | None
-    # Over the period: cpu_max, temp_max, cma_free_min, mem_available_min,
+    # Over the period: cpu_max, cpu_core_max, temp_max, cma_free_min, mem_available_min,
     # under_voltage_s, throttled_s, reboots, samples.
     summary: dict[str, Any]
