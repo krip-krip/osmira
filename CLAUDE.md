@@ -135,9 +135,19 @@ docs/                      vision, architecture, decisions/ (ADR), mesures/, roa
 - Compilation stricte, identique à la CI :
   `cd modules/osmiracam/player && CFLAGS="-O2 -g -Wall -Wextra -Werror" make`
   (CFLAGS par l'environnement, pas en argument de `make`).
-- CI GitHub (`.github/workflows/build-player.yml`) : compile `osmiracam-player` sur
-  ubuntu-latest à chaque PR et sur `main`. FFmpeg y est standard (sans `+rpt`) :
-  la CI vérifie la compilation, pas le fonctionnement sur le Pi.
+- CI GitHub : un seul workflow, `.github/workflows/ci.yml`. Sur une PR, le
+  job `changes` regarde les fichiers modifiés et ne lance que les jobs des
+  parties touchées et de celles qui en dépendent (`drivers/` → Core,
+  drivers, OsmiraCam ; `agent/` ou `uv.lock` racine → agent, OsmiraCam,
+  mediamtx ; `.github/` → tout ; doc seule → rien). Sur `main`, tout est
+  testé. Jobs : `core`, `drivers`, `agent` (Linux et Windows), `osmiracam`,
+  `mediamtx` (Linux et Windows), `player`. **Seul check obligatoire de
+  `main` : `ci-ok`** (échoue si un job lancé a échoué ; un job sauté compte
+  comme réussi). Nouvelle partie ou nouveau job : l'ajouter au filtre de
+  `changes` et aux `needs` de `ci-ok`.
+- Le job `player` compile `osmiracam-player` sur ubuntu-latest. FFmpeg y est
+  standard (sans `+rpt`) : la CI vérifie la compilation, pas le
+  fonctionnement sur le Pi.
 - OsmiraCore (`cd core`, outil `uv`) :
   - `uv sync` : installe l'environnement et les dépendances figées (`uv.lock`) ;
   - `uv run pytest` : tests ;
@@ -146,18 +156,15 @@ docs/                      vision, architecture, decisions/ (ADR), mesures/, roa
   - `uv run uvicorn osmiracore.main:app --reload` : serveur de dev sur
     http://localhost:8000 (interface web sur `/`, doc interactive de l'API sur
     `/docs`). Ajouter `--host 0.0.0.0` pour qu'un Pi puisse le joindre.
-  - CI : `.github/workflows/core.yml` (job `test`), à chaque PR et sur `main`.
 - Agent et modules : un **workspace uv** (`pyproject.toml` et `uv.lock` à la
   racine), un seul environnement. Mêmes commandes que le Core
   (`uv sync`, `uv run pytest`, `uv run ruff check`, `uv run ruff format`),
   dans `agent/` (agent seul, faux adapters), `drivers/` (description des
   pilotes) ou `modules/osmiracam/` (module avec l'agent). Le Core dépend de
   `drivers/` par un chemin (`core/pyproject.toml`). Lancement depuis `modules/osmiracam` :
-  `uv run osmira-agent -c ../../agent/agent.toml` (voir les READMEs).
-  CI : `.github/workflows/agent.yml` (jobs `agent` et `agent-windows`),
-  `.github/workflows/osmiracam.yml` (job `osmiracam`),
-  `.github/workflows/mediamtx.yml` (job `mediamtx`, Linux et Windows ;
-  lancer l'agent depuis `modules/mediamtx` sur la machine MediaMTX).
+  `uv run osmira-agent -c ../../agent/agent.toml` (voir les READMEs) ;
+  pour mediamtx, lancer l'agent depuis `modules/mediamtx` sur la machine
+  MediaMTX.
 
 ## Conventions
 

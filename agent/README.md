@@ -84,4 +84,4 @@ uv run ruff format       # formatting
 ```
 
 `uv run` in `agent/` installs the agent only (the module tests run in their
-own folder). CI: `.github/workflows/agent.yml`, on Linux and Windows.
+own folder). CI: job `agent` of `.github/workflows/ci.yml`, on Linux and Windows.

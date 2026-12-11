@@ -1,0 +1,226 @@
+# One workflow for the whole repository.
+#
+# On a pull request, the job "changes" looks at the files the PR changes and
+# only the parts they touch are tested (and the parts that depend on them).
+# On main (after a merge), everything is tested.
+#
+# The only required check of main is "ci-ok": it fails if any job that ran
+# failed. A job skipped because its part did not change counts as passed.
+# A new job must be added to the "needs" of "ci-ok".
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A new push on a PR cancels the run of the previous one; runs on main all go.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      core: ${{ steps.filter.outputs.core }}
+      drivers: ${{ steps.filter.outputs.drivers }}
+      agent: ${{ steps.filter.outputs.agent }}
+      osmiracam: ${{ steps.filter.outputs.osmiracam }}
+      mediamtx: ${{ steps.filter.outputs.mediamtx }}
+      player: ${{ steps.filter.outputs.player }}
+    steps:
+      # On a PR, GitHub checks out the merge commit of the PR into its base:
+      # its first parent is the base, so HEAD^1..HEAD is what the PR changes.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Find the parts to test
+        id: filter
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            files=$(git diff --name-only HEAD^1 HEAD)
+          else
+            files=ALL
+          fi
+          printf 'Changed files:\n%s\n\n' "$files"
+
+          # Each part, with the parts it depends on.
+          ci='^\.github/'
+          workspace="^(pyproject\.toml|uv\.lock)$|$ci"   # agent, drivers, modules
+          drivers="^drivers/|$workspace"
+          agent="^agent/|$workspace"
+          core="^core/|^drivers/|^docs/design-system/|$ci"
+          osmiracam="^modules/osmiracam/(src/|tests/|pyproject\.toml$)|$agent|$drivers"
+          mediamtx="^modules/mediamtx/|$agent"
+          player="^modules/osmiracam/player/|$ci"
+
+          for part in core drivers agent osmiracam mediamtx player; do
+            if [ "$files" = ALL ] || grep -qE "${!part}" <<<"$files"; then
+              run=true
+            else
+              run=false
+            fi
+            echo "$part=$run" | tee -a "$GITHUB_OUTPUT"
+          done
+
+  core:
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-latest
+    # Safety net: an SSE test waiting for a missing event would block forever.
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies (locked)
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check
+      - name: Check formatting
+        run: uv run ruff format --check
+      - name: Tests
+        run: uv run pytest
+
+  # The drivers of the release (ADR 0024), shared by the Core and the modules.
+  drivers:
+    needs: changes
+    if: needs.changes.outputs.drivers == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: drivers
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies (locked)
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check
+      - name: Check formatting
+        run: uv run ruff format --check
+      - name: Tests
+        run: uv run pytest
+
+  # The generic agent, with fake adapters. On Windows too (ADR 0019).
+  agent:
+    needs: changes
+    if: needs.changes.outputs.agent == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies (locked)
+        run: uv sync --locked
+      - name: Lint
+        if: runner.os == 'Linux'
+        run: uv run ruff check
+      - name: Check formatting
+        if: runner.os == 'Linux'
+        run: uv run ruff format --check
+      - name: Tests
+        run: uv run pytest
+
+  # The OsmiraCam module with the agent: fake Core, fake player, fake gamepad,
+  # fake cameras. No Pi needed. The player (C) is built by the job "player".
+  osmiracam:
+    needs: changes
+    if: needs.changes.outputs.osmiracam == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: modules/osmiracam
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies (locked)
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check
+      - name: Check formatting
+        run: uv run ruff format --check
+      - name: Tests
+        run: uv run pytest
+
+  # The mediamtx module with the agent, against a fake MediaMTX API. On Linux
+  # and Windows: the MediaMTX machine may be either.
+  mediamtx:
+    needs: changes
+    if: needs.changes.outputs.mediamtx == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: modules/mediamtx
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies (locked)
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check
+      - name: Check formatting
+        run: uv run ruff format --check
+      - name: Tests
+        run: uv run pytest
+
+  # osmiracam-player, the video engine of OsmiraCam, warnings as errors.
+  # Ubuntu ships stock FFmpeg (no "+rpt"): this checks that the code compiles
+  # cleanly, not that it works on the Pi.
+  player:
+    needs: changes
+    if: needs.changes.outputs.player == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config \
+            libavformat-dev libavcodec-dev libavutil-dev \
+            libdrm-dev libcairo2-dev libmicrohttpd-dev libsrt-gnutls-dev
+      - name: Build osmiracam-player (-Werror)
+        working-directory: modules/osmiracam/player
+        # CFLAGS is passed through the environment (not "make CFLAGS=...") so
+        # that the Makefile's "+=" still appends the pkg-config flags.
+        env:
+          CFLAGS: -O2 -g -Wall -Wextra -Werror
+        run: make
+
+  # The only required check of main.
+  ci-ok:
+    needs: [changes, core, drivers, agent, osmiracam, mediamtx, player]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that no job failed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "*|*" cancelled "*) exit 1 ;;
+          esac
